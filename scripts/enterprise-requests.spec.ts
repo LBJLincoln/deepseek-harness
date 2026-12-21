@@ -116,6 +116,20 @@ describe('the answered check', () => {
     const shipped = new Set(['T-0001', 'T-0002', 'T-0003', 'T-0005'])
     expect(dueRequests([early, finished, stepped, working], tickets, id => shipped.has(id))).toEqual([stepped])
   })
+
+  it('answers every request no ticket answers before any next step, and the longest-waiting next step first', () => {
+    const [boundary, livelock, optimization, runtime, umbrella] = ['a-boundary', 'b-livelock', 'c-optimization', 'd-runtime', 'e-umbrella'].map(name => request(name))
+    const tickets = [
+      { id: 'T-0001', source: { path: runtime.path }, remaining: 'the conversation side' },
+      { id: 'T-0002', source: { path: umbrella.path }, remaining: 'the runtime side' },
+      { id: 'T-0003', source: { path: boundary.path }, remaining: 'the read barrier' },
+      { id: 'T-0004', source: { path: livelock.path }, remaining: 'the configurable limit' },
+      { id: 'T-0005', source: { path: boundary.path }, remaining: 'the write barrier' },
+    ]
+    const requests = [boundary, livelock, optimization, runtime, umbrella]
+    expect(dueRequests(requests, tickets, () => true)).toEqual([optimization, runtime, umbrella, livelock, boundary])
+    expect(dueRequests(requests, tickets, id => id !== 'T-0002')).toEqual([optimization, runtime, livelock, boundary])
+  })
 })
 
 describe('the status of a request', () => {

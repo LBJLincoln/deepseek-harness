@@ -118,19 +118,28 @@ export function answeringTickets<T extends TicketSource>(request: Request, ticke
 }
 
 /**
- * The requests due a ticket: those no ticket answers yet, and those whose
- * answering tickets all shipped while the newest left part of the request for
- * later in `remaining`.
+ * The requests due a ticket, in the order the intake answers them: first those
+ * no ticket answers yet, in file-name order; then those whose answering
+ * tickets all shipped while the newest left part of the request for later in
+ * `remaining`, the one whose newest ticket comes earliest in the queue first.
+ * A request whose next step was just filed therefore goes behind every other
+ * continuing request, and a request no ticket answers is never kept waiting
+ * by the next steps of requests already answered in part.
  * @param requests - the requests, in file-name order.
- * @param tickets - the queue.
+ * @param tickets - the queue, in id order.
  * @param isShipped - whether the ledger records a ticket as shipped.
- * @returns the due requests, in the same order.
+ * @returns the due requests, in answer order.
  */
 export function dueRequests(requests: readonly Request[], tickets: readonly TicketSource[], isShipped: (id: string) => boolean): Request[] {
-  return requests.filter((request) => {
+  const unanswered: Request[] = []
+  const continuing: { readonly request: Request; readonly newest: number }[] = []
+  for (const request of requests) {
     const answering = answeringTickets(request, tickets)
-    return answering.length === 0 || continuesRequest(answering, isShipped)
-  })
+    const newest = answering.at(-1)
+    if (newest === undefined) unanswered.push(request)
+    else if (continuesRequest(answering, isShipped)) continuing.push({ request, newest: tickets.indexOf(newest) })
+  }
+  return [...unanswered, ...continuing.sort((left, right) => left.newest - right.newest).map(entry => entry.request)]
 }
 
 /**
