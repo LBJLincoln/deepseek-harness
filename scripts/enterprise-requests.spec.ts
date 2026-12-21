@@ -118,7 +118,7 @@ describe('the answered check', () => {
   })
 
   it('answers every request no ticket answers before any next step, and the longest-waiting next step first', () => {
-    const [boundary, livelock, optimization, runtime, umbrella] = ['a-boundary', 'b-livelock', 'c-optimization', 'd-runtime', 'e-umbrella'].map(name => request(name))
+    const [boundary, livelock, optimization, runtime, umbrella] = [request('a-boundary'), request('b-livelock'), request('c-optimization'), request('d-runtime'), request('e-umbrella')]
     const tickets = [
       { id: 'T-0001', source: { path: runtime.path }, remaining: 'the conversation side' },
       { id: 'T-0002', source: { path: umbrella.path }, remaining: 'the runtime side' },
