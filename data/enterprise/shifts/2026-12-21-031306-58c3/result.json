@@ -1,0 +1,209 @@
+{
+  "type": "result",
+  "shift": "031306-58c3",
+  "startedAt": "2026-12-21T03:13:06.795Z",
+  "base": "bdb3a266ab16b4e74c379f74baf572d26027f757",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f",
+  "report": {
+    "programId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f",
+    "sessionId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f",
+    "outcome": "released",
+    "mergedRevision": "680b18a0a4761354b8dd2ce0a6a3874b04ab6f4e",
+    "goals": [
+      {
+        "key": "t-0004",
+        "status": "merged",
+        "sessionId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f-t-0004",
+        "revision": "7c14480efe525e9e17fe2975a08d1fdbe580267c",
+        "tree": "60f399da425aaf3bc8133fbdcac3d4321fb27330"
+      },
+      {
+        "key": "t-0030",
+        "status": "merged",
+        "sessionId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f-t-0030",
+        "revision": "dcd7d8c0e2df3c5669f71a4112caad9a2b56e3e4",
+        "tree": "73b960f3f539fb3fed0a712c52afb6326bf69681"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 031306-58c3"
+      },
+      "artefactSha256": "342a6480824d613908c65d3b4e21a412ceb6177d289832097c999ee0de904e80"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 031306-58c3"
+      },
+      "artefactSha256": "342a6480824d613908c65d3b4e21a412ceb6177d289832097c999ee0de904e80"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T03:52:46.684Z",
+      "shift": "031306-58c3",
+      "ticket": "T-0004",
+      "seat": "harness-core-agent-loop-steward",
+      "division": "harness-core",
+      "programId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f-t-0004"
+      },
+      "checks": [
+        {
+          "id": "export-gone",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0004-dfe62d0a"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0004-dfe62d0a",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "8a15f0aaadabc055e69225409c6aefc617d4a3a6"
+      },
+      "reason": "approved and assembled",
+      "tokens": 358572,
+      "seconds": 692,
+      "rationale": "- **Required change made.** The diff removes `export { DEFAULT_MAX_PARALLEL_TOOL_CALLS }` and its trailing blank line from `packages/core/agent-loop/src/index.ts`. `constants.ts` and the internal import used by `resolveMaxParallelToolCalls` and the Config schema are untouched, so there is no behavior change. The `export-gone` check passes.\n- **Test updated as the ticket allows.** `tool-calls.spec.ts` drops the root import and asserts the documented literal with `toBe(10)`. This is one of the two options the ticket names.\n- **Catalog edits are in scope.** Removing two lines moves the Config source anchor from `index.ts:255` to `:253`, and the `resume` anchor from `:296` to `:294`. Both shifts match the two removed lines. The edits touch only `docs/config-catalog.*` and `docs/subsystems/core.*`, plus their `.i18n.yaml` translation records. All of these are listed under the ticket's `generated` paths. Each of the four doc files carries the same one-line change, and the translation hashes were re-recorded. `verify-translation-pairing` reports all 1109 pairs consistent.\n- **Constraints respected.** `docs/architecture.md` is not edited, and no other exports are touched.\n- **Checks.** Coverage passes (19 test files, 360 tests, 100% coverage). Typecheck, committed, scope, whitespace, lint and documentation all pass. The `PLUGIN_TIMINGS` and `vite-tsconfig-paths` messages are warnings only and do not affect the verdict."
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T03:52:46.684Z",
+      "shift": "031306-58c3",
+      "ticket": "T-0030",
+      "seat": "knowledge-dsh-archive-agent-notes-skill-keeper",
+      "division": "knowledge",
+      "programId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f-t-0030"
+      },
+      "checks": [
+        {
+          "id": "focused-test-named",
+          "ok": true
+        },
+        {
+          "id": "focused-test-passes",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0030-f9f82712"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0030-f9f82712",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "8c13c85b1d3394995c6a24fb00080b09987ab9cf"
+      },
+      "reason": "approved and assembled",
+      "tokens": 173810,
+      "seconds": 579,
+      "rationale": "- **Line 60:** The append-only sentence now links `scripts/archived-agent-notes.spec.ts` as the test that pins the guarantee. The workflow text is otherwise unchanged.\n- **Line 66:** The validation step now names `pnpm exec vitest run scripts/archived-agent-notes.spec.ts`, which is exactly the command the ticket specifies. It also links the spec, and the rest of the command list is untouched.\n- **Link paths:** `SKILL.md` is at `.agents/skills/dsh-archive-agent-notes/`, so `../../../scripts/archived-agent-notes.spec.ts` resolves to the repository root's `scripts/`. This is the correct relative path.\n- **Scope:** The only file changed is `.agents/skills/dsh-archive-agent-notes/SKILL.md`, inside the ticket's scope. The spec was not renamed, no generated files were touched, and no Chinese counterparts were added.\n- **Checks:** All checks passed.\n  - `focused-test-named` passed, and `focused-test-passes` ran 6 of 6 tests.\n  - `coverage` passed at 100%, and `typecheck` passed.\n  - `doc-sync` passed all 29 gates, including markdown links, markdown wrap, archived agent notes, and translation pairing. That covers the new links resolving and the lines being wrapped correctly.\n  - The engine committed, scope, whitespace, lint and documentation checks also passed.\n- **Commit:** There is one commit, referencing T-0030, with the expected attribution trailers."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 12
+}
