@@ -1,0 +1,135 @@
+{
+  "key": "request-2026-12-21-cell-git-boundary",
+  "seat": "program-departments-workflow-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-cell-git-boundary.md",
+    "title": "Give each Proving Ground cell its own git boundary",
+    "anchor": "# Give each Proving Ground cell its own git boundary"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-8d3bb769263a594993dd038845b27db211f28706b4bb0aa10d4c33833ece001f-request-2026-12-21-cell-git-boundary",
+    "revision": "bcbb6cd2fefd7751dd2a5981892a69c8db122721",
+    "endedAt": "2026-12-21T19:15:00.320Z",
+    "tokens": 258880,
+    "seconds": 60
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0056"
+  ],
+  "proposals": [
+    {
+      "id": "T-0055",
+      "title": "Test that the bench git boundary reaches children spawned through the subprocess seam with their own env overlay",
+      "division": "curation-data",
+      "seat": "curation-data-fixture-curator",
+      "kind": "test",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-cell-git-boundary.md",
+        "anchor": "# Give each Proving Ground cell its own git boundary"
+      },
+      "task": "Problem: git-boundary.ts sets GIT_CEILING_DIRECTORIES in process.env and its header says out-of-process implementers and non-bash shells 'run under their own environment and sandbox and are not covered' (examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts:31-33), but nothing shows which of those paths the ceiling does reach. pwsh-local (packages/shell/pwsh-local/src/index.ts:263,286) and the external implementer and Claude product (cordis.yml:32-33) all spawn through ctx.subprocess, whose childEnv layers explicit caller entries over the credential-scrubbed parent environment (packages/subprocess/subprocess-local/src/spawn.ts:30-40). The spec covers only bash executors (git-boundary.spec.ts). Required behaviour: add a describe block to git-boundary.spec.ts, using the same mount as the other blocks plus LocalSubprocessRuntime, that spawns `git rev-parse --show-toplevel` directly through ctx.subprocess.spawn in the cell with (a) no env overlay and (b) an env overlay of unrelated entries such as the SDK overlay shape of packages/subagent/subagent-claude-code/src/process.ts:28-40, and asserts both exit non-zero with 'not a git repository' and never print the harness checkout. A third case spawns with an overlay that sets GIT_CEILING_DIRECTORIES to the empty string and documents in the assertion comment that a caller overlay can override the ceiling (assert the observed behaviour). If a case exposes a real gap, fix it in git-boundary.ts within scope. Then rewrite the sentence at git-boundary.ts:31-33 to state what the tests show: children spawned through the subprocess seam, pwsh and the external implementer's product included, inherit the ceiling unless their own overlay overrides it; an implementer whose process is spawned outside this seam, and a run root outside the checkout, are not covered. Repository rules: tests are keyless and fast; comments state present behaviour only, no change narration; skip nothing silently. Do not touch: cordis.yml, scripts/, packages/, the run root location, the read barrier plugin.",
+      "scope": [
+        "examples/headless-agent/tests/fixtures/proving-ground-bench/"
+      ],
+      "acceptance": [
+        {
+          "id": "subprocess-seam-spec",
+          "run": "grep -q 'subprocess seam' examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts"
+        },
+        {
+          "id": "stale-not-covered-sentence-removed",
+          "run": "! grep -q 'run under their own environment and sandbox and are not covered' examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts"
+        },
+        {
+          "id": "coverage-bench",
+          "run": "pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/ --coverage --coverage.include='examples/headless-agent/tests/fixtures/proving-ground-bench/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0,
+      "remaining": "Moving the Proving Ground run root outside the harness checkout, and a ceiling for any out-of-process implementer whose process is spawned outside ctx.subprocess or whose own environment replaces the ambient one."
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0055",
+        "title": "Test that the bench git boundary reaches children spawned through the subprocess seam with their own env overlay",
+        "admitted": true,
+        "id": "T-0056",
+        "checks": [
+          {
+            "id": "subprocess-seam-spec",
+            "run": "grep -q 'subprocess seam' examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "stale-not-covered-sentence-removed",
+            "run": "! grep -q 'run under their own environment and sandbox and are not covered' examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0056",
+          "title": "Test that the bench git boundary reaches children spawned through the subprocess seam with their own env overlay",
+          "division": "curation-data",
+          "seat": "curation-data-fixture-curator",
+          "kind": "test",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-cell-git-boundary.md",
+            "anchor": "# Give each Proving Ground cell its own git boundary"
+          },
+          "task": "Problem: git-boundary.ts sets GIT_CEILING_DIRECTORIES in process.env and its header says out-of-process implementers and non-bash shells 'run under their own environment and sandbox and are not covered' (examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts:31-33), but nothing shows which of those paths the ceiling does reach. pwsh-local (packages/shell/pwsh-local/src/index.ts:263,286) and the external implementer and Claude product (cordis.yml:32-33) all spawn through ctx.subprocess, whose childEnv layers explicit caller entries over the credential-scrubbed parent environment (packages/subprocess/subprocess-local/src/spawn.ts:30-40). The spec covers only bash executors (git-boundary.spec.ts). Required behaviour: add a describe block to git-boundary.spec.ts, using the same mount as the other blocks plus LocalSubprocessRuntime, that spawns `git rev-parse --show-toplevel` directly through ctx.subprocess.spawn in the cell with (a) no env overlay and (b) an env overlay of unrelated entries such as the SDK overlay shape of packages/subagent/subagent-claude-code/src/process.ts:28-40, and asserts both exit non-zero with 'not a git repository' and never print the harness checkout. A third case spawns with an overlay that sets GIT_CEILING_DIRECTORIES to the empty string and documents in the assertion comment that a caller overlay can override the ceiling (assert the observed behaviour). If a case exposes a real gap, fix it in git-boundary.ts within scope. Then rewrite the sentence at git-boundary.ts:31-33 to state what the tests show: children spawned through the subprocess seam, pwsh and the external implementer's product included, inherit the ceiling unless their own overlay overrides it; an implementer whose process is spawned outside this seam, and a run root outside the checkout, are not covered. Repository rules: tests are keyless and fast; comments state present behaviour only, no change narration; skip nothing silently. Do not touch: cordis.yml, scripts/, packages/, the run root location, the read barrier plugin.",
+          "scope": [
+            "examples/headless-agent/tests/fixtures/proving-ground-bench/"
+          ],
+          "acceptance": [
+            {
+              "id": "subprocess-seam-spec",
+              "run": "grep -q 'subprocess seam' examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts"
+            },
+            {
+              "id": "stale-not-covered-sentence-removed",
+              "run": "! grep -q 'run under their own environment and sandbox and are not covered' examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts"
+            },
+            {
+              "id": "coverage-bench",
+              "run": "pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/ --coverage --coverage.include='examples/headless-agent/tests/fixtures/proving-ground-bench/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0,
+          "remaining": "Moving the Proving Ground run root outside the harness checkout, and a ceiling for any out-of-process implementer whose process is spawned outside ctx.subprocess or whose own environment replaces the ambient one."
+        }
+      }
+    ]
+  }
+}

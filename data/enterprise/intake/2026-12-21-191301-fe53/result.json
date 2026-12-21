@@ -1,0 +1,88 @@
+{
+  "type": "intake",
+  "id": "191301-fe53",
+  "shift": "191301-fe53",
+  "at": "2026-12-21T19:13:01.989Z",
+  "target": {
+    "commit": "2f2cc4d8534f101642a8e7681e9a3c33995512ba"
+  },
+  "outcome": "ran",
+  "open": 17,
+  "minOpen": 8,
+  "maxRequests": 2,
+  "maxTickets": 3,
+  "composition": "examples/headless-agent/tests/fixtures/enterprise-intake/overlays/claude-code.cordis.yml",
+  "program": {
+    "programId": "program-8d3bb769263a594993dd038845b27db211f28706b4bb0aa10d4c33833ece001f",
+    "outcome": "released",
+    "mergedRevision": "c330ce400a9b5284795c3f0fa8c6109e40b74aa1"
+  },
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 191301-fe53"
+      },
+      "artefactSha256": "886f3ea5d6c53ae6a46d90e7ef4662277f39a3d19602cb955654df05bd7e34c0"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 191301-fe53"
+      },
+      "artefactSha256": "886f3ea5d6c53ae6a46d90e7ef4662277f39a3d19602cb955654df05bd7e34c0"
+    }
+  ],
+  "requests": [
+    {
+      "path": "data/enterprise/requests/2026-12-21-cell-git-boundary.md",
+      "title": "Give each Proving Ground cell its own git boundary",
+      "result": "admitted",
+      "ticket": "T-0056",
+      "department": {
+        "key": "request-2026-12-21-cell-git-boundary",
+        "seat": "program-departments-workflow-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 258880,
+        "seconds": 60,
+        "refused": []
+      }
+    },
+    {
+      "path": "data/enterprise/requests/2026-12-21-domain-graph-ui-conversation.md",
+      "title": "Route ui-conversation's cross-domain imports through contract/",
+      "result": "admitted",
+      "ticket": "T-0055",
+      "department": {
+        "key": "request-2026-12-21-domain-graph-ui-conversation",
+        "seat": "program-departments-jobs-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 144284,
+        "seconds": 47,
+        "refused": []
+      }
+    }
+  ],
+  "coordinators": [],
+  "admitted": [
+    "T-0055",
+    "T-0056"
+  ],
+  "sessions": [
+    "program-8d3bb769263a594993dd038845b27db211f28706b4bb0aa10d4c33833ece001f",
+    "program-8d3bb769263a594993dd038845b27db211f28706b4bb0aa10d4c33833ece001f-request-2026-12-21-cell-git-boundary",
+    "program-8d3bb769263a594993dd038845b27db211f28706b4bb0aa10d4c33833ece001f-request-2026-12-21-domain-graph-ui-conversation",
+    "program-8d3bb769263a594993dd038845b27db211f28706b4bb0aa10d4c33833ece001f-~0040integration"
+  ],
+  "masked": {
+    "email": 12
+  }
+}
