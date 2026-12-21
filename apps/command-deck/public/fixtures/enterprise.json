@@ -1,8 +1,8 @@
 {
-  "asOf": "2026-12-21T15:53:06.080Z",
+  "asOf": "2026-12-21T17:24:36.122Z",
   "window": {
-    "since": "2026-12-20T15:53:06.080Z",
-    "until": "2026-12-21T15:53:06.080Z"
+    "since": "2026-12-20T17:24:36.122Z",
+    "until": "2026-12-21T17:24:36.122Z"
   },
   "counts": {
     "defined": 147,
@@ -22,20 +22,20 @@
     }
   },
   "outcomes": {
-    "shipped": 21,
+    "shipped": 23,
     "notShipped": 1,
     "haltedBeforeModel": 4,
     "programs": [
       {
         "function": "intake",
-        "runs": 9,
-        "pass": 9
+        "runs": 11,
+        "pass": 11
       }
     ],
     "checks": {
-      "runs": 208,
-      "pass": 195,
-      "fail": 13,
+      "runs": 224,
+      "pass": 210,
+      "fail": 14,
       "error": 0
     }
   },
@@ -164,6 +164,42 @@
   "tickets": {
     "queued": [],
     "shipped": [
+      {
+        "ticket": "T-0051",
+        "seat": "curation-data-fixture-curator",
+        "division": "curation-data",
+        "status": "shipped",
+        "at": "2026-12-21T17:20:42.703Z",
+        "shift": "161755-225a",
+        "commit": "58cfed953345a192569f0e9763076327e4b49e43",
+        "reason": "approved and assembled",
+        "review": {
+          "verdict": "approve",
+          "sessionId": "review-t-0051-5caa26dc"
+        },
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
+      {
+        "ticket": "T-0052",
+        "seat": "program-departments-client-coordinator",
+        "division": "program-departments",
+        "status": "shipped",
+        "at": "2026-12-21T17:20:42.703Z",
+        "shift": "161755-225a",
+        "commit": "3ef1e5597704e83b9bd2ebb7c3345c625beb0870",
+        "reason": "approved and assembled",
+        "review": {
+          "verdict": "approve",
+          "sessionId": "review-t-0052-2cf69c39"
+        },
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
       {
         "ticket": "T-0049",
         "seat": "curation-data-fixture-curator",
@@ -602,6 +638,294 @@
     ]
   },
   "functions": [
+    {
+      "type": "function",
+      "at": "2026-12-21T17:24:32.017Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "curation-data-scorekeeper",
+      "division": "curation-data",
+      "function": "scoreboard",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/scoreboard.json"
+      },
+      "seconds": 6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:24:32.002Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "observatory-session-stats-observer",
+      "division": "observatory",
+      "function": "session-stats",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/telemetry.json"
+      },
+      "seconds": 6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:24:21.127Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-mermaid",
+      "division": "verification",
+      "function": "verify-mermaid",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-mermaid.log"
+      },
+      "seconds": 28.7
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:23:52.403Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-md-wrap",
+      "division": "verification",
+      "function": "verify-md-wrap",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-md-wrap.log"
+      },
+      "seconds": 18.7
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:23:33.711Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-md-links",
+      "division": "verification",
+      "function": "verify-md-links",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-md-links.log"
+      },
+      "seconds": 27.5
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:23:06.193Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-export-jsdoc",
+      "division": "verification",
+      "function": "verify-export-jsdoc",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-export-jsdoc.log"
+      },
+      "seconds": 10.9
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:22:55.279Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-dsh-package-licenses",
+      "division": "verification",
+      "function": "verify-dsh-package-licenses",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-dsh-package-licenses.log"
+      },
+      "seconds": 1.3
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:22:54.009Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-doc-site-fragments",
+      "division": "verification",
+      "function": "verify-doc-site-fragments",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-doc-site-fragments.log"
+      },
+      "seconds": 61.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:21:52.456Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-doc-refs",
+      "division": "verification",
+      "function": "verify-doc-refs",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-doc-refs.log"
+      },
+      "seconds": 1.7
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:21:50.802Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-doc-budgets",
+      "division": "verification",
+      "function": "verify-doc-budgets",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-doc-budgets.log"
+      },
+      "seconds": 0.9
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:21:49.943Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-cordis-config",
+      "division": "verification",
+      "function": "verify-cordis-config",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-cordis-config.log"
+      },
+      "seconds": 3.7
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:21:46.203Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-config-source-ownership",
+      "division": "verification",
+      "function": "verify-config-source-ownership",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-config-source-ownership.log"
+      },
+      "seconds": 1
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:21:45.198Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-client-domain-graph",
+      "division": "verification",
+      "function": "verify-client-domain-graph",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "fail",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-client-domain-graph.log"
+      },
+      "seconds": 1
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:21:44.233Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-archived-agent-notes",
+      "division": "verification",
+      "function": "verify-archived-agent-notes",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-archived-agent-notes.log"
+      },
+      "seconds": 0.9
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:21:43.299Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-agent-note-format",
+      "division": "verification",
+      "function": "verify-agent-note-format",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-agent-note-format.log"
+      },
+      "seconds": 0.9
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T17:21:42.435Z",
+      "shift": "cycle-20261221T161300Z",
+      "seat": "verification-verify-agent-note-classification",
+      "division": "verification",
+      "function": "verify-agent-note-classification",
+      "target": {
+        "commit": "085f0c9c9c655bd98f7d9fb024987b069ce94930"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T161300Z/verification-verify-agent-note-classification.log"
+      },
+      "seconds": 0.7
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T16:15:40.564Z",
+      "shift": "161303-d485",
+      "seat": "program-departments-workflow-coordinator",
+      "division": "program-departments",
+      "function": "intake",
+      "target": {
+        "commit": "82b0ffdd615f82cabfe1c0c68609d1f9ea183f0e"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/intake/2026-12-21-161303-d485/request-2026-12-21-fix-client-domain-graph.json"
+      },
+      "seconds": 63
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T16:14:36.808Z",
+      "shift": "161303-d485",
+      "seat": "program-departments-jobs-coordinator",
+      "division": "program-departments",
+      "function": "intake",
+      "target": {
+        "commit": "82b0ffdd615f82cabfe1c0c68609d1f9ea183f0e"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/intake/2026-12-21-161303-d485/request-2026-12-21-optimization-bench-task.json"
+      },
+      "seconds": 71
+    },
     {
       "type": "function",
       "at": "2026-12-21T15:53:00.271Z",
@@ -4077,6 +4401,28 @@
   ],
   "shipped": [
     {
+      "commit": "58cfed953345a192569f0e9763076327e4b49e43",
+      "at": "2026-12-21T17:20:42.703Z",
+      "tickets": [
+        "T-0051"
+      ],
+      "seats": [
+        "curation-data-fixture-curator"
+      ],
+      "verdicts": []
+    },
+    {
+      "commit": "3ef1e5597704e83b9bd2ebb7c3345c625beb0870",
+      "at": "2026-12-21T17:20:42.703Z",
+      "tickets": [
+        "T-0052"
+      ],
+      "seats": [
+        "program-departments-client-coordinator"
+      ],
+      "verdicts": []
+    },
+    {
       "commit": "5384a75ff411360aafe413cc3544a966e7e15707",
       "at": "2026-12-21T15:43:39.910Z",
       "tickets": [
@@ -4163,36 +4509,40 @@
         "curation-data-simplification-curator"
       ],
       "verdicts": []
-    },
-    {
-      "commit": "923f2fd31b42ebc1430f71411153dc8a786cb688",
-      "at": "2026-12-21T08:45:05.415Z",
-      "tickets": [
-        "T-0018"
-      ],
-      "seats": [
-        "harness-core-subagent-fork-in-process-steward"
-      ],
-      "verdicts": []
-    },
-    {
-      "commit": "a95830f6f4b3a805856738950f3aa0d585494867",
-      "at": "2026-12-21T08:45:05.415Z",
-      "tickets": [
-        "T-0032"
-      ],
-      "seats": [
-        "curation-data-testing-curator"
-      ],
-      "verdicts": []
     }
   ],
   "reviews": {
-    "approved": 36,
+    "approved": 38,
     "rejected": 2,
-    "reviewerRecorded": 30,
+    "reviewerRecorded": 32,
     "overturned": 1,
     "reviews": [
+      {
+        "ticket": "T-0051",
+        "seat": "curation-data-fixture-curator",
+        "division": "curation-data",
+        "shift": "161755-225a",
+        "at": "2026-12-21T17:20:42.703Z",
+        "verdict": "approve",
+        "sessionId": "review-t-0051-5caa26dc",
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
+      {
+        "ticket": "T-0052",
+        "seat": "program-departments-client-coordinator",
+        "division": "program-departments",
+        "shift": "161755-225a",
+        "at": "2026-12-21T17:20:42.703Z",
+        "verdict": "approve",
+        "sessionId": "review-t-0052-2cf69c39",
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
       {
         "ticket": "T-0049",
         "seat": "curation-data-fixture-curator",
@@ -4659,9 +5009,9 @@
     ]
   },
   "ledger": {
-    "lines": 562,
-    "tickets": 56,
-    "functions": 506,
+    "lines": 582,
+    "tickets": 58,
+    "functions": 524,
     "skipped": 0
   }
 }

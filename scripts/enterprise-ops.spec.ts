@@ -100,6 +100,14 @@ describe('cycle logs', () => {
     expect(parsed === undefined ? undefined : currentCycleStep(parsed)).toBe('record')
   })
 
+  it('runs the Pages publication after the push as the last step', () => {
+    const pushed = parseCycleLog('cycle-20261221T171300Z.log', 'enterprise-cycle: cycle-20261221T171301Z push exit=0 at 2026-12-21T18:40:02Z')
+    expect(pushed === undefined ? undefined : currentCycleStep(pushed)).toBe('pages')
+    expect(pushed === undefined ? undefined : pendingCycleSteps(pushed)).toEqual([])
+    const published = parseCycleLog('cycle-20261221T171300Z.log', 'enterprise-cycle: cycle-20261221T171301Z pages exit=0 at 2026-12-21T18:42:10Z')
+    expect(published === undefined ? undefined : currentCycleStep(published)).toBe('after pages')
+  })
+
   it('names the running step, skipping the shift after an intake the usage limit stopped', () => {
     const parsed = parseCycleLog('cycle-20260928T235900Z.log', log)
     expect(parsed === undefined ? undefined : currentCycleStep(parsed)).toBe('pull-after-shift')
@@ -130,7 +138,7 @@ describe('cycle logs', () => {
 
   it('lists the steps a running cycle has still to reach, and none after a step the order does not know', () => {
     const running = parseCycleLog('cycle-20260928T235900Z.log', 'enterprise-cycle: cycle-20260928T235901Z roster exit=0 at 23:59:10Z')
-    expect(running === undefined ? undefined : pendingCycleSteps(running)).toEqual(['record', 'push'])
+    expect(running === undefined ? undefined : pendingCycleSteps(running)).toEqual(['record', 'push', 'pages'])
     const unknown = parseCycleLog('cycle-20260928T235900Z.log', 'enterprise-cycle: cycle-20260928T235901Z finish exit=0 at 23:59:30Z')
     expect(unknown === undefined ? undefined : pendingCycleSteps(unknown)).toEqual([])
   })
@@ -722,6 +730,7 @@ describe('collectOps', () => {
       ['pull', 'ok', 0], ['intake', 'ok', 0], ['intake-push', 'failed', 1], ['shift', 'running', undefined],
       ['pull-after-shift', 'pending', undefined], ['functions', 'pending', undefined], ['roster', 'pending', undefined],
       ['publish', 'pending', undefined], ['record', 'pending', undefined], ['push', 'pending', undefined],
+      ['pages', 'pending', undefined],
     ])
     expect(running?.steps[0]).toMatchObject({ at: '2026-09-28T22:13:05.000Z', seconds: 5 })
     expect(running?.steps[3]).toMatchObject({ at: '2026-09-28T22:15:19.000Z', seconds: 1481 })

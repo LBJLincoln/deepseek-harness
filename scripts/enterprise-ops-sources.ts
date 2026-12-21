@@ -413,7 +413,7 @@ export interface CycleLog {
 }
 
 /** The cycle's steps in the order `scripts/enterprise-cycle.sh` runs them. */
-const CYCLE_STEPS = ['pull', 'intake', 'intake-push', 'shift', 'pull-after-shift', 'functions', 'roster', 'publish', 'record', 'push'] as const
+const CYCLE_STEPS = ['pull', 'intake', 'intake-push', 'shift', 'pull-after-shift', 'functions', 'roster', 'publish', 'record', 'push', 'pages'] as const
 
 const STEP_LINE = /^enterprise-cycle: (cycle-\d{8}T\d{6}Z) ([\w-]+) exit=(\d+) at (?:(\d{4}-\d{2}-\d{2})T)?(\d{2}):(\d{2}):(\d{2})Z/
 const DONE_LINE = /^enterprise-cycle: (cycle-\d{8}T\d{6}Z) done, first failure exit=(\d+)/

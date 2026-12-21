@@ -1015,6 +1015,7 @@ const NEXT_FOR_STEP: Record<string, string> = {
   publish: 'Run pnpm run enterprise:publish in the cycle checkout and read the error it names.',
   record: 'Run pnpm run enterprise:cycle-record in the cycle checkout and read the problem it names; the cycle\'s commit still carries its data.',
   push: 'The cycle\'s commit is local only: push it by hand from the cycle checkout.',
+  pages: 'The hosted deck keeps its last export: run pnpm --dir apps/command-deck run pages:publish in the cycle checkout and read the error it names.',
 }
 
 function hoursSince(now: number, then: number): string {
@@ -1609,10 +1610,10 @@ function flagCiSilence(c: Collection, runs: readonly CiRun[]): void {
     kind: 'ci-silent',
     severity: 'high',
     title: `Branch CI has started no run since ${utc(createdAt)}`,
-    detail: `${owed.length} ${owed.length === 1 ? 'commit' : 'commits'} changing files outside ${CI_IGNORED_ROOT}/ reached the branch after that run, the first ${utc(first.ms)}, and no run was started for any of them, so no commit since has a verdict. The deck's Pages export is published by a workflow too and stays at its last export until \`pnpm --dir apps/command-deck run pages:publish\` publishes it from a checkout.`,
+    detail: `${owed.length} ${owed.length === 1 ? 'commit' : 'commits'} changing files outside ${CI_IGNORED_ROOT}/ reached the branch after that run, the first ${utc(first.ms)}, and no run was started for any of them, so no commit since has a verdict. The deck's Pages export does not wait for a workflow: every enterprise cycle publishes it after its push with \`pnpm --dir apps/command-deck run pages:publish\`.`,
     at: iso(first.ms),
     evidence: [{ label: `newest CI run ${newest.id}`, url: newest.url }, commitLink(first.sha)],
-    next: 'Open the repository\'s Settings, Actions, General on GitHub and allow Actions: while Actions is disabled for the repository a push starts no run and a workflow dispatch answers 422. The next push then runs Branch CI and republishes the Pages deck.',
+    next: 'Open the repository\'s Settings, Actions, General on GitHub and allow Actions: while Actions is disabled for the repository a push starts no run and a workflow dispatch answers 422. The next push then runs Branch CI.',
   })
 }
 

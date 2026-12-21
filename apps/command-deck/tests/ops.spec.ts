@@ -113,6 +113,7 @@ describe('stations and frames', () => {
     expect(stationOf('operator-agent', 'x')).toBeUndefined()
     expect(cycleStation('cycle-20260928T221301Z · functions')).toBe('ci')
     expect(stationOf('cycle-step', 'cycle-20260928T221301Z · record')).toBe('ship')
+    expect(stationOf('cycle-step', 'cycle-20261221T171301Z · pages')).toBe('ship')
     expect(cycleStation('cycle-20260928T221301Z · after finish')).toBeUndefined()
   })
 

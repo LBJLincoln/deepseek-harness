@@ -17,6 +17,12 @@
  * href ends in a slash and from `<href>.txt` otherwise, and `<prefix>.txt` is
  * a file no project site can serve, so without it every navigation to `/`
  * became a full page load that also lost the cold open.
+ *
+ * `DECK_BUILD_ID` fixes the build id, which Next otherwise draws at random for
+ * every build and writes into every page and the `_next/static/<id>/`
+ * directory: `scripts/publish-pages.ts` sets it to a digest of the build's
+ * inputs, so the published export names the inputs it was built from and a
+ * rebuild of the same inputs in the same checkout writes the same files.
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
@@ -25,6 +31,7 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: true },
   basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? '',
   trailingSlash: true,
+  generateBuildId: async () => process.env.DECK_BUILD_ID ?? null,
   ...(process.env.DECK_STATIC === '1' ? { output: 'export' } : {}),
 }
 

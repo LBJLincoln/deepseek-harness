@@ -240,6 +240,7 @@ const STEP_STATION: Record<string, Station> = {
   publish: 'ship',
   record: 'ship',
   push: 'ship',
+  pages: 'ship',
 }
 
 /**
