@@ -10,6 +10,8 @@
  */
 import type { ClientContext, SessionId } from '@deepseek-ai/dsh-client-runtime/client'
 
+export type { DetectTrigger, MenuEvent, MenuReduce, MenuState, TriggerHit } from './core/contract.ts'
+
 /**
  * The provider-facing projection of one client session. It carries stable
  * identity alone; a source that calls Agent-bound RPCs must consult its own

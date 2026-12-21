@@ -7,14 +7,17 @@
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
+import { detectTrigger } from '../core/detect.ts'
+import { MENU_CLOSED, menuReduce, seedGroups } from '../core/menu.ts'
 import { InputTriggerService } from './service.ts'
+import type { InputTriggerCore } from './controller.ts'
 import type { MenuViewInjected } from './slots.ts'
 import { MenuView } from './MenuView.tsx'
 import { en, zh, type MenuKey } from './locales.ts'
 
 export { InputTriggerService } from './service.ts'
 export { InputTriggerController } from './controller.ts'
-export type { InputTriggerControllerDeps, SourceRoster } from './controller.ts'
+export type { InputTriggerControllerDeps, InputTriggerCore, SourceRoster } from './controller.ts'
 export type { MenuViewInjected } from './slots.ts'
 export type { MenuViewProps } from './MenuView.tsx'
 export type { MenuKey } from './locales.ts'
@@ -44,6 +47,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 /** Namespace owning the candidate-menu copy. */
 const MENU_NS = 'slash.menu'
 
+/** The pure core handed to the service, and through it to every session controller. */
+const core: InputTriggerCore = { detectTrigger, menuReduce, seedGroups, menuClosed: MENU_CLOSED }
+
 /** Required services: controller resolution reads the session scope tree; the menu copy is localized. */
 export const inject = ['sessions', 'locale']
 
@@ -53,7 +59,7 @@ export const inject = ['sessions', 'locale']
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
-  ctx.plugin(InputTriggerService)
+  ctx.plugin(InputTriggerService, { core })
   ctx.effect(() => ctx.locale.register(MENU_NS, { zh, en }), 'ui-input-trigger: menu dictionaries')
   ctx.inject(['slots', 'inputTriggers', 'sessions'], (scope: ClientContext) => {
     const inputTriggers = scope.inputTriggers

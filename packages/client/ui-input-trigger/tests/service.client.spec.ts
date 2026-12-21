@@ -12,10 +12,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { createScope, scopeOf } from '@deepseek-ai/dsh-client-runtime/client'
 import type { SessionId } from '@deepseek-ai/dsh-client-runtime/client'
 import { InputTriggerController, InputTriggerService } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+import { detectTrigger } from '../src/core/detect.ts'
+import { MENU_CLOSED, menuReduce, seedGroups } from '../src/core/menu.ts'
 import type {
   BeginCommandRequest, ClientSessionContext, CommandClaim, InsertReferenceRequest, PickOutcome,
-  ReferenceInsert, InputTriggerCandidate, InputTriggerPick, InputTriggerSource, SourceRoster, TriggerChar,
+  ReferenceInsert, InputTriggerCandidate, InputTriggerPick, InputTriggerCore, InputTriggerSource, SourceRoster, TriggerChar,
 } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+
+const core: InputTriggerCore = { detectTrigger, menuReduce, seedGroups, menuClosed: MENU_CLOSED }
 
 const sid = (k: string): SessionId => k as SessionId
 
@@ -75,7 +79,7 @@ function controllerBench(sources: InputTriggerSource[] = [], key = 'a') {
     sources: trigger => sources.filter(s => s.trigger === trigger),
     all: () => sources,
   }
-  const controller = new InputTriggerController({ actx: scope.ctx, sessionId: sid(key), roster })
+  const controller = new InputTriggerController({ actx: scope.ctx, sessionId: sid(key), roster, core })
   return { root, actx: scope.ctx, controller, sources }
 }
 
@@ -85,7 +89,7 @@ async function serviceBench() {
   root.provide('sessions', {
     scopeOf: (c: Context) => scopeOf(c),
   })
-  await root.plugin(InputTriggerService).await()
+  await root.plugin(InputTriggerService, { core }).await()
   const inputTriggers = root.get('inputTriggers') as InputTriggerService
   const mint = (key: string) => {
     const scope = createScope(root, sid(key))
@@ -93,6 +97,20 @@ async function serviceBench() {
   }
   return { root, inputTriggers, mint }
 }
+
+describe('bare mount', () => {
+  it('resolves controllers on the package core when the service gets no config', async () => {
+    const root = new Context()
+    root.provide('sessions', { scopeOf: (c: Context) => scopeOf(c) })
+    await root.plugin(InputTriggerService).await()
+    const inputTriggers = root.get('inputTriggers') as InputTriggerService
+    inputTriggers.registerSource(readySource('/', 'command', [{ name: 'goal' }]).source)
+    const controller = inputTriggers.sessionOf(createScope(root, sid('a')).ctx)
+    controller.track('/g', 2, { tier: 'plain' }, 1)
+    await tick()
+    expect(controller.menu.getSnapshot().open).toBe(true)
+  })
+})
 
 describe('registerSource', () => {
   it('throws on a duplicate (trigger, name); same name across triggers is fine', async () => {

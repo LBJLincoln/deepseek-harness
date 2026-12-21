@@ -8,8 +8,10 @@
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ClientContext, ISessions, SessionId } from '@deepseek-ai/dsh-client-runtime/client'
+import { DEFAULT_INPUT_TRIGGER_CORE } from '../default-core.ts'
 import type { InputTriggerSource } from '../types.ts'
 import { InputTriggerController } from './controller.ts'
+import type { InputTriggerCore } from './controller.ts'
 import type { InputTriggerServiceContract } from './contract.ts'
 
 /**
@@ -24,6 +26,12 @@ interface LiveState {
   readonly controllers: Map<SessionId, InputTriggerController>
 }
 
+/** Plugin config of {@link InputTriggerService}. */
+export interface InputTriggerServiceConfig {
+  /** Pure detection/menu functions forwarded to every session controller; defaults to the package core. */
+  core?: InputTriggerCore
+}
+
 /** The `ctx.inputTriggers` trigger pipeline service (root registry + controller resolution). */
 export class InputTriggerService extends Service implements InputTriggerServiceContract {
   static inject = ['sessions']
@@ -32,8 +40,9 @@ export class InputTriggerService extends Service implements InputTriggerServiceC
 
   /**
    * @param ctx - owning root context (the service registers itself as `slash`).
+   * @param config - the core functions the assembly file supplies; omitted by hosts that mount the service bare.
    */
-  constructor(ctx: Context) {
+  constructor(ctx: Context, private readonly config: InputTriggerServiceConfig = {}) {
     super(ctx, 'inputTriggers')
   }
 
@@ -80,12 +89,13 @@ export class InputTriggerService extends Service implements InputTriggerServiceC
     const sessions = this.sessions()
     const id = sessions.scopeOf(actx)
     if (id === undefined) throw new Error('slash.sessionOf requires a session scope')
-    const { live } = this
+    const { live, config } = this
     const existing = live.controllers.get(id)
     if (existing !== undefined) return existing
     const controller = new InputTriggerController({
       actx,
       sessionId: id,
+      core: config.core ?? DEFAULT_INPUT_TRIGGER_CORE,
       roster: {
         sources: trigger => live.sources.filter(s => s.trigger === trigger).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
         all: () => live.sources,

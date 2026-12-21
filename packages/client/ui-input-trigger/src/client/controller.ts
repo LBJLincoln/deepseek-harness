@@ -9,12 +9,31 @@
  */
 import type { ClientContext, SessionId, SnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
-import { detectTrigger } from '../core/detect.ts'
-import { MENU_CLOSED, menuReduce, seedGroups } from '../core/menu.ts'
-import type { MenuEvent, MenuState, TriggerHit } from '../core/contract.ts'
 import type {
-  ArbitrateKey, ArbitrateOutcome, ClientSessionContext, PickOutcome, InputTriggerSource, TriggerChar, TriggerGuard,
+  ArbitrateKey, ArbitrateOutcome, ClientSessionContext, DetectTrigger, MenuEvent, MenuReduce, MenuState, PickOutcome,
+  InputTriggerSource, TokenSpan, TriggerChar, TriggerGuard, TriggerHit,
 } from '../types.ts'
+
+/**
+ * The pure core functions and initial menu state the controller runs on.
+ * The assembly file (`index.ts`) imports them and hands them in, so this
+ * module imports nothing from the core directory.
+ */
+export interface InputTriggerCore {
+  /** Trigger detection under the caret (`detect.ts`). */
+  detectTrigger: DetectTrigger
+  /** Pure menu reducer (`menu.ts`). */
+  menuReduce: MenuReduce
+  /**
+   * Seed one pending group per source onto a menu state (`menu.ts`).
+   * @param state - the current menu state.
+   * @param sources - source names in group order.
+   * @returns the seeded state.
+   */
+  seedGroups: (state: MenuState, sources: readonly string[]) => MenuState
+  /** The closed menu state the menu store starts from (`MENU_CLOSED`). */
+  menuClosed: MenuState
+}
 
 /** Roster access the controller borrows from the root service (registration order preserved). */
 export interface SourceRoster {
@@ -30,6 +49,8 @@ export interface InputTriggerControllerDeps {
   sessionId: SessionId
   /** Root-service roster view. */
   roster: SourceRoster
+  /** Pure detection and menu-reduction functions supplied by the assembly file. */
+  core: InputTriggerCore
 }
 
 /**
@@ -39,7 +60,7 @@ export interface InputTriggerControllerDeps {
  */
 export class InputTriggerController {
   /** Menu state store (per-session; survives session switches, dies with the scope). */
-  readonly menu: SnapshotStore<MenuState> = createSnapshotStore<MenuState>(MENU_CLOSED)
+  readonly menu: SnapshotStore<MenuState>
   /**
    * Name of the source opened through the programmatic launcher, or null for
    * trigger-detected/closed menus. Composer chrome subscribes to this store
@@ -67,6 +88,7 @@ export class InputTriggerController {
   private readonly lexiconOffs = new Map<InputTriggerSource, () => void>()
 
   constructor(private readonly deps: InputTriggerControllerDeps) {
+    this.menu = createSnapshotStore<MenuState>(deps.core.menuClosed)
     // Scope-birth prewarm: sessions are always agent-backed, so the one-time
     // roster warm here replaces the projection-transition watch — there are
     // no capability steps to react to.
@@ -90,7 +112,7 @@ export class InputTriggerController {
     if (this.disposed) return
     const launched = this.launcher.getSnapshot() !== null
     this.clearLauncher()
-    const raw = detectTrigger(draft, caret, guard)
+    const raw = this.deps.core.detectTrigger(draft, caret, guard)
     if (raw === null) {
       this.hit = null
       this.stopFetch()
@@ -111,7 +133,7 @@ export class InputTriggerController {
       return
     }
     if (launched || !prev.open || prev.hit === null || prev.hit.trigger !== hit.trigger) {
-      this.menu.set(seedGroups(this.menu.getSnapshot(), roster.map(s => s.name)))
+      this.menu.set(this.deps.core.seedGroups(this.menu.getSnapshot(), roster.map(s => s.name)))
     }
     this.reduce({ type: 'hit', hit })
     this.fetchCandidates(hit, roster)
@@ -139,7 +161,7 @@ export class InputTriggerController {
     this.stopFetch()
     this.hit = hit
     this.launcher.set(source)
-    this.menu.set(seedGroups(this.menu.getSnapshot(), [source]))
+    this.menu.set(this.deps.core.seedGroups(this.menu.getSnapshot(), [source]))
     this.reduce({ type: 'hit', hit })
     this.fetchCandidates(hit, [match])
   }
@@ -315,7 +337,7 @@ export class InputTriggerController {
   }
 
   /** Execute a claim/insert/text outcome via the scoped input events (actx as dispatch subject); true = the input applied it. */
-  private execute(outcome: PickOutcome, span: import('../types.ts').TokenSpan): boolean {
+  private execute(outcome: PickOutcome, span: TokenSpan): boolean {
     const { actx } = this.deps
     if (outcome === undefined || outcome === 'handled') return false
     if ('claim' in outcome) {
@@ -391,7 +413,7 @@ export class InputTriggerController {
 
   private reduce(ev: MenuEvent): void {
     const cur = this.menu.getSnapshot()
-    const next = menuReduce(cur, ev)
+    const next = this.deps.core.menuReduce(cur, ev)
     if (next !== cur) this.menu.set(next)
     if (!next.open) this.clearLauncher()
   }
