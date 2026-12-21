@@ -1,0 +1,207 @@
+{
+  "type": "result",
+  "shift": "191517-1764",
+  "startedAt": "2026-12-21T19:15:18.021Z",
+  "base": "f0a8de974c4a44e40b55383bce417401d1b305b8",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b",
+  "report": {
+    "programId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b",
+    "sessionId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b",
+    "outcome": "failed",
+    "goals": [
+      {
+        "key": "t-0055",
+        "status": "certified",
+        "sessionId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b-t-0055",
+        "revision": "7103b247445f1d5a5ce60c85534c233886a11d25",
+        "tree": "0ec6d60a69c948c049eabc9f672e7728d97cdb8a"
+      },
+      {
+        "key": "t-0056",
+        "status": "failed",
+        "sessionId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b-t-0056",
+        "reason": "no certificate after 3 rounds"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 191517-1764"
+      },
+      "artefactSha256": "25d7fb194f35c7b99e101f0af48b22fff4fe2ae53446ba73852bbad555a660c6"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 191517-1764"
+      },
+      "artefactSha256": "25d7fb194f35c7b99e101f0af48b22fff4fe2ae53446ba73852bbad555a660c6"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T19:31:29.221Z",
+      "shift": "191517-1764",
+      "ticket": "T-0055",
+      "seat": "program-departments-client-coordinator",
+      "division": "program-departments",
+      "programId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b-t-0055"
+      },
+      "checks": [
+        {
+          "id": "contract-module-exists",
+          "ok": true
+        },
+        {
+          "id": "context-meter-no-chat-import",
+          "ok": true
+        },
+        {
+          "id": "stats-line-definitions-removed",
+          "ok": true
+        },
+        {
+          "id": "stats-spec-imports-contract",
+          "ok": true
+        },
+        {
+          "id": "package-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0055-c394497a"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0055-c394497a",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "3d8681fed12c14edb3896a872e83660e7d742894"
+      },
+      "reason": "approved and assembled",
+      "tokens": 208209,
+      "seconds": 225,
+      "rationale": "- **New module:** `contract/context-occupancy.ts` holds `formatTokens`, `contextOccupancy` and the `ContextOccupancy` interface. The code and JSDoc are identical to what was removed from `StatsLine.tsx`. The interface stays unexported, as it was before. The module imports only the `ContextPressureProjection` type, which the ticket allows.\n- **`StatsLine.tsx`:** The three definitions are gone, and `formatTokens` is imported from `../contract/context-occupancy.ts` for its remaining use. There is no re-export. The `ContextPressureProjection` import was dropped from this file and `TokenUsageProjection` kept. Typecheck and lint pass, so nothing else in the file needed it.\n- **`skeleton/ContextMeter.tsx`:** It now imports from `../contract/context-occupancy.ts`, so the skeleton → chat import is gone.\n- **Spec:** `chat-stats.client.spec.tsx` takes `contextOccupancy` and `formatTokens` from the contract module and the other symbols from `StatsLine.tsx`, as the ticket specified.\n- **Scope:** Every changed file is under `packages/client/ui-conversation/`. The diff does not touch the other domains' violations, the verify script or other packages, and it changes no behaviour.\n- **Checks:**\n  - All six acceptance checks pass, including the two targeted specs (31 tests) and the package-wide run (416 tests).\n  - Coverage of the new module is 100%.\n  - The repo-wide typecheck and the engine checks (committed, scope, whitespace, lint, documentation) pass."
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T19:31:29.221Z",
+      "shift": "191517-1764",
+      "ticket": "T-0056",
+      "seat": "curation-data-fixture-curator",
+      "division": "curation-data",
+      "programId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "failed",
+        "sessionId": "program-ae1e6230b3067c268438fad4bea39ecaf094d6b489ba39c548e70f496293e57b-t-0056"
+      },
+      "checks": [
+        {
+          "id": "subprocess-seam-spec",
+          "ok": true
+        },
+        {
+          "id": "stale-not-covered-sentence-removed",
+          "ok": true
+        },
+        {
+          "id": "coverage-bench",
+          "ok": false
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "none",
+        "sessionId": null
+      },
+      "integration": {
+        "outcome": "skipped"
+      },
+      "shipped": null,
+      "reason": "no certificate after 3 rounds",
+      "tokens": 744148,
+      "seconds": 381,
+      "rationale": ""
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 15
+}
