@@ -1,7 +1,7 @@
 /**
  * The bench Git boundary: a bash command in a cell under the Proving Ground
  * runs root cannot find the harness checkout's repository, a repository the
- * task initialises itself is found and commits as the bench's cell identity
+ * task initialises itself is found and commits as the configured identity
  * whatever the operator's global configuration says, an implementer session's
  * confined shell sees no harness repository from any directory it can reach,
  * and disposing the plugin restores the previous environment and withdraws the
@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { devNull, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { LocalBashExecutor } from '@deepseek-ai/dsh-bash-local'
@@ -28,11 +28,11 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import * as GitBoundary from './git-boundary.ts'
 
-const VARIABLES = ['GIT_CEILING_DIRECTORIES', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'] as const
-const CONFIG = { globalConfig: './cell.gitconfig' }
+const IDENTITY_VARIABLES = ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL'] as const
+const VARIABLES = ['GIT_CEILING_DIRECTORIES', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM', ...IDENTITY_VARIABLES] as const
+const CONFIG = { identity: { name: 'Bench cell', email: 'cell@bench.invalid' } }
 const runsRoot = GitBoundary.provingGroundRunsRoot()
 const checkout = GitBoundary.harnessCheckout()
-const cellConfig = join(checkout, 'examples/headless-agent/tests/fixtures/proving-ground-bench/cell.gitconfig')
 const bwrapUsable = spawnSync('bwrap', ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--', 'true'], { timeout: 5_000, stdio: 'ignore' }).status === 0
 
 let ambient: Map<string, string | undefined>
@@ -92,11 +92,12 @@ function sh(command: string, session?: Session) {
 }
 
 describe('bench git boundary environment', () => {
-  it('sets the ceiling to the runs root and names the cell configuration with the system configuration off', () => {
+  it('sets the ceiling to the runs root, turns off the global and system configuration, and sets the identity', () => {
     expect(runsRoot.endsWith(join('.proving-ground', 'runs'))).toBe(true)
     expect(process.env.GIT_CEILING_DIRECTORIES).toBe(runsRoot)
-    expect(process.env.GIT_CONFIG_GLOBAL).toBe(cellConfig)
+    expect(process.env.GIT_CONFIG_GLOBAL).toBe(devNull)
     expect(process.env.GIT_CONFIG_NOSYSTEM).toBe('1')
+    expect(IDENTITY_VARIABLES.map(variable => process.env[variable])).toEqual(['Bench cell', 'cell@bench.invalid', 'Bench cell', 'cell@bench.invalid'])
   })
 
   it('keeps ceiling entries that were already set', async () => {
@@ -110,11 +111,13 @@ describe('bench git boundary environment', () => {
   })
 
   it('restores the previous values on dispose', async () => {
-    await remount({ GIT_CEILING_DIRECTORIES: '/already/there', GIT_CONFIG_GLOBAL: '/operator/.gitconfig', GIT_CONFIG_NOSYSTEM: '0' })
+    await remount({ GIT_CEILING_DIRECTORIES: '/already/there', GIT_CONFIG_GLOBAL: '/operator/.gitconfig', GIT_CONFIG_NOSYSTEM: '0', GIT_AUTHOR_NAME: 'Operator' })
     await boundary.dispose()
     expect(process.env.GIT_CEILING_DIRECTORIES).toBe('/already/there')
     expect(process.env.GIT_CONFIG_GLOBAL).toBe('/operator/.gitconfig')
     expect(process.env.GIT_CONFIG_NOSYSTEM).toBe('0')
+    expect(process.env.GIT_AUTHOR_NAME).toBe('Operator')
+    expect(process.env.GIT_COMMITTER_NAME).toBeUndefined()
   })
 
   it('removes the variables on dispose when they were unset', async () => {
@@ -122,9 +125,9 @@ describe('bench git boundary environment', () => {
     for (const variable of VARIABLES) expect(process.env[variable]).toBeUndefined()
   })
 
-  it('refuses a global configuration file that does not exist', async () => {
+  it('refuses a configuration without an identity', async () => {
     await boundary.dispose()
-    await expect(ctx.plugin(GitBoundary, { globalConfig: './missing.gitconfig' })).rejects.toThrow('does not exist')
+    await expect(ctx.plugin(GitBoundary, {})).rejects.toThrow()
   })
 })
 
@@ -162,14 +165,14 @@ describe('bench git boundary in an unconfined cell shell', () => {
     }
   })
 
-  it('commits as the cell identity when the operator configuration signs with a missing program', async () => {
+  it('commits as the configured identity when the operator configuration signs with a missing program', async () => {
     const operator = join(run, 'operator.gitconfig')
     await writeFile(operator, '[user]\n\tname = Operator\n\temail = operator@example.invalid\n[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /nonexistent/sign\n')
     await remount({ GIT_CONFIG_GLOBAL: operator })
     const result = await sh('git init -q && echo x > f && git add f && git commit -q -m probe && git log -1 --format="%an <%ae> %G?"')
     expect(result.stderr.text).toBe('')
     expect(result.exitCode).toBe(0)
-    expect(result.stdout.text.trim()).toBe('Proving Ground cell <cell@proving-ground.invalid> N')
+    expect(result.stdout.text.trim()).toBe('Bench cell <cell@bench.invalid> N')
   })
 })
 

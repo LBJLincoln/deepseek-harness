@@ -9,12 +9,13 @@
  *
  * The first form reads the owner's requests under `data/enterprise/requests/`
  * and counts the open tickets. Every due request, up to `--max-requests` in
- * file-name order, gets a department of its own that turns it into exactly
- * one ticket, staffed by the coordinators in turn: a request no ticket answers
- * yet, and a request whose answering tickets all shipped while the newest
- * named in `remaining` what it left for later, whose department files the
- * next step. A request whose first line is not `# <title>` is refused without
- * a department. Independently,
+ * answer order, gets a department of its own that turns it into exactly one
+ * ticket, staffed by the coordinators in turn: first each request no ticket
+ * answers yet, in file-name order; then each request whose answering tickets
+ * all shipped while the newest named in `remaining` what it left for later,
+ * whose department files the next step, the request whose newest ticket is
+ * oldest first ({@link dueRequests}). A request whose first line is not
+ * `# <title>` is refused without a department. Independently,
  * below `--min-open` open tickets, the selected coordinators each get a
  * department that refills the queue. When any department is due, the intake
  * clones the committed tip into a scratch directory, installs a clean checkout
@@ -83,7 +84,7 @@ const CLEAN_TREE_GATE = 'test -z "$(git status --porcelain)"'
 export interface IntakeOptions {
   /** Open tickets at or above which the queue needs no refill. */
   readonly minOpen: number
-  /** Due requests that one run turns into tickets, in file-name order; later ones wait for a later run. */
+  /** Due requests that one run turns into tickets, in answer order ({@link dueRequests}); later ones wait for a later run. */
   readonly maxRequests: number
   /** Seats `--coordinators` named, or undefined to take the `count` with the fewest open tickets. */
   readonly coordinators: readonly string[] | undefined
@@ -148,7 +149,7 @@ export const USAGE = `Usage: pnpm run enterprise:intake -- [options]
        pnpm run enterprise:intake -- admit --root <dir> --tip <dir> --seat <id> --proposals <file> [--max-tickets <n>] [--request <path>] [--check-timeout-ms <n>]
 
   --min-open <n>          open tickets at or above which the queue needs no refill (default ${INTAKE_DEFAULTS.minOpen})
-  --max-requests <n>      due requests that one run turns into tickets, in file-name order (default ${INTAKE_DEFAULTS.maxRequests})
+  --max-requests <n>      due requests that one run turns into tickets: unanswered ones first in file-name order, then next steps, the longest-waiting first (default ${INTAKE_DEFAULTS.maxRequests})
   --coordinators <ids>    comma-separated Program Departments coordinator seats that refill (default: the --count with the fewest open tickets)
   --count <n>             coordinators to take when none is named (default ${INTAKE_DEFAULTS.count})
   --max-tickets <n>       proposals one refilling coordinator may file (default ${INTAKE_DEFAULTS.maxTickets})
@@ -307,12 +308,12 @@ export interface RequestAssignment {
 
 /**
  * The departments one run gives the due requests: the first `maxRequests` in
- * file-name order, each under a key of its own and staffed by the coordinators
+ * answer order, each under a key of its own and staffed by the coordinators
  * in turn, fewest open tickets first.
- * @param pending - the titled due requests, in file-name order.
+ * @param pending - the titled due requests, in answer order ({@link dueRequests}).
  * @param ranked - every coordinator, fewest open tickets first.
  * @param maxRequests - how many requests the run answers.
- * @returns one assignment per request the run answers, in file-name order.
+ * @returns one assignment per request the run answers, in answer order.
  * @throws when a request is due and the roster has no coordinator to staff it.
  */
 export function assignRequests(
@@ -495,7 +496,7 @@ export interface IntakeDepartments {
  * The intake program: one department per request, then one per refilling
  * coordinator, each with admission as its one check, and an integration gated
  * on a clean merged tree.
- * @param departments - the requests' assignments in file-name order, and the coordinators in selection order.
+ * @param departments - the requests' assignments in answer order, and the coordinators in selection order.
  * @param queue - the queue.
  * @param options - the intake's options.
  * @param base - the commit every worktree starts from.

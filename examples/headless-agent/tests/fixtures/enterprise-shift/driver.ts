@@ -813,8 +813,8 @@ let head = base
 let trailers: CommitTrailers = { coAuthor: 'Daliesk enterprise shift <noreply@anthropic.com>', session: CLAUDE_SESSION }
 
 // A shift that cannot prepare its worktrees, or whose program throws, still
-// records every ticket and pushes the record: an unattended schedule reads
-// the ledger, not a process exit.
+// records every ticket and pushes the record; one that could not prepare its
+// worktrees then exits 6, so the cycle that ran it records a failed step.
 let prepared: string | undefined
 try {
   if (spec !== undefined) prepareWorktrees(repo, programId, runs.map(run => run.key), base)
@@ -1126,3 +1126,4 @@ if (!config.keep && !unpushed) rmSync(repo, { recursive: true, force: true })
 else if (unpushed) process.stderr.write(`enterprise-shift: nothing was pushed; the clone is kept at ${repo}\n`)
 if (halt !== undefined) process.exit(3)
 if (config.push && pushed === null) process.exit(2)
+if (prepared !== undefined) process.exit(6)

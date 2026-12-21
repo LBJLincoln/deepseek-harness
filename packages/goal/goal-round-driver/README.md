@@ -17,7 +17,7 @@ Same-session continuation driver for [`ctx.goals`](../goal/README.md). It turns 
   name: '@deepseek-ai/dsh-goal-round-driver'
 ```
 
-The plugin has no `Config`. `maxGoalRounds` belongs to the goal definition, while the model-facing blocked threshold belongs to [`dsh-tool-goal`](../tool-goal/README.md); duplicating either value in the driver could produce divergent policy. The one driver-owned limit, `MAX_IDLE_COMPACTIONS` (5), is a fixed constant; see "Compaction livelock guard" below.
+The plugin takes one optional `Config` option, `maxIdleCompactions` (default `MAX_IDLE_COMPACTIONS`, 5): the compaction-livelock limit described under "Compaction livelock guard" below. A value that is not a positive integer makes plugin load throw an `Error` naming `maxIdleCompactions`. `Config` is a plain TypeScript interface with no schemastery schema. `maxGoalRounds` belongs to the goal definition, while the model-facing blocked threshold belongs to [`dsh-tool-goal`](../tool-goal/README.md); duplicating either value in the driver could produce divergent policy.
 
 ## Round contract
 
@@ -33,7 +33,7 @@ At whole-agent idle, durable goal phase and revision are authoritative. An activ
 
 ## Compaction livelock guard
 
-Before the round cap check at each idle checkpoint, the driver counts the consecutive `compaction/end` events at the tail of the session log with `consecutiveIdleCompactions`. The walk runs from the newest event back to the first `assistant/message` or `tool/result`; other event types are ignored. When the count reaches `MAX_IDLE_COMPACTIONS` (default 5), the driver blocks the goal with code `compaction-livelock` and a message naming the count and the limit, and returns. No round is queued and no request is sent. A session whose compactions are each followed by assistant or tool progress is never blocked.
+Before the round cap check at each idle checkpoint, the driver counts the consecutive `compaction/end` events at the tail of the session log with `consecutiveIdleCompactions`. The walk runs from the newest event back to the first `assistant/message` or `tool/result`; other event types are ignored. When the count reaches `maxIdleCompactions` (default `MAX_IDLE_COMPACTIONS`, 5), the driver blocks the goal with code `compaction-livelock` and a message naming the count and the effective limit, and returns. No round is queued and no request is sent. A session whose compactions are each followed by assistant or tool progress is never blocked.
 
 ## Lifecycle and durability
 
@@ -66,4 +66,4 @@ Append-only within an epoch: each admitted round extends the existing conversati
 - **Accepted-queue unload race** — Cordis plugin unload is asynchronous. A goal prompt already accepted by the agent inbox can begin and consume its round before unload starts; teardown then cancels the request, disarms the goal, and awaits quiescence. No later round starts.
 - **Round cap, not resource budget** — token, currency, time, and provider quota policies remain independent. Their session events are not attributed to the goal message or mapped into goal blocker codes.
 - **No abnormal auto-retry** — transient provider and persistence failures require a later human-authorized resume rather than an implicit retry policy.
-- **Compaction guard is goal-scoped and fixed** — the limit is a constant, not configuration, because a configurable limit needs a schemastery `Config` and a `package.json` dependency. Sessions that run no goal (plain turns, subagents) are not covered. A guard owned by a `packages/guard` plugin for the whole loop-hygiene family is deferred.
+- **Compaction guard is goal-scoped** — the limit is configurable per plugin load, not per goal. Sessions that run no goal (plain turns, subagents) are not covered. A guard owned by a `packages/guard` plugin for the whole loop-hygiene family is deferred.

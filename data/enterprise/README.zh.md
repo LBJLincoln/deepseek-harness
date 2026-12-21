@@ -118,7 +118,7 @@
 
 ## 请求
 
-所有者通过提交一个请求 `requests/<name>.md` 向企业交派工作：第一行为 `# <title>`，其下是自由文本，别无其他。每次[受理](#intake)运行都会在补充队列之前、且与补充互不相干地，让一位协调人的部门把每个尚无工单答复的请求——按文件名顺序至多 `--max-requests` 个（默认 2）——变成恰好一张工单，其 source 是该请求的文件及其标题行；被准入拒绝的请求连同原因记入受理记录，并由下一次运行再次处理。当一张工单的 `source.path` 就是某个请求的文件时，这张工单即答复了该请求；只有这样的工单可以取优先级 `0`，[班次](#shifts)的队列顺序会把它排在每一张未尝试过的工单之前。`pnpm run enterprise:requests`（[`scripts/enterprise-requests.ts`](../../scripts/enterprise-requests.ts)）打印每个请求的文件、标题与状态——`waiting`、`refused`、`queued`、`halted`、`shipped` 或 `rejected`——这些状态只从队列、台账与受理记录推导。[请求 README](requests/README.md) 说明如何撰写请求以及每种状态的含义；[Agent Note](../../.agents/notes/implemented/architecture/2026-09-28-owner-requests.md) 记录这一决策。
+所有者通过提交一个请求 `requests/<name>.md` 向企业交派工作：第一行为 `# <title>`，其下是自由文本，别无其他。每次[受理](#intake)运行都会在补充队列之前、且与补充互不相干地，让一位协调人的部门把每个到期的请求——至多 `--max-requests` 个（默认 2）——变成恰好一张工单，其 source 是该请求的文件及其标题行：先是每个尚无工单答复的请求，按文件名顺序；然后是每个上一步已发布、并在 `remaining` 中写明留待以后部分的请求，等待最久的排在最前；被准入拒绝的请求连同原因记入受理记录，并由下一次运行再次处理。当一张工单的 `source.path` 就是某个请求的文件时，这张工单即答复了该请求；只有这样的工单可以取优先级 `0`，[班次](#shifts)的队列顺序会把它排在每一张未尝试过的工单之前。`pnpm run enterprise:requests`（[`scripts/enterprise-requests.ts`](../../scripts/enterprise-requests.ts)）打印每个请求的文件、标题与状态——`waiting`、`refused`、`queued`、`halted`、`shipped`、`continuing` 或 `rejected`——这些状态只从队列、台账与受理记录推导。[请求 README](requests/README.md) 说明如何撰写请求以及每种状态的含义；[Agent Note](../../.agents/notes/implemented/architecture/2026-09-28-owner-requests.md) 记录这一决策。
 
 ## 代码安全专精方向指的是目标，而非已实现的扫描器
 

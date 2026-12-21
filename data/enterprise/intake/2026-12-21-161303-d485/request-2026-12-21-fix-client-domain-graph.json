@@ -1,0 +1,171 @@
+{
+  "key": "request-2026-12-21-fix-client-domain-graph",
+  "seat": "program-departments-workflow-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-fix-client-domain-graph.md",
+    "title": "Make the client domain-graph check pass again",
+    "anchor": "# Make the client domain-graph check pass again"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-11f06350564b209c70053547c0985799fade48bb0f0210cfc8f2a82f8209a000-request-2026-12-21-fix-client-domain-graph",
+    "revision": "56062e10e45a82fe970c7fa8af2743fd3a48a67d",
+    "endedAt": "2026-12-21T16:15:40.564Z",
+    "tokens": 160461,
+    "seconds": 63
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0052"
+  ],
+  "proposals": [
+    {
+      "id": "T-0051",
+      "title": "Move the runtime agents/scope.ts primitive into contract/ so contract/sessions.ts and sessions/service.ts stop importing agents/",
+      "division": "program-departments",
+      "seat": "program-departments-client-coordinator",
+      "kind": "chore",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-fix-client-domain-graph.md",
+        "anchor": "# Make the client domain-graph check pass again"
+      },
+      "task": "Problem: pnpm run verify-client-domain-graph still reports the runtime files contract/sessions.ts (packages/client/runtime/src/client/contract/sessions.ts:15 and :23, both importing ../agents/scope.ts) and sessions/service.ts (packages/client/runtime/src/client/sessions/service.ts:32 and :149, importing ../agents/scope.ts) as importing the sibling domain agents/ (gate rules: scripts/verify-client-domain-graph.ts:1-14, domain directories import contract/ and never each other). Required: move packages/client/runtime/src/client/agents/scope.ts unchanged to packages/client/runtime/src/client/contract/agent-scope.ts (git mv; the agents/ directory then disappears), and update every importer: contract/sessions.ts:15,23, sessions/service.ts:32,149 (also the comment at :146 naming ../agents/scope.ts), index.ts:46-47 and tests/scope.client.spec.ts:12. Behaviour must not change. Rules: contract/ holds shared declarations and imports no sibling domain (agent-scope.ts imports only packages, so it qualifies); keep the .ts import-extension style; no new dependencies. Left for later (do not do now): the other runtime violations (contract/session.ts -> ../sessions/conversation.ts, contract/sessions.ts -> ../sessions/manager.ts and ../sessions/service.ts, contract/workspaces.ts -> ../workspaces/service.ts) and all ui-conversation violations. Do not touch other packages or scripts/verify-client-domain-graph.ts.",
+      "scope": [
+        "packages/client/runtime/"
+      ],
+      "acceptance": [
+        {
+          "id": "scope-in-contract",
+          "run": "test -f packages/client/runtime/src/client/contract/agent-scope.ts && grep -q 'export function createScope' packages/client/runtime/src/client/contract/agent-scope.ts"
+        },
+        {
+          "id": "old-scope-removed",
+          "run": "! test -f packages/client/runtime/src/client/agents/scope.ts"
+        },
+        {
+          "id": "no-agents-scope-imports",
+          "run": "! grep -rq 'agents/scope' packages/client/runtime/src packages/client/runtime/tests"
+        },
+        {
+          "id": "service-imports-contract",
+          "run": "grep -q 'contract/agent-scope.ts' packages/client/runtime/src/client/sessions/service.ts"
+        },
+        {
+          "id": "runtime-coverage",
+          "run": "pnpm exec vitest run packages/client/runtime/ --coverage --coverage.include='packages/client/runtime/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0,
+      "remaining": "the other runtime violations (contract/session.ts -> ../sessions/conversation.ts, contract/sessions.ts -> ../sessions/manager.ts and ../sessions/service.ts, contract/workspaces.ts -> ../workspaces/service.ts) and the ui-conversation violations (skeleton/ContextMeter.tsx, skeleton/InputBar.tsx, conversation-nodes/turn-tail.ts, input/hub.ts, queue/store.ts, contract/slots.ts, service.ts); the request is done when pnpm run verify-client-domain-graph passes."
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0051",
+        "title": "Move the runtime agents/scope.ts primitive into contract/ so contract/sessions.ts and sessions/service.ts stop importing agents/",
+        "admitted": true,
+        "id": "T-0052",
+        "checks": [
+          {
+            "id": "scope-in-contract",
+            "run": "test -f packages/client/runtime/src/client/contract/agent-scope.ts && grep -q 'export function createScope' packages/client/runtime/src/client/contract/agent-scope.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.2,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "old-scope-removed",
+            "run": "! test -f packages/client/runtime/src/client/agents/scope.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.2,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "no-agents-scope-imports",
+            "run": "! grep -rq 'agents/scope' packages/client/runtime/src packages/client/runtime/tests",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "service-imports-contract",
+            "run": "grep -q 'contract/agent-scope.ts' packages/client/runtime/src/client/sessions/service.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0052",
+          "title": "Move the runtime agents/scope.ts primitive into contract/ so contract/sessions.ts and sessions/service.ts stop importing agents/",
+          "division": "program-departments",
+          "seat": "program-departments-client-coordinator",
+          "kind": "chore",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-fix-client-domain-graph.md",
+            "anchor": "# Make the client domain-graph check pass again"
+          },
+          "task": "Problem: pnpm run verify-client-domain-graph still reports the runtime files contract/sessions.ts (packages/client/runtime/src/client/contract/sessions.ts:15 and :23, both importing ../agents/scope.ts) and sessions/service.ts (packages/client/runtime/src/client/sessions/service.ts:32 and :149, importing ../agents/scope.ts) as importing the sibling domain agents/ (gate rules: scripts/verify-client-domain-graph.ts:1-14, domain directories import contract/ and never each other). Required: move packages/client/runtime/src/client/agents/scope.ts unchanged to packages/client/runtime/src/client/contract/agent-scope.ts (git mv; the agents/ directory then disappears), and update every importer: contract/sessions.ts:15,23, sessions/service.ts:32,149 (also the comment at :146 naming ../agents/scope.ts), index.ts:46-47 and tests/scope.client.spec.ts:12. Behaviour must not change. Rules: contract/ holds shared declarations and imports no sibling domain (agent-scope.ts imports only packages, so it qualifies); keep the .ts import-extension style; no new dependencies. Left for later (do not do now): the other runtime violations (contract/session.ts -> ../sessions/conversation.ts, contract/sessions.ts -> ../sessions/manager.ts and ../sessions/service.ts, contract/workspaces.ts -> ../workspaces/service.ts) and all ui-conversation violations. Do not touch other packages or scripts/verify-client-domain-graph.ts.",
+          "scope": [
+            "packages/client/runtime/"
+          ],
+          "acceptance": [
+            {
+              "id": "scope-in-contract",
+              "run": "test -f packages/client/runtime/src/client/contract/agent-scope.ts && grep -q 'export function createScope' packages/client/runtime/src/client/contract/agent-scope.ts"
+            },
+            {
+              "id": "old-scope-removed",
+              "run": "! test -f packages/client/runtime/src/client/agents/scope.ts"
+            },
+            {
+              "id": "no-agents-scope-imports",
+              "run": "! grep -rq 'agents/scope' packages/client/runtime/src packages/client/runtime/tests"
+            },
+            {
+              "id": "service-imports-contract",
+              "run": "grep -q 'contract/agent-scope.ts' packages/client/runtime/src/client/sessions/service.ts"
+            },
+            {
+              "id": "runtime-coverage",
+              "run": "pnpm exec vitest run packages/client/runtime/ --coverage --coverage.include='packages/client/runtime/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0,
+          "remaining": "the other runtime violations (contract/session.ts -> ../sessions/conversation.ts, contract/sessions.ts -> ../sessions/manager.ts and ../sessions/service.ts, contract/workspaces.ts -> ../workspaces/service.ts) and the ui-conversation violations (skeleton/ContextMeter.tsx, skeleton/InputBar.tsx, conversation-nodes/turn-tail.ts, input/hub.ts, queue/store.ts, contract/slots.ts, service.ts); the request is done when pnpm run verify-client-domain-graph passes."
+        }
+      }
+    ]
+  }
+}

@@ -10,16 +10,20 @@
  *   as an empty directory, and the file tools refuse paths inside it, so from
  *   every directory a cell can reach, including the runs root and the checkout
  *   root, `git rev-parse`, `git log` and `git -C <checkout>` report "not a git
- *   repository". For a worktree checkout, whose `.git` is a file, the protected
- *   directory is the common Git directory that file leads to, and Git reports
- *   that file's target as not a repository.
+ *   repository". For an ordinary checkout that directory is `<checkout>/.git`,
+ *   which `read-barrier-checkout.ts` also denies with the rest of the checkout;
+ *   for a worktree checkout it is the common Git directory the worktree's
+ *   `.git` file leads to, which lies outside the checkout, and Git reports that
+ *   file's target as not a repository.
  * - `GIT_CEILING_DIRECTORIES` in `process.env` lists the runs root, so Git
  *   started in a cell without a sandbox also stops looking there.
- * - `GIT_CONFIG_GLOBAL` names the configured file in place of the operator's
- *   global configuration (identity, signing key and signing program), and
- *   `GIT_CONFIG_NOSYSTEM` drops the system configuration, so a task that runs
- *   `git init` gets the cell as its top level and commits as that file's
- *   identity.
+ * - `GIT_CONFIG_GLOBAL` names the null device and `GIT_CONFIG_NOSYSTEM` is set,
+ *   so no child reads the operator's global configuration (identity, signing
+ *   key, signing program) or the system configuration, and the
+ *   `GIT_AUTHOR_*` and `GIT_COMMITTER_*` variables carry the configured
+ *   identity. A task that runs `git init` gets the cell as its top level and
+ *   commits as that identity; the variables outrank a `user.*` setting the task
+ *   writes into its own repository.
  *
  * The environment variables reach every child of this process, the bench
  * cells' shells included, because the subprocess runtime scrubs only
@@ -31,6 +35,7 @@
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { devNull } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
@@ -40,26 +45,28 @@ import type {} from '@deepseek-ai/dsh-read-barrier'
 export const name = 'git-boundary'
 export const inject = ['readBarrier']
 
-/** Plugin config: the Git configuration a cell reads instead of the operator's. */
+/** Plugin config: the identity a cell's commits carry. */
 export interface Config {
-  /** Git configuration file every child of this process reads as its global configuration, resolved against this module's directory. */
-  globalConfig: string
+  /** Author and committer of every commit a child of this process makes. */
+  identity: {
+    /** Name Git records as author and committer. */
+    name: string
+    /** E-mail address Git records as author and committer. */
+    email: string
+  }
 }
 
 export const Config: z<Config> = z.object({
-  globalConfig: z.string().required(),
+  identity: z.object({
+    name: z.string().required(),
+    email: z.string().required(),
+  }).required(),
 })
 
 /** Name of the environment variable Git reads for directories it must not search upward through. */
 const CEILING_VARIABLE = 'GIT_CEILING_DIRECTORIES'
 
-/** Name of the environment variable naming the file Git reads as its global configuration. */
-const GLOBAL_CONFIG_VARIABLE = 'GIT_CONFIG_GLOBAL'
-
-/** Name of the environment variable that stops Git from reading its system configuration. */
-const NO_SYSTEM_CONFIG_VARIABLE = 'GIT_CONFIG_NOSYSTEM'
-
-/** This module's directory, which `Config.globalConfig` resolves against. */
+/** This module's directory, five levels below the harness checkout root. */
 const MODULE_DIRECTORY = dirname(fileURLToPath(import.meta.url))
 
 /** Depth of this directory below the harness checkout root: `examples/headless-agent/tests/fixtures/proving-ground-bench`. */
@@ -109,28 +116,31 @@ export function repositoryGitDirectory(checkout: string): string | undefined {
 /**
  * Mount the boundary: protect the harness repository's Git directory through
  * the read barrier, put the runs root in `GIT_CEILING_DIRECTORIES` after any
- * entries already there, and name the configured global configuration with
- * the system configuration off. Disposal withdraws the protection and restores
- * each variable's previous value, or removes it when it was unset.
+ * entries already there, turn off the global and system configuration, and set
+ * the configured identity. Disposal withdraws the protection and restores each
+ * variable's previous value, or removes it when it was unset.
  * @param ctx - the plugin's context; each part is one effect of it.
- * @param config - the global configuration file cells read.
- * @throws when the configured global configuration file does not exist.
+ * @param config - the identity cells commit as.
  */
 export function apply(ctx: Context, config: Config): void {
-  const globalConfig = resolve(MODULE_DIRECTORY, config.globalConfig)
-  if (!existsSync(globalConfig)) throw new Error(`git-boundary: globalConfig ${JSON.stringify(config.globalConfig)} resolves to ${globalConfig}, which does not exist`)
   const checkout = harnessCheckout()
   const repository = repositoryGitDirectory(checkout)
   if (repository !== undefined) ctx.effect(() => ctx.readBarrier.protect(repository), `git-boundary: harness repository ${repository}`)
   ctx.effect(() => {
-    const names = [CEILING_VARIABLE, GLOBAL_CONFIG_VARIABLE, NO_SYSTEM_CONFIG_VARIABLE]
-    const previous = new Map(names.map(variable => [variable, process.env[variable]]))
+    const { name: identityName, email } = config.identity
+    const assigned: Record<string, string> = {
+      GIT_CONFIG_GLOBAL: devNull,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: identityName,
+      GIT_AUTHOR_EMAIL: email,
+      GIT_COMMITTER_NAME: identityName,
+      GIT_COMMITTER_EMAIL: email,
+    }
+    const previous = new Map([CEILING_VARIABLE, ...Object.keys(assigned)].map(variable => [variable, process.env[variable]]))
     const runsRoot = join(checkout, '.proving-ground', 'runs')
     const ceiling = previous.get(CEILING_VARIABLE)?.split(delimiter).filter(entry => entry !== '') ?? []
     if (!ceiling.includes(runsRoot)) ceiling.push(runsRoot)
-    process.env[CEILING_VARIABLE] = ceiling.join(delimiter)
-    process.env[GLOBAL_CONFIG_VARIABLE] = globalConfig
-    process.env[NO_SYSTEM_CONFIG_VARIABLE] = '1'
+    Object.assign(process.env, { ...assigned, [CEILING_VARIABLE]: ceiling.join(delimiter) })
     return () => {
       for (const [variable, value] of previous) {
         if (value === undefined) Reflect.deleteProperty(process.env, variable)

@@ -1,0 +1,217 @@
+{
+  "type": "result",
+  "shift": "141628-08ae",
+  "startedAt": "2026-12-21T14:16:29.373Z",
+  "base": "824ec25e05279b3d1c9726b00a4b285b548f8379",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9",
+  "report": {
+    "programId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9",
+    "sessionId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9",
+    "outcome": "released",
+    "mergedRevision": "77189e50880c109e274d819bae6a40610ceae70d",
+    "goals": [
+      {
+        "key": "t-0049",
+        "status": "merged",
+        "sessionId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9-t-0049",
+        "revision": "ff2be3f850a5508946f5adbfe4ed3d54ef0d6094",
+        "tree": "8a04617c8ce192594cc851f54947a4a310764fd0"
+      },
+      {
+        "key": "t-0050",
+        "status": "merged",
+        "sessionId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9-t-0050",
+        "revision": "5d9f7a03b35655bc66943b24e9d41e4fbca3d72a",
+        "tree": "cb17621cc0d7656fdb065d74f70a0ff5d4849806"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 141628-08ae"
+      },
+      "artefactSha256": "10882279f0d9483874bdff385c9f449b219054a586cc9aaecc8b950b5af5bbd5"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 141628-08ae"
+      },
+      "artefactSha256": "10882279f0d9483874bdff385c9f449b219054a586cc9aaecc8b950b5af5bbd5"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T15:43:39.910Z",
+      "shift": "141628-08ae",
+      "ticket": "T-0049",
+      "seat": "curation-data-fixture-curator",
+      "division": "curation-data",
+      "programId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9-t-0049"
+      },
+      "checks": [
+        {
+          "id": "checkout-denied-spec",
+          "ok": true
+        },
+        {
+          "id": "git-boundary-still-passes",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0049-5af337b5"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0049-5af337b5",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "5384a75ff411360aafe413cc3544a966e7e15707"
+      },
+      "reason": "approved and assembled",
+      "tokens": 478089,
+      "seconds": 419,
+      "rationale": "- **Required behaviour:** the new `read-barrier-checkout.ts` plugin calls `ctx.readBarrier.protect` on the harness checkout. This is one of the two routes the ticket allows, and the entry in `cordis.yml` sits right after `read-barrier` and before `fs-read-barrier`.\n- **Checkout derivation:** the checkout is `dirname(dirname(provingGroundRunsRoot()))`, taken from the fixture's own location through `git-boundary.ts`, not from `process.cwd()`.\n- **Spec coverage:** the spec assembles the filesystem, `read-barrier` and the checkout plugin in the composition's order and covers the ticket's cases:\n  - the cell session's policy lists the checkout in `denied`, and `granted` equals the cell workspace;\n  - `package.json`, `.git` and `packages` under the checkout are denied;\n  - the cell workspace stays readable, while a sibling cell and the run directory stay denied;\n  - this holds with or without the runner registering the run directory;\n  - disposing the plugin lifts the denial.\n- **Scope:** all three changed files are inside `examples/headless-agent/tests/fixtures/proving-ground-bench/`. `git-boundary.ts`, `scripts/`, `packages/` and the run root location are untouched. No documentation or generated files changed, so skipping `doc-sync` is right.\n- **Comment accuracy:** the revised `cordis.yml` comment now describes the checkout denial. One line runs a little longer than the rest, which is cosmetic.\n- **Checks:** the new spec passed 7 of 7 and `git-boundary.spec.ts` passed 8 of 8. The bench directory run passed 18 of 18 tests, and typecheck and the engine checks (committed, scope, whitespace, lint, documentation) all passed. The coverage report shows 0/0 because the bench directory has no `src/**/*.ts` files matching the include pattern. The command exited 0, so I don't count that against the change.\n\nTwo limits on the evidence:\n- The spec builds the barrier by hand and never loads `cordis.yml`, so nothing here shows that the `./read-barrier-checkout.ts` entry resolves whe…"
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T15:43:39.910Z",
+      "shift": "141628-08ae",
+      "ticket": "T-0050",
+      "seat": "program-departments-goal-coordinator",
+      "division": "program-departments",
+      "programId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-c9ddcb20fcd493c55780dbc5d1205f24fc7a5d85563fe2835aab4ba67bd4e9f9-t-0050"
+      },
+      "checks": [
+        {
+          "id": "config-spec-passes",
+          "ok": true
+        },
+        {
+          "id": "config-option-in-source",
+          "ok": true
+        },
+        {
+          "id": "readme-documents-option",
+          "ok": true
+        },
+        {
+          "id": "package-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0050-941a9f29"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0050-941a9f29",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "13e26e3f0b76da2e2f619ac61e7a20973c9727c6"
+      },
+      "reason": "approved and assembled",
+      "tokens": 700007,
+      "seconds": 1508,
+      "rationale": "The diff does what T-0050 asks, stays inside its scope, and every check passed.\n\n**Required behaviour**\n- `src/index.ts` exports a plain `interface Config { maxIdleCompactions?: number }` with no schemastery schema.\n- `apply` is now `apply(ctx: Context, config: Config = {})`. The effective limit is `config.maxIdleCompactions ?? MAX_IDLE_COMPACTIONS`.\n- A value that is not a positive integer (0, 1.5, -1, NaN, Infinity) makes `apply` throw an `Error` whose message names `maxIdleCompactions`.\n- The blocked code stays `compaction-livelock`, and the message now reports the effective limit. `MAX_IDLE_COMPACTIONS` is still exported as the default.\n- `compaction-livelock.ts` changes only the doc comment on the constant, which was stale (\"Fixed: the driver exposes no configuration\"). `consecutiveIdleCompactions` is untouched.\n\n**Tests**\nThe new `tests/compaction-livelock-config.spec.ts` covers all three required cases:\n- With `{ maxIdleCompactions: 2 }` the goal is blocked with `compaction-livelock` after two idle compactions, and the request count stays at 2.\n- The same log under the default limit is not blocked.\n- 0, 1.5 and -1 are rejected at plugin load (NaN is also tested).\n- A ten-round session with a compaction after each round, each followed by progress, is not stopped under a limit of 2.\n\nIt also adds a check that the message names a raised limit of 7. The spec reuses the scripted-adapter and `mountAgentLoopTestDependencies` setup. Existing specs are not modified.\n\n**Docs and generated files**\n- `README.md` and `README.zh.md` replace the \"no Config\" and fixed-constant statements with the option, its default and its validation. `README.i18n.yaml` hashes are updated.\n- `docs/config-catalog.md`, `docs/config-catalog.zh.md` and `docs/config-catalog.i18n.yaml` are listed under the ticket's `generated` paths. The package moves from the \"no config\" list to its own section, with the source line at `index.ts:78`, which matches the diff.\n\n**Do-not-touch list**\n`package.json`…"
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 12
+}
