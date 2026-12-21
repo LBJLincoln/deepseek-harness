@@ -1,0 +1,88 @@
+{
+  "type": "intake",
+  "id": "161303-d485",
+  "shift": "161303-d485",
+  "at": "2026-12-21T16:13:03.412Z",
+  "target": {
+    "commit": "82b0ffdd615f82cabfe1c0c68609d1f9ea183f0e"
+  },
+  "outcome": "ran",
+  "open": 17,
+  "minOpen": 8,
+  "maxRequests": 2,
+  "maxTickets": 3,
+  "composition": "examples/headless-agent/tests/fixtures/enterprise-intake/overlays/claude-code.cordis.yml",
+  "program": {
+    "programId": "program-11f06350564b209c70053547c0985799fade48bb0f0210cfc8f2a82f8209a000",
+    "outcome": "released",
+    "mergedRevision": "921c8ecd78166b0551647227c22dc62747bee9eb"
+  },
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 161303-d485"
+      },
+      "artefactSha256": "6cf6c82bf0fd7774845cd550e5c2bbb7a511baa8e189dfcb401c44eebf652fed"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 161303-d485"
+      },
+      "artefactSha256": "6cf6c82bf0fd7774845cd550e5c2bbb7a511baa8e189dfcb401c44eebf652fed"
+    }
+  ],
+  "requests": [
+    {
+      "path": "data/enterprise/requests/2026-12-21-fix-client-domain-graph.md",
+      "title": "Make the client domain-graph check pass again",
+      "result": "admitted",
+      "ticket": "T-0052",
+      "department": {
+        "key": "request-2026-12-21-fix-client-domain-graph",
+        "seat": "program-departments-workflow-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 160461,
+        "seconds": 63,
+        "refused": []
+      }
+    },
+    {
+      "path": "data/enterprise/requests/2026-12-21-optimization-bench-task.md",
+      "title": "Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked",
+      "result": "admitted",
+      "ticket": "T-0051",
+      "department": {
+        "key": "request-2026-12-21-optimization-bench-task",
+        "seat": "program-departments-jobs-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 299217,
+        "seconds": 71,
+        "refused": []
+      }
+    }
+  ],
+  "coordinators": [],
+  "admitted": [
+    "T-0051",
+    "T-0052"
+  ],
+  "sessions": [
+    "program-11f06350564b209c70053547c0985799fade48bb0f0210cfc8f2a82f8209a000",
+    "program-11f06350564b209c70053547c0985799fade48bb0f0210cfc8f2a82f8209a000-request-2026-12-21-fix-client-domain-graph",
+    "program-11f06350564b209c70053547c0985799fade48bb0f0210cfc8f2a82f8209a000-request-2026-12-21-optimization-bench-task",
+    "program-11f06350564b209c70053547c0985799fade48bb0f0210cfc8f2a82f8209a000-~0040integration"
+  ],
+  "masked": {
+    "email": 4
+  }
+}
