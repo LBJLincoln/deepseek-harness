@@ -20,5 +20,6 @@
     { "id": "typecheck", "run": "pnpm run typecheck" }
   ],
   "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
-  "priority": 0
+  "priority": 0,
+  "remaining": "the remaining violations in runtime, ui-conversation (contract/sessions/input/queue/skeleton/service.ts) and ui-input-trigger (controller.ts, slots.ts import ../core/..., a different layout where core/ sits beside client/, which likely needs a separate look at the verifier's '..' resolution at scripts/verify-client-domain-graph.ts:60-66), so the full check still fails after this ticket."
 }

@@ -20,7 +20,10 @@
  * 5. its `seat` is the owner of its `scope`: a seat among the most specific
  *    roster seats whose `source` covers every scope entry;
  * 6. no open or shipped ticket, and no ticket admitted earlier in the same
- *    intake, has the same source path and anchor;
+ *    intake, has the same source path and anchor, except that a request's
+ *    department files the request's next step once every earlier ticket
+ *    answering it shipped and the newest names in `remaining` what it left for
+ *    later (`continuesRequest` in `scripts/enterprise-tickets.ts`);
  * 7. it carries at least one check of its own, and every one of them fails on
  *    a clean checkout of the tip.
  *
@@ -39,7 +42,7 @@ import { SECRET_PATTERN_NAMES, redactText } from '../data/transcripts/tools/secr
 import { ticketAcceptanceRefusal } from './enterprise-acceptance.ts'
 import { ticketStandings, type StatusLine } from './enterprise-ledger.ts'
 import type { Roster, RosterAgentDefinition } from './enterprise-roster.ts'
-import { HARNESS_QUEUE_POLICY, isRequestFile, loadTickets, REQUEST_PRIORITY, TICKETS_DIR, validateTickets } from './enterprise-tickets.ts'
+import { continuesRequest, HARNESS_QUEUE_POLICY, isRequestFile, loadTickets, REQUEST_PRIORITY, TICKETS_DIR, validateTickets } from './enterprise-tickets.ts'
 import type { LoadedTicket } from './enterprise-tickets.ts'
 
 /** The enterprise ledger, relative to the repository root. */
@@ -77,6 +80,11 @@ export interface Ticket {
   readonly acceptance: readonly TicketCheck[]
   readonly budget: { readonly maxTotalTokens: number; readonly maxWallMs: number }
   readonly priority: number
+  /**
+   * What the request this ticket answers leaves for a later ticket; only on a
+   * ticket answering a request, and absent when it finishes the request.
+   */
+  readonly remaining?: string
 }
 
 /** One acceptance check of a ticket. */
@@ -480,7 +488,7 @@ export interface Admission {
 }
 
 /** The fields of a ticket, in the order the queue README lists them. */
-const TICKET_FIELDS = ['id', 'title', 'division', 'seat', 'kind', 'source', 'task', 'scope', 'acceptance', 'budget', 'priority'] as const
+const TICKET_FIELDS = ['id', 'title', 'division', 'seat', 'kind', 'source', 'task', 'scope', 'acceptance', 'budget', 'priority', 'remaining'] as const
 
 /**
  * A queue id.
@@ -596,10 +604,11 @@ async function admitOne(
     const named = owners.length === 0 ? 'no roster seat covers every scope entry' : `its scope is owned by ${owners.join(' or ')}`
     return refuse(index, proposal, 'owner', `seat ${ticket.seat} does not own the scope: ${named}`)
   }
-  const duplicate = [
-    ...context.queue.tickets.filter(queued => statusOf(context.queue, queued.id) !== 'rejected'),
-    ...earlier,
-  ].find(other => other.source.path === ticket.source.path && other.source.anchor === ticket.source.anchor)
+  const sameSource = (other: Ticket): boolean => other.source.path === ticket.source.path && other.source.anchor === ticket.source.anchor
+  const queued = context.queue.tickets.filter(other => statusOf(context.queue, other.id) !== 'rejected' && sameSource(other))
+  const nextStep = context.request !== undefined && !earlier.some(sameSource)
+    && continuesRequest(queued, id => statusOf(context.queue, id) === 'shipped')
+  const duplicate = nextStep ? undefined : [...queued, ...earlier.filter(sameSource)][0]
   if (duplicate !== undefined) {
     return refuse(index, proposal, 'duplicate', `${duplicate.id} already carries the source ${ticket.source.path} and its anchor`)
   }
@@ -658,6 +667,7 @@ export function formatTicket(ticket: Ticket): string {
     `  "acceptance": [\n${ticket.acceptance.map(check => `    { "id": ${JSON.stringify(check.id)}, "run": ${JSON.stringify(check.run)} }`).join(',\n')}\n  ]`,
     `  "budget": { "maxTotalTokens": ${ticket.budget.maxTotalTokens}, "maxWallMs": ${ticket.budget.maxWallMs} }`,
     field('priority', ticket.priority),
+    ...ticket.remaining === undefined ? [] : [field('remaining', ticket.remaining)],
   ]
   return `{\n${lines.join(',\n')}\n}\n`
 }
