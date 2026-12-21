@@ -1,0 +1,233 @@
+{
+  "type": "result",
+  "shift": "181518-9843",
+  "startedAt": "2026-12-21T18:15:18.993Z",
+  "base": "fbebd23ba1d6eccd4d881826646c3780815bbdf5",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136",
+  "report": {
+    "programId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136",
+    "sessionId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136",
+    "outcome": "released",
+    "mergedRevision": "e694a4412dcfbb80798fddd45e40e3d7ba2de536",
+    "goals": [
+      {
+        "key": "t-0053",
+        "status": "merged",
+        "sessionId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136-t-0053",
+        "revision": "0474d3fd12d0c0f3b7d4ff121a7ed6baf3f5ecea",
+        "tree": "175c09922317c1ea3405906476231aedeffeaacf"
+      },
+      {
+        "key": "t-0054",
+        "status": "merged",
+        "sessionId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136-t-0054",
+        "revision": "6e11e8133ffc3568fc89f39a2c5a3b2092723186",
+        "tree": "7e823f7c33b9e918e228845ca0619010b3263558"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 181518-9843"
+      },
+      "artefactSha256": "e656b6e1240b454b7d4b56d4b39d8a88700b3d13d37b264ef8a04dc5835d1d03"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 181518-9843"
+      },
+      "artefactSha256": "e656b6e1240b454b7d4b56d4b39d8a88700b3d13d37b264ef8a04dc5835d1d03"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T18:38:22.837Z",
+      "shift": "181518-9843",
+      "ticket": "T-0053",
+      "seat": "curation-data-fixture-curator",
+      "division": "curation-data",
+      "programId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136-t-0053"
+      },
+      "checks": [
+        {
+          "id": "distinct-runs-spec-passes",
+          "ok": true
+        },
+        {
+          "id": "driver-uses-distinct-runs",
+          "ok": true
+        },
+        {
+          "id": "driver-integration-flatmap-removed",
+          "ok": true
+        },
+        {
+          "id": "enterprise-shift-spec-still-passes",
+          "ok": true
+        },
+        {
+          "id": "enterprise-shift-e2e-still-passes",
+          "ok": true
+        },
+        {
+          "id": "fixture-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0053-47ed212e"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0053-47ed212e",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "a188086cc4c93a0400348b8c3c9550f71ae2eba4"
+      },
+      "reason": "approved and assembled",
+      "tokens": 434650,
+      "seconds": 539,
+      "rationale": "- **New function:** `distinct-runs.ts` sits beside `shift.ts` and exports the pure `distinctRuns(tickets, policy, heavyLock)` with JSDoc. It builds each line with `acceptanceRun` and groups carriers in a `Map` keyed by the whole line, so nothing is normalised and no command covers another. `Map` preserves insertion order, which gives first-occurrence order. A command one ticket carries under two check ids is pushed as two carriers on one entry.\n- **Driver change:** `programSpec` now maps `distinctRuns(...)` to one check per distinct command. The id is `merged-<departmentKey(first carrier ticket)>-<first carrier check id>`, which is the id the first carrier has today. The outcome lists every `<checkId> of <ticketId>` pair. The old `flatMap` is gone, and the JSDoc sentence about repeating every ticket's acceptance is replaced with the new rule.\n- **Spec:** `distinct-runs.spec.ts` covers all five cases the ticket lists, under `HARNESS_QUEUE_POLICY`:\n  - two tickets sharing typecheck and doc-sync plus their own grep, in first-occurrence order;\n  - the `flock` lines with a heavy lock and the tickets' own text without one;\n  - two commands differing in one character staying separate;\n  - one ticket alone yielding its acceptance unchanged and in order;\n  - one command under two check ids appearing once and naming both.\n- **Scope:** every changed path is inside `examples/headless-agent/tests/fixtures/enterprise-shift/`. `ticketChecks`, recertify, the READMEs, the existing `enterprise-shift.spec.ts` and `enterprise-shift.e2e.ts`, `scripts/` and `packages/` are untouched.\n- **Checks:** every acceptance command passed:\n  - the new spec: 5 tests;\n  - the grep checks on `driver.ts`;\n  - the existing spec, unedited: 34 tests;\n  - the e2e, unedited: 7 tests;\n  - coverage of `distinct-runs.ts`: 100% of statements, branches, functions and lines;\n  - `pnpm run typecheck`.\n\n  The engine's committed, scope, whitespace, lint and documentation checks also passed."
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T18:38:22.837Z",
+      "shift": "181518-9843",
+      "ticket": "T-0054",
+      "seat": "program-departments-client-coordinator",
+      "division": "program-departments",
+      "programId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-e12514e13cc47f9bbccb0f19004f4cd7b181b1127c13793a8424dad07e94d136-t-0054"
+      },
+      "checks": [
+        {
+          "id": "contract-declares-list-state",
+          "ok": true
+        },
+        {
+          "id": "contract-declares-list-phase",
+          "ok": true
+        },
+        {
+          "id": "service-no-list-state-decl",
+          "ok": true
+        },
+        {
+          "id": "contract-workspaces-not-importing-domain",
+          "ok": true
+        },
+        {
+          "id": "index-list-state-from-contract",
+          "ok": true
+        },
+        {
+          "id": "runtime-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0054-da52d661"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0054-da52d661",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "ea23b6be350acf510cf3e4804eb1e44b79dc287f"
+      },
+      "reason": "approved and assembled",
+      "tokens": 487864,
+      "seconds": 343,
+      "rationale": "- **Declarations moved verbatim.** `WorkspaceListPhase` and `WorkspaceListState` now live in `contract/workspaces.ts` as exports, with their doc comments intact. `RpcError` was added to that file's type import, which the moved interface needs.\n- **Contract no longer depends on a domain.** The `import type ... from '../workspaces/service.ts'` line is gone from `contract/workspaces.ts`, which now imports only from `./store.ts` and the api package. That removes the edge `verify-client-domain-graph` reported.\n- **Consumers repointed.**\n  - `service.ts` imports `IWorkspaces` and `WorkspaceListState` from `../contract/workspaces.ts`, and `WorkspaceManager` from `./manager.ts`.\n  - `manager.ts` uses `import type { WorkspaceListPhase }` from the contract, as the ticket asks.\n  - `index.ts` re-exports both names from `./contract/workspaces.ts`, so the public names are unchanged. The `import('./workspaces/service.ts').WorkspaceListState` reference is repointed too.\n- **Scope respected.** The diff does not touch `contract/session.ts`, `contract/sessions.ts`, `sessions/service.ts`, or any other package. Only types moved, so there is no behavioural change.\n- **Generated file.** The `slot-catalog.ts` edits only swap the `import('./workspaces/service.ts')` string for `import('./contract/workspaces.ts')` in the `useWorkspaces` standard props. That file is listed under `generated` and mirrors the changed `index.ts` declaration, so the regeneration is within scope.\n- **Checks.**\n  - All five grep acceptance checks pass.\n  - The runtime vitest run passes (23 files, 343 tests).\n  - The repo-wide `typecheck` passes. It would fail if anything still imported the removed exports, or if the leftover `RpcError`/`SessionId`/`WorkspaceId` imports in `service.ts` were unused.\n  - The engine checks for lint, scope, whitespace, committed state and documentation also pass.\n\nThe coverage table in the test output is empty (0/0). That is unusual, but the check passed on its exit code and the change …"
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 13
+}
