@@ -1,0 +1,153 @@
+{
+  "key": "request-2026-12-21-fix-client-domain-graph",
+  "seat": "program-departments-jobs-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-fix-client-domain-graph.md",
+    "title": "Make the client domain-graph check pass again",
+    "anchor": "# Make the client domain-graph check pass again"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-474af5ddf4f6212951bda41b383f3f2a2d9e4ff2fcf3c458008d80e5e53e132a-request-2026-12-21-fix-client-domain-graph",
+    "revision": "7bceb3983565f442cd329768da2cb0505adebeb0",
+    "endedAt": "2026-12-21T22:15:05.967Z",
+    "tokens": 189694,
+    "seconds": 74
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0059"
+  ],
+  "proposals": [
+    {
+      "id": "T-0059",
+      "title": "Define SessionSearchResultItem in runtime contract/sessions.ts so contract/ stops importing sessions/manager.ts",
+      "division": "program-departments",
+      "seat": "program-departments-client-coordinator",
+      "kind": "fix",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-fix-client-domain-graph.md",
+        "anchor": "# Make the client domain-graph check pass again"
+      },
+      "task": "pnpm run verify-client-domain-graph reports 12 violations. One of the runtime ones is packages/client/runtime/src/client/contract/sessions.ts:16, `import type { SessionSearchResultItem } from '../sessions/manager.ts'`: domain contract imports sibling domain sessions, but shared API must be routed through contract/. The type is a two-field interface (sessionId: SessionId, snippet: string) declared at packages/client/runtime/src/client/sessions/manager.ts:37 and is used at contract/sessions.ts:86, sessions/service.ts:36 and :444, sessions/manager.ts, and re-exported at index.ts:62. Required: move the interface declaration (with its doc comment) into contract/sessions.ts as an exported type; make sessions/manager.ts and sessions/service.ts import it from '../contract/sessions.ts' (type-only; use the existing contract import in service.ts if there is one) and keep index.ts re-exporting SessionSearchResultItem from the new location, so the package's public exports and behaviour do not change. Drop the now-unused import in contract/sessions.ts. Do not touch the other violations (contract/session.ts -> sessions/conversation.ts, contract/sessions.ts -> sessions/service.ts, and all ui-conversation ones), do not change behaviour, and do not edit the verify script or its rule. Keep imports type-only and follow the repo's file-extension (.ts) import style.",
+      "scope": [
+        "packages/client/runtime/"
+      ],
+      "acceptance": [
+        {
+          "id": "contract-declares-search-item",
+          "run": "grep -q 'export interface SessionSearchResultItem' packages/client/runtime/src/client/contract/sessions.ts"
+        },
+        {
+          "id": "contract-no-manager-import",
+          "run": "! grep -q 'sessions/manager.ts' packages/client/runtime/src/client/contract/sessions.ts"
+        },
+        {
+          "id": "manager-no-local-declaration",
+          "run": "! grep -q 'export interface SessionSearchResultItem' packages/client/runtime/src/client/sessions/manager.ts"
+        },
+        {
+          "id": "runtime-coverage",
+          "run": "pnpm exec vitest run packages/client/runtime/ --coverage --coverage.include='packages/client/runtime/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0,
+      "remaining": "Still failing in pnpm run verify-client-domain-graph after this ticket: runtime contract/session.ts -> ../sessions/conversation.ts (ConversationSnapshot) and contract/sessions.ts -> ../sessions/service.ts (SessionBinding, SessionListState, SessionProvideDescriptor), and contract/workspaces.ts -> ../workspaces/service.ts if still reported; and the ui-conversation violations: contract/slots.ts -> ../input/blocks.ts and ../input/contract.ts, conversation-nodes/turn-tail.ts -> ../chat/turn-metrics.ts, input/hub.ts -> ../queue/store.ts, queue/store.ts -> ../input/contract.ts, service.ts -> ./input/blocks.ts and ./input/contract.ts, skeleton/InputBar.tsx -> ../input/decorations.ts. The request is done when pnpm run verify-client-domain-graph passes."
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0059",
+        "title": "Define SessionSearchResultItem in runtime contract/sessions.ts so contract/ stops importing sessions/manager.ts",
+        "admitted": true,
+        "id": "T-0059",
+        "checks": [
+          {
+            "id": "contract-declares-search-item",
+            "run": "grep -q 'export interface SessionSearchResultItem' packages/client/runtime/src/client/contract/sessions.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.3,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "contract-no-manager-import",
+            "run": "! grep -q 'sessions/manager.ts' packages/client/runtime/src/client/contract/sessions.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.3,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "manager-no-local-declaration",
+            "run": "! grep -q 'export interface SessionSearchResultItem' packages/client/runtime/src/client/sessions/manager.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.3,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0059",
+          "title": "Define SessionSearchResultItem in runtime contract/sessions.ts so contract/ stops importing sessions/manager.ts",
+          "division": "program-departments",
+          "seat": "program-departments-client-coordinator",
+          "kind": "fix",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-fix-client-domain-graph.md",
+            "anchor": "# Make the client domain-graph check pass again"
+          },
+          "task": "pnpm run verify-client-domain-graph reports 12 violations. One of the runtime ones is packages/client/runtime/src/client/contract/sessions.ts:16, `import type { SessionSearchResultItem } from '../sessions/manager.ts'`: domain contract imports sibling domain sessions, but shared API must be routed through contract/. The type is a two-field interface (sessionId: SessionId, snippet: string) declared at packages/client/runtime/src/client/sessions/manager.ts:37 and is used at contract/sessions.ts:86, sessions/service.ts:36 and :444, sessions/manager.ts, and re-exported at index.ts:62. Required: move the interface declaration (with its doc comment) into contract/sessions.ts as an exported type; make sessions/manager.ts and sessions/service.ts import it from '../contract/sessions.ts' (type-only; use the existing contract import in service.ts if there is one) and keep index.ts re-exporting SessionSearchResultItem from the new location, so the package's public exports and behaviour do not change. Drop the now-unused import in contract/sessions.ts. Do not touch the other violations (contract/session.ts -> sessions/conversation.ts, contract/sessions.ts -> sessions/service.ts, and all ui-conversation ones), do not change behaviour, and do not edit the verify script or its rule. Keep imports type-only and follow the repo's file-extension (.ts) import style.",
+          "scope": [
+            "packages/client/runtime/"
+          ],
+          "acceptance": [
+            {
+              "id": "contract-declares-search-item",
+              "run": "grep -q 'export interface SessionSearchResultItem' packages/client/runtime/src/client/contract/sessions.ts"
+            },
+            {
+              "id": "contract-no-manager-import",
+              "run": "! grep -q 'sessions/manager.ts' packages/client/runtime/src/client/contract/sessions.ts"
+            },
+            {
+              "id": "manager-no-local-declaration",
+              "run": "! grep -q 'export interface SessionSearchResultItem' packages/client/runtime/src/client/sessions/manager.ts"
+            },
+            {
+              "id": "runtime-coverage",
+              "run": "pnpm exec vitest run packages/client/runtime/ --coverage --coverage.include='packages/client/runtime/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0,
+          "remaining": "Still failing in pnpm run verify-client-domain-graph after this ticket: runtime contract/session.ts -> ../sessions/conversation.ts (ConversationSnapshot) and contract/sessions.ts -> ../sessions/service.ts (SessionBinding, SessionListState, SessionProvideDescriptor), and contract/workspaces.ts -> ../workspaces/service.ts if still reported; and the ui-conversation violations: contract/slots.ts -> ../input/blocks.ts and ../input/contract.ts, conversation-nodes/turn-tail.ts -> ../chat/turn-metrics.ts, input/hub.ts -> ../queue/store.ts, queue/store.ts -> ../input/contract.ts, service.ts -> ./input/blocks.ts and ./input/contract.ts, skeleton/InputBar.tsx -> ../input/decorations.ts. The request is done when pnpm run verify-client-domain-graph passes."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "T-0060",
+  "title": "Make the shift's recertify run each distinct acceptance command once, and state the rule in the fixture READMEs",
+  "division": "curation-data",
+  "seat": "curation-data-fixture-curator",
+  "kind": "fix",
+  "source": {
+    "path": "data/enterprise/requests/2026-12-21-shift-run-identical-command-once.md",
+    "anchor": "# Run each identical acceptance command once per tree in a shift's integration and recertification"
+  },
+  "task": "Problem: when two tickets of a shift carry the same acceptance command, `recertify` in examples/headless-agent/tests/fixtures/enterprise-shift/driver.ts (the loop `for (const check of run.ticket.acceptance)` at examples/headless-agent/tests/fixtures/enterprise-shift/driver.ts:683, beside the integration standard's use of `distinctRuns` at driver.ts:364 and the old README phrases at examples/headless-agent/tests/fixtures/enterprise-shift/README.md:12 and README.md:14) runs it once per ticket, at each recertification (after assembly and again after a rebase). T-0053 already added `distinctRuns(tickets, policy, heavyLock)` in distinct-runs.ts (returns `{ run, carriers }[]`, `run` as `acceptanceRun` writes it, carriers `{ ticketId, checkId }`) and the integration standard in driver.ts (about line 364) already uses it. Required: (1) `recertify` takes the distinct commands of the assembled tickets (those whose `run.commit !== null`, in ticket order) from `distinctRuns` and runs each once with `runCheck(repo, run)` (the string is already wrapped by acceptanceRun, so do not wrap it twice). When one fails it returns a reason naming every ticket and check that carries it (for example `T-0034 doc-sync, T-0035 doc-sync: <output.slice(-1000)>`), then the output as today. Keep the engine lint and documentation checks after it, `installOffline` first, and the return type. (2) Update the JSDoc of `recertify` (the `@returns` too) to state that each distinct command runs once per call. (3) In examples/headless-agent/tests/fixtures/enterprise-shift/README.md step 4, replace 'repeats every ticket's acceptance over the merged head' with text saying the integration runs each distinct acceptance command once over the merged head, naming every ticket that carries it; in step 6 replace 'every assembled ticket's acceptance then runs again over the assembled tree' with text saying each distinct acceptance command of the assembled tickets then runs once over the assembled tree. Make the same change in README.zh.md and re-record the pair record with `pnpm run verify-translation-pairing --write examples/headless-agent/tests/fixtures/enterprise-shift/README.md`. Evidence: the request's shift 101307-4c6b ran doc-sync twice over one tree (197.87 s repeated). Rules: follow CLAUDE.md prose standard (no change narration such as 'no longer' or 'used to' in comments or docs). Do not touch: `ticketChecks`, the three stages, the second recertification after a rebase, the push-lock hold, the engine lint/documentation checks and integration gates, heavy-lock wrapping, record and ledger formats, what a failure does (nothing ships, every assembled ticket records the reason), scripts/, packages/, enterprise-shift.spec.ts and enterprise-shift.e2e.ts (they must pass unedited), and any file outside the fixture directory.",
+  "scope": [
+    "examples/headless-agent/tests/fixtures/enterprise-shift/"
+  ],
+  "acceptance": [
+    { "id": "recertify-loop-gone", "run": "! grep -q 'for (const check of run.ticket.acceptance)' examples/headless-agent/tests/fixtures/enterprise-shift/driver.ts" },
+    { "id": "readme-old-step-4-gone", "run": "! grep -q \"repeats every ticket's acceptance over the merged head\" examples/headless-agent/tests/fixtures/enterprise-shift/README.md" },
+    { "id": "readme-old-step-6-gone", "run": "! grep -q \"every assembled ticket's acceptance then runs again over the assembled tree\" examples/headless-agent/tests/fixtures/enterprise-shift/README.md" },
+    { "id": "pairing-still-verifies", "run": "pnpm run verify-translation-pairing" },
+    { "id": "spec-still-passes", "run": "pnpm exec vitest run examples/headless-agent/tests/enterprise-shift.spec.ts examples/headless-agent/tests/fixtures/enterprise-shift/distinct-runs.spec.ts" },
+    { "id": "coverage", "run": "pnpm exec vitest run examples/headless-agent/tests/fixtures/enterprise-shift/ --coverage --coverage.include='examples/headless-agent/tests/fixtures/enterprise-shift/distinct-runs.ts'" },
+    { "id": "typecheck", "run": "pnpm run typecheck" },
+    { "id": "doc-sync", "run": "pnpm run doc-sync" }
+  ],
+  "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
+  "priority": 0
+}
