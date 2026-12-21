@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { OpsAttention } from '../apps/command-deck/deck/contract.ts'
 import {
-  collectOps, emptyOpsState, loadOpsState, OPS_STATE_FORMAT, parseOpsArgs, rankAttention, sessionRole, type OpsInputs, type OpsState,
+  collectOps, emptyOpsState, loadOpsState, OPS_STATE_FORMAT, parseOpsArgs, rankAttention, schedulerHours, sessionRole,
+  type OpsInputs, type OpsState,
 } from './enterprise-ops.ts'
 import {
   claudeProjectName,
@@ -25,6 +26,7 @@ import {
   parseMeminfo,
   parseSchedulerLog,
   pendingCycleSteps,
+  processEnv,
   publicLine,
   reviewVerdictOf,
   type ProcessInfo,
@@ -689,6 +691,28 @@ describe('collectOps', () => {
     expect(live.heartbeats.map(beat => [beat.id, beat.state])).toEqual([['scheduler', 'alive'], ['transcript-capture', 'late'], ['ops-loop', 'alive']])
     expect(live.heartbeats[2]).toMatchObject({ lastRunAt: '2026-09-28T23:10:00.000Z', everySeconds: 15 })
     expect(live.attention.find(item => item.kind === 'heartbeat-down')).toMatchObject({ id: 'heartbeat:transcript-capture', severity: 'low' })
+  })
+
+  it('states the scheduler\'s period from its process\'s ENTERPRISE_SCHEDULE_HOURS, else the scheduler\'s default of two hours', async () => {
+    expect((await collectOps(machine())).heartbeats[0]).toMatchObject({ id: 'scheduler', everySeconds: 7200 })
+    const inputs = machine()
+    const hourly = () => (inputs.processes() ?? []).map(entry =>
+      entry.cmdline.includes('enterprise-scheduler.sh') ? { ...entry, env: { ENTERPRISE_SCHEDULE_HOURS: '1' } } : entry)
+    expect((await collectOps({ ...inputs, processes: hourly })).heartbeats[0]).toMatchObject({ id: 'scheduler', everySeconds: 3600 })
+    const grep: ProcessInfo = { pid: 99, ppid: 1, cmdline: 'grep -c scripts/enterprise-scheduler.sh', startedAt: at('2026-09-28T22:30:00Z'), env: {} }
+    expect((await collectOps({ ...inputs, processes: () => [grep, ...hourly()] })).heartbeats[0]).toMatchObject({ id: 'scheduler', everySeconds: 3600 })
+    const scheduler = (env: ProcessInfo['env']): ProcessInfo => ({ pid: 1, ppid: 0, cmdline: 'bash scripts/enterprise-scheduler.sh', startedAt: 0, ...env === undefined ? {} : { env } })
+    expect(schedulerHours(scheduler({ ENTERPRISE_SCHEDULE_HOURS: '3' }))).toBe(3)
+    expect(schedulerHours(scheduler({}))).toBe(2)
+    expect(schedulerHours(scheduler(undefined))).toBe(2)
+    expect(schedulerHours(scheduler({ ENTERPRISE_SCHEDULE_HOURS: '0' }))).toBe(2)
+    expect(schedulerHours(scheduler({ ENTERPRISE_SCHEDULE_HOURS: 'x' }))).toBe(2)
+    expect(schedulerHours(undefined)).toBe(2)
+  })
+
+  it('reads only the listed names from a process\'s environment', () => {
+    expect(processEnv('PATH=/bin\0ENTERPRISE_SCHEDULE_HOURS=1\0INGEST_TOKEN=secret\0=x\0')).toEqual({ ENTERPRISE_SCHEDULE_HOURS: '1' })
+    expect(processEnv('')).toEqual({})
   })
 
   it('flags halted, failed and abandoned shifts from their records and scratch runs', async () => {

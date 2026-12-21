@@ -762,6 +762,18 @@ function runs(entry: ProcessInfo, script: string): boolean {
   return entry.cmdline.includes(script)
 }
 
+/**
+ * Whether a process is a shell running the given script, as the scheduler is
+ * started (`bash scripts/enterprise-scheduler.sh`), rather than any process
+ * whose arguments merely name it, such as a `grep` or a `pgrep -f` for it.
+ * @param entry - The process.
+ * @param script - The script's path from the repository root.
+ * @returns Whether `bash` or `sh` runs that script.
+ */
+function shellRuns(entry: ProcessInfo, script: string): boolean {
+  return new RegExp(`^(?:\\S*/)?(?:ba)?sh (?:\\S*/)?${script.replaceAll('.', '\\.')}(?:\\s|$)`).test(entry.cmdline)
+}
+
 function collectCycles(
   c: Collection,
   processes: ProcessInfo[] | undefined,
@@ -794,7 +806,7 @@ function collectCycles(
   }
 
   const cycleProcess = processes?.find(entry => runs(entry, 'scripts/enterprise-cycle.sh'))
-  const schedulerProcess = processes?.find(entry => runs(entry, 'scripts/enterprise-scheduler.sh'))
+  const schedulerProcess = processes?.find(entry => shellRuns(entry, 'scripts/enterprise-scheduler.sh'))
   const scheduler = parseSchedulerLog(readText(join(cyclesDir, 'scheduler.log')) ?? '')
   if (processes === undefined) c.unknown('scheduler', 'the process table could not be read')
   else c.ok('scheduler', schedulerProcess === undefined ? 'no scheduler process runs' : `scheduler runs (pid ${schedulerProcess.pid})`)
@@ -930,7 +942,7 @@ function collectCycles(
       kind: 'scheduler-stale',
       severity: down ? 'critical' : 'high',
       title: Number.isFinite(lastStart) ? `No cycle for ${hoursSince(c.now, lastStart)}` : 'No cycle in the last 24 hours',
-      detail: `The scheduler runs a cycle every two hours; more than ${c.inputs.staleMs / 3_600_000} hours have passed${down ? ', and no scheduler process runs' : ''}.`,
+      detail: `The scheduler runs a cycle every ${schedulerHours(schedulerProcess) === 1 ? 'hour' : `${schedulerHours(schedulerProcess)} hours`}; more than ${c.inputs.staleMs / 3_600_000} hours have passed${down ? ', and no scheduler process runs' : ''}.`,
       ...Number.isFinite(lastStart) ? { at: iso(lastStart) } : {},
       evidence: [{ label: 'scheduler.log', path: join(cyclesDir, 'scheduler.log') }],
       next: down ? SCHEDULER_START : 'Read the newest cycle log: a long shift delays the next slot; a hung one needs stopping.',
@@ -995,6 +1007,20 @@ function recordRuns(c: Collection, record: CycleRecord, commit: string | undefin
       next: NEXT_FOR_STEP[step.name] ?? `Rerun the ${step.name} step by hand from the cycle's checkout if its work must land before the next cycle.`,
     })
   }
+}
+
+/**
+ * The hours between the cycle scheduler's slots: its process's
+ * `ENTERPRISE_SCHEDULE_HOURS` when that is a whole number from 1 to 24, else 2,
+ * the default `scripts/enterprise-scheduler.sh` applies (also when the
+ * process or its environment cannot be read).
+ * @param scheduler - The scheduler's process, when one runs.
+ * @returns The period in hours.
+ */
+export function schedulerHours(scheduler: ProcessInfo | undefined): number {
+  const set = scheduler?.env?.ENTERPRISE_SCHEDULE_HOURS
+  const hours = set !== undefined && /^\d+$/.test(set) ? Number(set) : 2
+  return hours >= 1 && hours <= 24 ? hours : 2
 }
 
 /** How to start the scheduler, as the attention queue states it. */
@@ -2467,7 +2493,7 @@ function collectHeartbeats(
   }
   const beats = [
     heartbeat(c, read, {
-      id: 'scheduler', label: 'Cycle scheduler', running: cycles.scheduler, lastRun: cycles.lastTick, everySeconds: 7200, allowanceMs: c.inputs.staleMs, measuredAt: c.now,
+      id: 'scheduler', label: 'Cycle scheduler', running: cycles.scheduler, lastRun: cycles.lastTick, everySeconds: schedulerHours(cycles.scheduler) * 3600, allowanceMs: c.inputs.staleMs, measuredAt: c.now,
     }),
     captureBeat,
     heartbeat(c, read, {

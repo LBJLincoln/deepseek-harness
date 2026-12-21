@@ -860,6 +860,33 @@ export interface ProcessInfo {
   cmdline: string
   /** Epoch milliseconds it started at. */
   startedAt: number
+  /**
+   * The {@link PROCESS_ENV_NAMES} its environment sets; absent when its
+   * environment could not be read. No other part of a process's environment
+   * is read.
+   */
+  env?: Partial<Record<ProcessEnvName, string>>
+}
+
+/** The environment names read from a process: the cycle scheduler's period in hours. */
+export const PROCESS_ENV_NAMES = ['ENTERPRISE_SCHEDULE_HOURS'] as const
+
+/** A name in {@link PROCESS_ENV_NAMES}. */
+export type ProcessEnvName = typeof PROCESS_ENV_NAMES[number]
+
+/**
+ * The {@link PROCESS_ENV_NAMES} a process's environment sets.
+ * @param environ - The content of `/proc/<pid>/environ`: `NAME=value` entries separated by NUL.
+ * @returns Each listed name the environment sets, with its value.
+ */
+export function processEnv(environ: string): Partial<Record<ProcessEnvName, string>> {
+  const env: Partial<Record<ProcessEnvName, string>> = {}
+  for (const entry of environ.split('\0')) {
+    const at = entry.indexOf('=')
+    const name = entry.slice(0, at)
+    if (at > 0 && (PROCESS_ENV_NAMES as readonly string[]).includes(name)) env[name as ProcessEnvName] = entry.slice(at + 1)
+  }
+  return env
 }
 
 /**
@@ -889,6 +916,22 @@ export function readProcesses(proc = '/proc', clockTicks = 100): ProcessInfo[] |
 }
 
 /**
+ * Read the {@link PROCESS_ENV_NAMES} from a process's environment file.
+ * @param path - `/proc/<pid>/environ`.
+ * @returns The names it sets, or `undefined` when the file cannot be read.
+ */
+function readEnviron(path: string): Partial<Record<ProcessEnvName, string>> | undefined {
+  let environ: string
+  try {
+    environ = readFileSync(path, 'utf8')
+  } catch {
+    // Another user's process, or one that exited: its environment stays unknown.
+    return undefined
+  }
+  return processEnv(environ)
+}
+
+/**
  * Read one `/proc/<pid>` entry.
  * @param proc - The proc mount point.
  * @param name - The pid directory's name.
@@ -905,7 +948,9 @@ function readProcess(proc: string, name: string, bootMs: number, clockTicks: num
     const ppid = Number(fields[1])
     const start = Number(fields[19])
     if (!Number.isFinite(ppid) || !Number.isFinite(start)) return undefined
-    return { pid: Number(name), ppid, cmdline, startedAt: bootMs + ((start / clockTicks) * 1000) }
+    const info: ProcessInfo = { pid: Number(name), ppid, cmdline, startedAt: bootMs + ((start / clockTicks) * 1000) }
+    const env = readEnviron(join(proc, name, 'environ'))
+    return env === undefined ? info : { ...info, env }
   } catch {
     // The process exited between the directory listing and this read.
     return undefined
