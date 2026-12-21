@@ -58,6 +58,7 @@ import { acquirePushLock, pushPolicyOf } from '../../../../../scripts/enterprise
 import type { PushPolicy } from '../../../../../scripts/enterprise-push-lock.ts'
 import { ROSTER_PATH } from '../../../../../scripts/enterprise-roster.ts'
 import type { Roster } from '../../../../../scripts/enterprise-roster.ts'
+import { distinctRuns } from './distinct-runs.ts'
 import {
   abandonedLines,
   acceptanceRefusals,
@@ -347,8 +348,10 @@ function artefactOf(tickets: readonly Ticket[]): string {
 /**
  * The program of one shift: one department per ticket, certified on the
  * ticket's acceptance and the engine's three checks, and an integration that
- * repeats every ticket's acceptance over the merged head and gates the clean
- * tree.
+ * runs each distinct acceptance command line of the tickets once over the
+ * merged head — a command several tickets or checks carry is one check, with
+ * the id its first carrier has and an outcome naming every ticket and check it
+ * stands for — and gates the clean tree.
  */
 function programSpec(
   repo: string,
@@ -358,11 +361,11 @@ function programSpec(
   policy: QueuePolicy,
   heavyLock: string | undefined,
 ): ProgramSpec {
-  const merged: StandardCheck[] = tickets.flatMap(ticket => ticket.acceptance.map(check => ({
-    id: `merged-${departmentKey(ticket.id)}-${check.id}` as CheckId,
-    outcome: `acceptance ${check.id} of ${ticket.id} exits 0 on the merged head`,
-    run: acceptanceRun(check.run, policy, heavyLock),
-  })))
+  const merged: StandardCheck[] = distinctRuns(tickets, policy, heavyLock).map(({ run, carriers }) => ({
+    id: `merged-${departmentKey(carriers[0].ticketId)}-${carriers[0].checkId}` as CheckId,
+    outcome: `acceptance ${carriers.map(carrier => `${carrier.checkId} of ${carrier.ticketId}`).join(', ')} exits 0 on the merged head`,
+    run,
+  }))
   return {
     objective: `enterprise shift over ${tickets.map(ticket => ticket.id).join(', ')}`,
     baseRevision: base,
