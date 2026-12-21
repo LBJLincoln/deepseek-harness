@@ -32,6 +32,7 @@ import { canonicalHeader, headerEquals } from '@deepseek-ai/dsh-session'
 import { joinContextSections, renderContextSections, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import type { PromptAssembly } from '@deepseek-ai/dsh-system-prompt'
 import type { Context } from '@deepseek-ai/cordis'
+import { MAX_IDLE_COMPACTIONS, consecutiveIdleCompactions } from './compaction-livelock.ts'
 import { RuntimeContextProjection } from './runtime-context.ts'
 import { executeToolCalls } from './tool-calls.ts'
 
@@ -225,6 +226,14 @@ export class ReactLoopAgent implements Agent {
   private async preStep(target: InboxTarget, position: { turn: number; step: number }): Promise<PreparedStep> {
     /* v8 ignore next -- private callers establish the running phase before proposing a step */
     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": pre-step outside running phase`)
+    const idleCompactions = consecutiveIdleCompactions(this.session.events)
+    if (idleCompactions >= MAX_IDLE_COMPACTIONS) {
+      // Thrown rather than passed to throwError: the turn's catch reports every
+      // preStep failure on agent/error exactly once.
+      throw new Error(
+        `agent "${this.id}": session compacted ${idleCompactions} times in a row without a tool result or assistant message; the limit is ${MAX_IDLE_COMPACTIONS}.`,
+      )
+    }
     const signal = this.phase.abort.signal
     const claimed = this.inbox.claim(target, position.turn)
     const assembly = await this.loopCtx.systemPrompt.assemble(assembleContextFor(this, signal))
