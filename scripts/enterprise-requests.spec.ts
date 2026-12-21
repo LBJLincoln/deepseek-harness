@@ -9,6 +9,7 @@ import type { Ticket as ShiftTicket, TicketLedgerLine } from '../examples/headle
 import type { TicketLine } from './enterprise-ledger.ts'
 import {
   answeringTickets,
+  dueRequests,
   formatStatus,
   isTitled,
   parseRequestsCommand,
@@ -17,7 +18,6 @@ import {
   readRequestStatuses,
   requestStatuses,
   requestTitle,
-  unansweredRequests,
 } from './enterprise-requests.ts'
 import type { IntakeRecordRequests, Request, RequestStatus } from './enterprise-requests.ts'
 import { REQUESTS_DIR } from './enterprise-tickets.ts'
@@ -99,8 +99,22 @@ describe('the answered check', () => {
       { id: 'T-0004', source: { path: dark.path } },
     ]
     expect(answeringTickets(dark, tickets).map(ticket => ticket.id)).toEqual(['T-0001', 'T-0004'])
-    expect(unansweredRequests([bound, dark, other], tickets)).toEqual([other])
-    expect(unansweredRequests([bound, other], [])).toEqual([bound, other])
+    expect(dueRequests([bound, dark, other], tickets, () => true)).toEqual([other])
+    expect(dueRequests([bound, other], [], () => false)).toEqual([bound, other])
+  })
+
+  it('makes a request due again once every answering ticket shipped and the newest left part of it for later', () => {
+    const [stepped, finished, working, early] = [request('stepped'), request('finished'), request('working'), request('early')]
+    const tickets = [
+      { id: 'T-0001', source: { path: stepped.path }, remaining: 'the pwsh shell' },
+      { id: 'T-0002', source: { path: finished.path }, remaining: 'the second half' },
+      { id: 'T-0003', source: { path: finished.path } },
+      { id: 'T-0004', source: { path: working.path }, remaining: 'the rest' },
+      { id: 'T-0005', source: { path: early.path }, remaining: 'the rest' },
+      { id: 'T-0006', source: { path: early.path } },
+    ]
+    const shipped = new Set(['T-0001', 'T-0002', 'T-0003', 'T-0005'])
+    expect(dueRequests([early, finished, stepped, working], tickets, id => shipped.has(id))).toEqual([stepped])
   })
 })
 
@@ -123,10 +137,14 @@ describe('the status of a request', () => {
     ],
   }
 
-  it('derives each of the six states from the queue, the ticket lines and the intake records', () => {
-    const requests = ['waiting', 'refused', 'reached-once', 'queued', 'halted', 'shipped', 'rejected'].map(name => request(name))
-    const tickets = ['queued', 'halted', 'shipped', 'rejected'].map((name, index) => ({ id: `T-000${index + 1}`, source: { path: request(name).path } }))
+  it('derives each of the seven states from the queue, the ticket lines and the intake records', () => {
+    const requests = ['waiting', 'refused', 'reached-once', 'queued', 'halted', 'shipped', 'rejected', 'continuing'].map(name => request(name))
+    const tickets = [
+      ...['queued', 'halted', 'shipped', 'rejected'].map((name, index) => ({ id: `T-000${index + 1}`, source: { path: request(name).path } })),
+      { id: 'T-0005', source: { path: request('continuing').path }, remaining: 'the pwsh shell' },
+    ]
     const lines = [
+      ticketLine('T-0005', { shipped: { commit: 'd'.repeat(40) }, review: { verdict: 'approve' } }),
       ticketLine('T-0002', { reason: 'departments: failed' }),
       ticketLine('T-0003', { reason: 'departments: failed' }),
       ticketLine('T-0003', { shipped: { commit: 'c'.repeat(40) }, review: { verdict: 'approve' } }),
@@ -140,6 +158,7 @@ describe('the status of a request', () => {
       { file: request('halted').path, title: 'halted', state: 'halted', ticket: 'T-0002', reason: 'departments: failed' },
       { file: request('shipped').path, title: 'shipped', state: 'shipped', ticket: 'T-0003', commit: 'c'.repeat(40) },
       { file: request('rejected').path, title: 'rejected', state: 'rejected', ticket: 'T-0004', reason: 'review: rejected' },
+      { file: request('continuing').path, title: 'continuing', state: 'continuing', ticket: 'T-0005', commit: 'd'.repeat(40), remaining: 'the pwsh shell' },
     ] satisfies RequestStatus[])
   })
 
@@ -152,6 +171,7 @@ describe('the status of a request', () => {
   it('reads the committed files of a repository, passing over a torn record and a malformed entry', () => {
     const ledger = [
       ticketLine('T-0001', { shipped: { commit: 'abc1234' } }),
+      ticketLine('T-0003', { shipped: { commit: 'fed4321' } }),
       { type: 'function', at: '2026-09-29T02:00:00.000Z', shift: 's', seat: 'seat', division: 'division', function: 'intake', target: { commit: 'x' }, outcome: 'pass', evidence: { path: 'p' }, seconds: 1 },
     ]
     const root = tree({
@@ -159,8 +179,10 @@ describe('the status of a request', () => {
       [`${REQUESTS_DIR}/a-shipped.md`]: '# Ship it\n',
       [`${REQUESTS_DIR}/b-refused.md`]: '# Refuse it\n',
       [`${REQUESTS_DIR}/c-untitled.md`]: 'No title here.\n',
+      [`${REQUESTS_DIR}/d-stepped.md`]: '# Step it\n',
       'data/enterprise/tickets/T-0001.json': JSON.stringify({ id: 'T-0001', source: { path: `${REQUESTS_DIR}/a-shipped.md`, anchor: '# Ship it' } }),
       'data/enterprise/tickets/T-0002.json': '{ not json',
+      'data/enterprise/tickets/T-0003.json': JSON.stringify({ id: 'T-0003', source: { path: `${REQUESTS_DIR}/d-stepped.md`, anchor: '# Step it' }, remaining: 'the second step' }),
       'data/enterprise/ledger.jsonl': `${ledger.map(line => JSON.stringify(line)).join('\n')}\n`,
       'data/enterprise/intake/2026-09-29-010000-aaaa/result.json': JSON.stringify({
         at: '2026-09-29T01:00:00.000Z',
@@ -194,6 +216,7 @@ describe('the status of a request', () => {
         reason: 'its first line is not `# <title>`',
         intake: 'data/enterprise/intake/2026-09-29-010000-aaaa',
       },
+      { file: `${REQUESTS_DIR}/d-stepped.md`, title: 'Step it', state: 'continuing', ticket: 'T-0003', commit: 'fed4321', remaining: 'the second step' },
     ])
     expect(readRequestStatuses(tree({}))).toEqual([])
   })
@@ -208,13 +231,15 @@ describe('pnpm run enterprise:requests', () => {
       { file: `${REQUESTS_DIR}/d.md`, title: 'Cap', state: 'halted', ticket: 'T-0043', reason: 'departments: failed' },
       { file: `${REQUESTS_DIR}/e.md`, title: 'Cap', state: 'shipped', ticket: 'T-0044', commit: 'abc1234' },
       { file: `${REQUESTS_DIR}/f.md`, title: 'Cap', state: 'rejected', ticket: 'T-0045' },
+      { file: `${REQUESTS_DIR}/g.md`, title: 'Cap', state: 'continuing', ticket: 'T-0046', commit: 'def5678', remaining: 'the pwsh shell' },
     ].map(status => formatStatus(status as RequestStatus))).toEqual([
-      `waiting   ${REQUESTS_DIR}/a.md  "Dark mode"`,
-      `refused   ${REQUESTS_DIR}/b.md  (no title line)  data/enterprise/intake/x: its first line is not \`# <title>\``,
-      `queued    ${REQUESTS_DIR}/c.md  "Cap"  T-0042`,
-      `halted    ${REQUESTS_DIR}/d.md  "Cap"  T-0043: departments: failed`,
-      `shipped   ${REQUESTS_DIR}/e.md  "Cap"  T-0044 in commit abc1234`,
-      `rejected  ${REQUESTS_DIR}/f.md  "Cap"  T-0045`,
+      `waiting     ${REQUESTS_DIR}/a.md  "Dark mode"`,
+      `refused     ${REQUESTS_DIR}/b.md  (no title line)  data/enterprise/intake/x: its first line is not \`# <title>\``,
+      `queued      ${REQUESTS_DIR}/c.md  "Cap"  T-0042`,
+      `halted      ${REQUESTS_DIR}/d.md  "Cap"  T-0043: departments: failed`,
+      `shipped     ${REQUESTS_DIR}/e.md  "Cap"  T-0044 in commit abc1234`,
+      `rejected    ${REQUESTS_DIR}/f.md  "Cap"  T-0045`,
+      `continuing  ${REQUESTS_DIR}/g.md  "Cap"  T-0046 in commit def5678 left for later: the pwsh shell`,
     ])
   })
 
@@ -231,7 +256,7 @@ describe('pnpm run enterprise:requests', () => {
     const json = run('--json')
     expect([json.status, json.stderr]).toEqual([0, ''])
     expect(JSON.parse(json.stdout)).toEqual([{ file: `${REQUESTS_DIR}/a.md`, title: 'Dark mode', state: 'waiting' }])
-    expect(run().stdout).toBe(`waiting   ${REQUESTS_DIR}/a.md  "Dark mode"\n`)
+    expect(run().stdout).toBe(`waiting     ${REQUESTS_DIR}/a.md  "Dark mode"\n`)
   })
 })
 

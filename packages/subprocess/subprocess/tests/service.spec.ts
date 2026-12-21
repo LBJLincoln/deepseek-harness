@@ -97,4 +97,27 @@ describe('SubprocessRuntime seam', () => {
       delete process.env.SCRUB_PROBE_PLAIN
     }
   })
+
+  it('scrubbedParentEnv drops git environment configuration as one set', () => {
+    const names = ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0', 'GIT_CONFIG_KEY_1', 'GIT_CONFIG_VALUE_1', 'GIT_CONFIG_NOSYSTEM']
+    const ambient = new Map(names.map(name => [name, process.env[name]]))
+    Object.assign(process.env, {
+      GIT_CONFIG_COUNT: '2',
+      GIT_CONFIG_KEY_0: 'credential.interactive',
+      GIT_CONFIG_VALUE_0: 'false',
+      GIT_CONFIG_KEY_1: 'http.extraHeader',
+      GIT_CONFIG_VALUE_1: 'X-Scrub-Probe: 1',
+      GIT_CONFIG_NOSYSTEM: '1',
+    })
+    try {
+      const env = scrubbedParentEnv()
+      for (const name of names.slice(0, 5)) expect(env[name]).toBeUndefined()
+      expect(env.GIT_CONFIG_NOSYSTEM).toBe('1')
+    } finally {
+      for (const [name, value] of ambient) {
+        if (value === undefined) Reflect.deleteProperty(process.env, name)
+        else process.env[name] = value
+      }
+    }
+  })
 })

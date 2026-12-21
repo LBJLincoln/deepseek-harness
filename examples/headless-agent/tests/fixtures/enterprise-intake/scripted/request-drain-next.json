@@ -1,0 +1,19 @@
+[
+  {
+    "id": "T-0003",
+    "title": "Cap how many bytes one alpha drain takes, the rest of the owner's request",
+    "division": "program-departments",
+    "seat": "program-departments-alpha-coordinator",
+    "kind": "feature",
+    "source": { "path": "data/enterprise/requests/a-drain-cap.md", "anchor": "# Cap the alpha drain" },
+    "task": "Problem: T-0002 capped the jobs one drain takes and left the byte cap for later; packages/alpha/src/queue.json:2 still drains any number of bytes. Required: add maxBytes 65536 to the drain.",
+    "scope": ["packages/alpha/"],
+    "acceptance": [
+      { "id": "drain-bytes-capped", "run": "grep -q maxBytes packages/alpha/src/queue.json" },
+      { "id": "coverage", "run": "pnpm exec vitest run packages/alpha/ --coverage --coverage.include='packages/alpha/src/**'" },
+      { "id": "typecheck", "run": "pnpm run typecheck" }
+    ],
+    "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
+    "priority": 0
+  }
+]

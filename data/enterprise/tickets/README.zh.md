@@ -55,8 +55,9 @@ Proving Ground 与 Code Safety 在其交付物验证无误期间不持有工单�
 | `acceptance` | 非空；检查 id 在工单内唯一；始终包含该包的逐文件覆盖率运行和 `pnpm run typecheck`，工单涉及文档时再加 `pnpm run doc-sync`。每条命令都须采用 [`scripts/enterprise-acceptance.ts`](../../../scripts/enterprise-acceptance.ts) 的某种形式——`pnpm run` 运行 `typecheck`、`doc-sync`、`lint`、`test:snapshot` 或某个 `verify-*` 脚本，`pnpm exec vitest run`、`pnpm exec tsc`、`grep`、`test`、`git diff`，以 `&&`、`||` 与 `|` 连接且只用字面量词——否则引擎拒绝处理该工单。 |
 | `budget` | 正整数：一次尝试的 token 上限与墙钟时间上限。 |
 | `priority` | `1`（最先）到 `3`（最后）；当 `source.path` 是 `data/enterprise/requests/` 下的某个请求时取 `0`。 |
+| `remaining` | 可选，且只用于 `source.path` 是请求的工单：当这张工单只是请求的一步时，用一段非空文字写明请求留给后续工单的部分。工单交付之后，下一次受理会提交该请求的下一步（[请求 README](../requests/README.md)）。完成其请求的工单不带这个字段。 |
 
-解析器只接受这些字段；带有任何其他字段的工单都无效。
+解析器只接受这些字段，其中只有 `remaining` 可以省略；带有任何其他字段的工单都无效。
 
 ## 有意义的验收
 

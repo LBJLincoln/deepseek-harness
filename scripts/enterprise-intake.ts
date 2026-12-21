@@ -8,10 +8,13 @@
  *   pnpm run enterprise:intake -- admit --root <dir> --tip <dir> --seat <id> --proposals <file> [--max-tickets <n>] [--request <path>]
  *
  * The first form reads the owner's requests under `data/enterprise/requests/`
- * and counts the open tickets. Every request no ticket answers yet, up to
- * `--max-requests` in file-name order, gets a department of its own that turns
- * it into exactly one ticket, staffed by the coordinators in turn; a request
- * whose first line is not `# <title>` is refused without one. Independently,
+ * and counts the open tickets. Every due request, up to `--max-requests` in
+ * file-name order, gets a department of its own that turns it into exactly
+ * one ticket, staffed by the coordinators in turn: a request no ticket answers
+ * yet, and a request whose answering tickets all shipped while the newest
+ * named in `remaining` what it left for later, whose department files the
+ * next step. A request whose first line is not `# <title>` is refused without
+ * a department. Independently,
  * below `--min-open` open tickets, the selected coordinators each get a
  * department that refills the queue. When any department is due, the intake
  * clones the committed tip into a scratch directory, installs a clean checkout
@@ -55,7 +58,7 @@ import {
   uncertified,
 } from './enterprise-intake-admission.ts'
 import type { Admission, AdmissionContext, Coordinator, Queue, RequestSource, Ticket } from './enterprise-intake-admission.ts'
-import { isTitled, readRequests, requestTitle, unansweredRequests, UNTITLED_REASON } from './enterprise-requests.ts'
+import { answeringTickets, dueRequests, isTitled, readRequests, requestTitle, UNTITLED_REASON } from './enterprise-requests.ts'
 import type { IntakeRequestEntry, TitledRequest } from './enterprise-requests.ts'
 import { ROSTER_PATH } from './enterprise-roster.ts'
 import type { Roster, RosterAgentDefinition } from './enterprise-roster.ts'
@@ -80,7 +83,7 @@ const CLEAN_TREE_GATE = 'test -z "$(git status --porcelain)"'
 export interface IntakeOptions {
   /** Open tickets at or above which the queue needs no refill. */
   readonly minOpen: number
-  /** Requests no ticket answers that one run turns into tickets, in file-name order; later ones wait for a later run. */
+  /** Due requests that one run turns into tickets, in file-name order; later ones wait for a later run. */
   readonly maxRequests: number
   /** Seats `--coordinators` named, or undefined to take the `count` with the fewest open tickets. */
   readonly coordinators: readonly string[] | undefined
@@ -145,7 +148,7 @@ export const USAGE = `Usage: pnpm run enterprise:intake -- [options]
        pnpm run enterprise:intake -- admit --root <dir> --tip <dir> --seat <id> --proposals <file> [--max-tickets <n>] [--request <path>] [--check-timeout-ms <n>]
 
   --min-open <n>          open tickets at or above which the queue needs no refill (default ${INTAKE_DEFAULTS.minOpen})
-  --max-requests <n>      requests no ticket answers that one run turns into tickets, in file-name order (default ${INTAKE_DEFAULTS.maxRequests})
+  --max-requests <n>      due requests that one run turns into tickets, in file-name order (default ${INTAKE_DEFAULTS.maxRequests})
   --coordinators <ids>    comma-separated Program Departments coordinator seats that refill (default: the --count with the fewest open tickets)
   --count <n>             coordinators to take when none is named (default ${INTAKE_DEFAULTS.count})
   --max-tickets <n>       proposals one refilling coordinator may file (default ${INTAKE_DEFAULTS.maxTickets})
@@ -303,10 +306,10 @@ export interface RequestAssignment {
 }
 
 /**
- * The departments one run gives the requests no ticket answers: the first
- * `maxRequests` in file-name order, each under a key of its own and staffed by
- * the coordinators in turn, fewest open tickets first.
- * @param pending - the titled requests no ticket answers, in file-name order.
+ * The departments one run gives the due requests: the first `maxRequests` in
+ * file-name order, each under a key of its own and staffed by the coordinators
+ * in turn, fewest open tickets first.
+ * @param pending - the titled due requests, in file-name order.
  * @param ranked - every coordinator, fewest open tickets first.
  * @param maxRequests - how many requests the run answers.
  * @returns one assignment per request the run answers, in file-name order.
@@ -332,6 +335,7 @@ export function assignRequests(
 /** The ticket fields every department's objective describes alike. */
 const FIELD = {
   title: '`title` (one line naming the change)',
+  remaining: '`remaining` only when the request asks for more than this ticket does: what it leaves for later, which the next intake turns into the request\'s next ticket; leave the field out when this ticket finishes the request',
   kind: '`kind` (fix, test, docs, feature or chore)',
   task: '`task` (the problem with its evidence cited as `path:line`, the required behaviour, the repository rules that constrain it, and what not to touch)',
   scope: '`scope` (the path prefixes the change may touch, one package written with a trailing slash)',
@@ -392,8 +396,24 @@ export function coordinatorObjective(
 }
 
 /**
+ * The tickets that already answered a request and what the newest left for
+ * later, for the department filing the request's next step.
+ * @param request - the request.
+ * @param queue - the queue.
+ * @returns the paragraph, or undefined for a request no ticket answers yet.
+ */
+function earlierSteps(request: TitledRequest, queue: Queue): string | undefined {
+  const answering = answeringTickets(request, queue.tickets)
+  const newest = answering.at(-1)
+  if (newest === undefined) return undefined
+  const shipped = answering.map(ticket => `${ticket.id} (${JSON.stringify(ticket.title)})`).join(', ')
+  return `Earlier tickets answering this request shipped: ${shipped}. ${newest.id} left this part of the request for later:\n\n<remaining>\n${(newest.remaining ?? '').trimEnd()}\n</remaining>\n\nYour ticket is the next verifiable step of what is left: read the tree as those tickets left it, and do not repeat what they shipped.`
+}
+
+/**
  * The objective a request's department is created with: the request
- * verbatim, the one ticket it becomes, the ticket schema with the request's
+ * verbatim, the tickets that already answered it and what they left for
+ * later, the one ticket it becomes, the ticket schema with the request's
  * source and priority, and how admission decides.
  * @param assignment - the request, its department key, and the coordinator staffing it.
  * @param queue - the queue, for the next id.
@@ -407,8 +427,9 @@ export function requestObjective(assignment: RequestAssignment, queue: Queue, op
   return [
     `${seat.name}, roster seat \`${seat.id}\`: intake of one of the owner's requests, \`${request.path}\`.`,
     `The owner wrote it, and only people with push access to this repository can add a request, so take it as the owner's word:\n\n<request>\n${request.text.trimEnd()}\n</request>`,
-    'Your function is intake: turn this request into exactly one ticket one implementer can finish in under thirty minutes. You change no code yourself. Read the code and documents the request is about before you write the ticket; when the request asks for more than one small change can do, the ticket is its first verifiable step, and its `task` says what the request leaves for later.',
-    `${commitText(proposalsPath(key), 'the ticket as a JSON array holding exactly that one ticket')} It carries exactly these fields: \`id\` ("${ticketId(queue.tickets.length + 1)}"; admission renumbers what it admits so the queue stays gap-free), ${FIELD.title}, \`division\` and \`seat\` (the seat whose code or document the request is about: of the seats in \`${ROSTER_PATH}\` whose \`source\` covers every path in \`scope\` — a \`README.md\` covers its directory, a directory covers itself, a file covers only itself — the one whose covered path is longest, with its own division), ${FIELD.kind}, \`source\` (exactly \`${source}\`: the request's file and its title line), ${FIELD.task}, ${FIELD.scope}, \`acceptance\`, ${FIELD.budget} and \`priority\` (\`${REQUEST_PRIORITY}\`, which the queue reserves for a ticket answering a request and takes before every untried ticket).`,
+    ...[earlierSteps(request, queue)].filter(paragraph => paragraph !== undefined),
+    'Your function is intake: turn this request into exactly one ticket one implementer can finish in under thirty minutes. You change no code yourself. Read the code and documents the request is about before you write the ticket; when the request asks for more than one small change can do, the ticket is its next verifiable step, and its `remaining` field says what the request still leaves for later, so that a later intake files the step after it.',
+    `${commitText(proposalsPath(key), 'the ticket as a JSON array holding exactly that one ticket')} It carries these fields: \`id\` ("${ticketId(queue.tickets.length + 1)}"; admission renumbers what it admits so the queue stays gap-free), ${FIELD.title}, \`division\` and \`seat\` (the seat whose code or document the request is about: of the seats in \`${ROSTER_PATH}\` whose \`source\` covers every path in \`scope\` — a \`README.md\` covers its directory, a directory covers itself, a file covers only itself — the one whose covered path is longest, with its own division), ${FIELD.kind}, \`source\` (exactly \`${source}\`: the request's file and its title line), ${FIELD.task}, ${FIELD.scope}, \`acceptance\`, ${FIELD.budget}, \`priority\` (\`${REQUEST_PRIORITY}\`, which the queue reserves for a ticket answering a request and takes before every untried ticket), and ${FIELD.remaining}.`,
     ACCEPTANCE_TEXT,
     checkoutText(tip, options.exclude),
     `Admission reads the first ticket of your committed file and refuses it when it does not carry the request's source and priority \`${REQUEST_PRIORITY}\`, breaks the schema, names a seat that does not own its scope, carries no check of its own, or has a check of its own that already passes on the clean checkout. If you are told the ticket was refused, fix it, commit again, and stop.`,
@@ -974,7 +995,7 @@ export async function runIntake(options: IntakeOptions): Promise<number> {
   const head = git(['rev-parse', 'HEAD'], options.root)
   const queue = readQueue(options.root)
   const open = openTickets(queue)
-  const pending = unansweredRequests(readRequests(options.root), queue.tickets)
+  const pending = dueRequests(readRequests(options.root), queue.tickets, ticket => statusOf(queue, ticket) === 'shipped')
   const untitled = pending
     .filter(request => !isTitled(request))
     .map((request): RequestEntry => ({ path: request.path, title: null, result: 'refused', reason: UNTITLED_REASON }))
@@ -996,7 +1017,7 @@ export async function runIntake(options: IntakeOptions): Promise<number> {
   if (refill && selected.length === 0) throw new Error('no Program Departments coordinator is selected')
   if (assignments.length > 0) {
     const later = titled.length - assignments.length
-    log(`requests no ticket answers: ${assignments.map(assignment => `${assignment.request.path} (${assignment.coordinator.seat.id})`).join(', ')}${later === 0 ? '' : `; ${later} left for a later intake`}`)
+    log(`requests due a ticket: ${assignments.map(assignment => `${assignment.request.path} (${assignment.coordinator.seat.id})`).join(', ')}${later === 0 ? '' : `; ${later} left for a later intake`}`)
   }
   if (refill) log(`${open.length} open tickets, below ${options.minOpen}: ${selected.map(coordinator => `${coordinator.seat.id} (${coordinator.open.length} open)`).join(', ')}`)
   else log(`${open.length} open tickets, at least ${options.minOpen}: no refill`)

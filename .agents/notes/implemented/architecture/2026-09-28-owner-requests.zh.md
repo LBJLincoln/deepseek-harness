@@ -18,7 +18,9 @@ Status: implemented
 
 **被拒的请求会被记录并重试。** 受理记录的 `requests` 写明这次运行处理过的每个请求及其结果：`admitted` 附上工单；`refused` 附上准入给出的每条原因，或其部门没有提交任何工单，或缺少标题行；`unanswered` 表示它的部门在完成之前就被截断，且其已提交内容没有因自身原因被拒。下一次运行会处理每个尚无工单答复的请求，因此所有者修改被拒的请求后就会得到一次新的尝试。每个部门的职能行写明担任该部门的协调人。
 
-**状态只推导，从不存储。** `pnpm run enterprise:requests`（[`scripts/enterprise-requests.ts`](../../../../scripts/enterprise-requests.ts)）从队列、台账的工单行与受理记录推导每个请求的文件、标题与状态：由答复它的工单的最近一行得出 `queued`、`halted`、附带提交的 `shipped` 或 `rejected`；否则，最近一份提到该请求的受理记录拒绝了它时为附带原因的 `refused`，没有拒绝时为 `waiting`。
+**大于一张工单的请求分步答复。** 请求的部门提交请求的下一个可验证步骤；不是请求最后一步的工单在可选字段 `remaining` 中写明余下的部分，[`validateTickets`](../../../../scripts/enterprise-tickets.ts) 只允许答复请求的工单带这个字段。没有工单答复某个请求时，或者答复它的每张工单都已交付且最新的一张带有 `remaining` 时（`continuesRequest`），该请求即到期。受理处理到期的请求，提交下一步的部门会被告知哪些工单已经交付、最新的一张留下了什么。准入允许这一张工单重复请求的 source；若前一步仍未关闭，或同一次受理中为该请求又来了第二张工单，则予以拒绝。2026-12-21 之前，部门被要求在工单的 `task` 文字中写明留待以后的部分；请求随后显示为 `shipped`，余下的部分无人接手，因此 2026-12-21 提交的七个请求中有四个显示为 `shipped`，却丢掉了部分工作，其中包括仍然失败的 `verify-client-domain-graph`。这四张工单带有从各自 task 文字中复制的 `remaining`。
+
+**状态只推导，从不存储。** `pnpm run enterprise:requests`（[`scripts/enterprise-requests.ts`](../../../../scripts/enterprise-requests.ts)）从队列、台账的工单行与受理记录推导每个请求的文件、标题与状态：由答复它的最新工单的最近一行得出 `queued`、`halted`、附带提交的 `shipped`、附带提交与该工单 `remaining` 的 `continuing`，或 `rejected`；否则，最近一份提到该请求的受理记录拒绝了它时为附带原因的 `refused`，没有拒绝时为 `waiting`。
 
 ## Alternatives considered
 
@@ -40,4 +42,4 @@ Status: implemented
 
 ## Verification
 
-[`scripts/enterprise-requests.spec.ts`](../../../../scripts/enterprise-requests.spec.ts) 固定了请求的发现（标题行、略过 README 这一对文件与其他文件、文件名顺序）、答复判定、每种状态以及工单相对拒绝的优先、对已提交记录的读取（略过损坏的记录）、打印与 JSON 输出，以及引擎的 `queueOrder` 把优先级 0 的工单排在每一张未尝试过的工单之前。[`scripts/enterprise-tickets.spec.ts`](../../../../scripts/enterprise-tickets.spec.ts) 固定了优先级 0 规则；[`scripts/enterprise-intake-admission.spec.ts`](../../../../scripts/enterprise-intake-admission.spec.ts) 固定了两个方向上的请求规则；[`scripts/enterprise-intake.spec.ts`](../../../../scripts/enterprise-intake.spec.ts) 固定了该选项、部门键与担任者、请求的目标、program 中的部门顺序与加引号的验证命令，以及每种请求结果。[`examples/headless-agent/tests/enterprise-intake.e2e.ts`](../../../../examples/headless-agent/tests/enterprise-intake.e2e.ts) 在一个含四个请求、无需补充的种子仓库上无密钥地运行该命令：以优先级 0 接纳一张，因优先级拒绝一张，拒绝一个没有标题行的请求，让第四个保持等待，并通过状态命令读回这四个状态。
+[`scripts/enterprise-requests.spec.ts`](../../../../scripts/enterprise-requests.spec.ts) 固定了请求的发现（标题行、略过 README 这一对文件与其他文件、文件名顺序）、答复判定、每种状态以及工单相对拒绝的优先、对已提交记录的读取（略过损坏的记录）、打印与 JSON 输出，以及引擎的 `queueOrder` 把优先级 0 的工单排在每一张未尝试过的工单之前。[`scripts/enterprise-tickets.spec.ts`](../../../../scripts/enterprise-tickets.spec.ts) 固定了优先级 0 规则、`remaining` 规则与 `continuesRequest`；[`scripts/enterprise-intake-admission.spec.ts`](../../../../scripts/enterprise-intake-admission.spec.ts) 固定了两个方向上的请求规则以及下一步的准入；[`scripts/enterprise-intake.spec.ts`](../../../../scripts/enterprise-intake.spec.ts) 固定了该选项、部门键与担任者、请求在有无先前步骤时的目标、program 中的部门顺序与加引号的验证命令，以及每种请求结果。[`examples/headless-agent/tests/enterprise-intake.e2e.ts`](../../../../examples/headless-agent/tests/enterprise-intake.e2e.ts) 在一个含四个请求、无需补充的种子仓库上无密钥地运行该命令：以优先级 0 接纳一张，因优先级拒绝一张，拒绝一个没有标题行的请求，让第四个保持等待，并通过状态命令读回这四个状态。

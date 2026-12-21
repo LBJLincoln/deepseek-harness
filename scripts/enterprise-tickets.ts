@@ -6,8 +6,10 @@
  * its anchor text, and it names a non-empty scope and acceptance. Priority `0`
  * is reserved for a ticket answering one of the owner's requests under
  * {@link REQUESTS_DIR}, which the shift's queue order then takes before every
- * untried ticket. `scripts/enterprise-tickets.spec.ts` runs the check over the
- * committed queue.
+ * untried ticket; only such a ticket may carry the optional `remaining`, the
+ * part of the request it leaves for a later ticket
+ * ({@link continuesRequest}). `scripts/enterprise-tickets.spec.ts` runs the
+ * check over the committed queue.
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -40,6 +42,8 @@ export function isRequestFile(path: string): boolean {
 }
 
 const TICKET_KEYS = ['id', 'title', 'division', 'seat', 'kind', 'source', 'task', 'scope', 'acceptance', 'budget', 'priority']
+/** The one field a ticket may leave out: `remaining`, on a ticket that is only one step of a request. */
+const OPTIONAL_TICKET_KEYS = ['remaining']
 const SOURCE_KEYS = ['path', 'anchor']
 const CHECK_KEYS = ['id', 'run']
 const BUDGET_KEYS = ['maxTotalTokens', 'maxWallMs']
@@ -51,6 +55,27 @@ const EVIDENCE_PATTERN = /[\w./-]+\.(?:ts|tsx|md|json|ya?ml|mjs):\d+/
 const LOWEST_PRIORITY = 3
 /** The priority of a ticket answering a request, before every other priority. */
 export const REQUEST_PRIORITY = 0
+
+/** What {@link continuesRequest} reads of a ticket answering a request. */
+export interface RequestStep {
+  readonly id: string
+  /** What the request leaves for a later ticket; absent on a ticket that finishes the request. */
+  readonly remaining?: string
+}
+
+/**
+ * Whether a request awaits its next ticket: tickets answer it, the ledger
+ * records every one of them as shipped, and the newest names in `remaining`
+ * what the request still leaves for later. The coordinators' intake files that
+ * next step, and admission lets it repeat the request's source.
+ * @param answering - the tickets answering the request, in id order.
+ * @param isShipped - whether the ledger records a ticket as shipped.
+ * @returns true when the request's next step is due.
+ */
+export function continuesRequest(answering: readonly RequestStep[], isShipped: (id: string) => boolean): boolean {
+  const newest = answering.at(-1)
+  return newest?.remaining !== undefined && answering.every(ticket => isShipped(ticket.id))
+}
 
 /**
  * The acceptance commands one queue requires of every ticket, beside the
@@ -202,10 +227,10 @@ function isRelativePath(value: string): boolean {
   return !isAbsolute(value) && !value.startsWith('./') && !value.split('/').includes('..')
 }
 
-function keyErrors(record: Record<string, unknown>, expected: readonly string[], what: string): string[] {
+function keyErrors(record: Record<string, unknown>, expected: readonly string[], what: string, optional: readonly string[] = []): string[] {
   const errors: string[] = []
   for (const key of expected) if (!(key in record)) errors.push(`${what} is missing "${key}"`)
-  for (const key of Object.keys(record)) if (!expected.includes(key)) errors.push(`${what} carries an unknown field "${key}"`)
+  for (const key of Object.keys(record)) if (!expected.includes(key) && !optional.includes(key)) errors.push(`${what} carries an unknown field "${key}"`)
   return errors
 }
 
@@ -302,7 +327,7 @@ function validateTicket(loaded: LoadedTicket, roster: Roster, root: string, poli
   const { file, value } = loaded
   if (value instanceof Error) return [`not valid JSON: ${value.message}`]
   if (!isRecord(value)) return ['a ticket must be a JSON object']
-  const errors = keyErrors(value, TICKET_KEYS, 'ticket')
+  const errors = keyErrors(value, TICKET_KEYS, 'ticket', OPTIONAL_TICKET_KEYS)
   const { id, title, division, seat, kind, source, task, scope, acceptance, budget, priority } = value
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) errors.push('id must match T-NNNN')
   else if (id !== basename(file, '.json')) errors.push(`id "${id}" does not match the file name`)
@@ -321,15 +346,25 @@ function validateTicket(loaded: LoadedTicket, roster: Roster, root: string, poli
   errors.push(...validateAcceptance(acceptance, policy))
   errors.push(...validateBudget(budget))
   errors.push(...validatePriority(priority, source))
+  if ('remaining' in value) errors.push(...validateRemaining(value['remaining'], source))
   return errors
+}
+
+function answersRequest(source: unknown): boolean {
+  return isRecord(source) && typeof source['path'] === 'string' && isRequestFile(source['path'])
+}
+
+function validateRemaining(remaining: unknown, source: unknown): string[] {
+  if (!isNonEmptyString(remaining)) return ['remaining must be a non-empty string when present']
+  if (!answersRequest(source)) return [`remaining is reserved for a ticket whose source.path is a request under ${REQUESTS_DIR}/`]
+  return []
 }
 
 function validatePriority(priority: unknown, source: unknown): string[] {
   if (!Number.isInteger(priority) || (priority as number) < REQUEST_PRIORITY || (priority as number) > LOWEST_PRIORITY) {
     return [`priority must be an integer from 1 to ${LOWEST_PRIORITY}, or ${REQUEST_PRIORITY} for a ticket answering a request`]
   }
-  const answersRequest = isRecord(source) && typeof source['path'] === 'string' && isRequestFile(source['path'])
-  if (priority === REQUEST_PRIORITY && !answersRequest) {
+  if (priority === REQUEST_PRIORITY && !answersRequest(source)) {
     return [`priority ${REQUEST_PRIORITY} is reserved for a ticket whose source.path is a request under ${REQUESTS_DIR}/`]
   }
   return []

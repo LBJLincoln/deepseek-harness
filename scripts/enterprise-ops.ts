@@ -89,7 +89,7 @@ import {
   type ProcessInfo,
   type TranscriptState,
 } from './enterprise-ops-sources.ts'
-import { readRequestStatuses, type RequestState } from './enterprise-requests.ts'
+import { readRequestStatuses, type RequestState, type RequestStatus } from './enterprise-requests.ts'
 import { hostlessJson, hostlessText } from '../apps/command-deck/deck/host-paths.ts'
 import { sessionFilesIn } from './session-records.ts'
 
@@ -1807,6 +1807,14 @@ const REQUEST_ATTENTION: Partial<Record<RequestState, { severity: Severity; next
   refused: { severity: 'medium', next: 'Read the intake\'s reason and rewrite the request so a ticket can answer it.' },
   queued: { severity: 'low', next: 'Its ticket carries priority 0, so the next shift takes it first.' },
   halted: { severity: 'medium', next: 'Its ticket stays open and a later shift works it again; read the shift record for why it halted.' },
+  continuing: { severity: 'low', next: 'Its last ticket shipped one step and named what is left; the next intake files the next step as a priority-0 ticket.' },
+}
+
+/** What one open request's attention item states: the refusal or halt reason, the ticket answering it, or what its last step left. */
+function requestDetail(status: RequestStatus): string {
+  if (status.reason !== undefined) return status.reason
+  if (status.ticket === undefined) return 'No ticket answers it yet.'
+  return status.remaining === undefined ? `Answered by ${status.ticket}.` : `${status.ticket} shipped a step; left for later: ${status.remaining}`
 }
 
 function collectRequests(c: Collection, checkoutAt: number | undefined): void {
@@ -1832,7 +1840,7 @@ function collectRequests(c: Collection, checkoutAt: number | undefined): void {
       kind: 'owner-request',
       severity: attention.severity,
       title: `Owner request ${status.state}: ${publicLine(status.title ?? basename(status.file), 90)}`,
-      detail: publicLine(status.reason ?? (status.ticket === undefined ? 'No ticket answers it yet.' : `Answered by ${status.ticket}.`), 160),
+      detail: publicLine(requestDetail(status), 160),
       evidence: [
         blobLink(c.inputs.branch, status.file),
         ...status.ticket === undefined ? [] : [blobLink(c.inputs.branch, `data/enterprise/tickets/${status.ticket}.json`)],

@@ -1,0 +1,26 @@
+{
+  "id": "T-0050",
+  "title": "Make the goal-round driver's compaction-livelock limit configurable through a plain Config",
+  "division": "program-departments",
+  "seat": "program-departments-goal-coordinator",
+  "kind": "feature",
+  "source": {
+    "path": "data/enterprise/requests/2026-12-21-compaction-livelock-guard.md",
+    "anchor": "# Stop compaction livelocks from burning tokens"
+  },
+  "task": "The request asks for a guard whose limit is configurable. T-0043 shipped the guard in packages/goal/goal-round-driver, but the limit is the fixed constant MAX_IDLE_COMPACTIONS = 5 (packages/goal/goal-round-driver/src/compaction-livelock.ts:10), compared at packages/goal/goal-round-driver/src/index.ts:168, and `apply(ctx: Context)` takes no config (src/index.ts:78). README.md:20 states the plugin has no Config and README.md:36 documents the fixed default.\n\nRequired behaviour: export `interface Config { maxIdleCompactions?: number }` from src/index.ts as a plain TypeScript interface, with NO schemastery schema and NO package.json or lockfile change. Change `apply` to `apply(ctx: Context, config: Config = {})`. The effective limit is `config.maxIdleCompactions ?? MAX_IDLE_COMPACTIONS`. A value that is not a positive integer makes `apply` throw an Error at plugin load naming `maxIdleCompactions` (misconfiguration fails loud, as in packages/guard/repeat-tool-reminder/src/index.ts). The blocked message and the `compaction-livelock` code stay; the message names the effective limit. Keep exporting MAX_IDLE_COMPACTIONS as the default.\n\nAdd tests/compaction-livelock-config.spec.ts, reusing the scripted-controller setup of tests/compaction-livelock.spec.ts (ScriptedAdapter, mountAgentLoopTestDependencies, appendCompaction): (1) with `{ maxIdleCompactions: 2 }` the goal is blocked with code `compaction-livelock` after two idle compactions and no further request is sent, while the same log under the default limit is not blocked; (2) a value of 0, 1.5 or -1 makes plugin load reject; (3) a long session whose compactions are each followed by progress is not stopped under `{ maxIdleCompactions: 2 }`. Update README.md and README.zh.md (replace the 'no Config' and fixed-constant statements with the option, its default and validation) and keep README.i18n.yaml pairing valid.\n\nDo not touch: package.json, pnpm-lock.yaml, schemastery, other packages, the detector function consecutiveIdleCompactions, or the existing spec files' expectations. Not in this ticket: stopping sessions that run no goal and a packages/guard plugin.",
+  "scope": [
+    "packages/goal/goal-round-driver/"
+  ],
+  "acceptance": [
+    { "id": "config-spec-passes", "run": "test -f packages/goal/goal-round-driver/tests/compaction-livelock-config.spec.ts && pnpm exec vitest run packages/goal/goal-round-driver/tests/compaction-livelock-config.spec.ts" },
+    { "id": "config-option-in-source", "run": "grep -q 'maxIdleCompactions' packages/goal/goal-round-driver/src/index.ts" },
+    { "id": "readme-documents-option", "run": "grep -q 'maxIdleCompactions' packages/goal/goal-round-driver/README.md && grep -q 'maxIdleCompactions' packages/goal/goal-round-driver/README.zh.md" },
+    { "id": "package-coverage", "run": "pnpm exec vitest run packages/goal/goal-round-driver/ --coverage --coverage.include='packages/goal/goal-round-driver/src/**/*.ts'" },
+    { "id": "typecheck", "run": "pnpm run typecheck" },
+    { "id": "doc-sync", "run": "pnpm run doc-sync" }
+  ],
+  "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
+  "priority": 0,
+  "remaining": "Stopping sessions that run no goal (plain turns, subagents), which the goal-round driver cannot see; a packages/guard plugin owning the family-level guard (an agent/pre-step listener like budget-policy); and a schemastery Config for that plugin, which needs a package.json dependency and lockfile change."
+}

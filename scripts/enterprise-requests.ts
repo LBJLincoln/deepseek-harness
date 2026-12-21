@@ -3,9 +3,11 @@
  *
  * The owner asks the enterprise for work by committing
  * `data/enterprise/requests/<name>.md`: a first line `# <title>` and free text.
- * A ticket answers a request when its `source.path` is the request's file. The
- * coordinators' intake (`scripts/enterprise-intake.ts`) turns requests no
- * ticket answers into tickets and names every request it took up in its
+ * A ticket answers a request when its `source.path` is the request's file. A
+ * request larger than one ticket is answered in steps: each ticket that is not
+ * the last names in `remaining` what it leaves for later. The coordinators'
+ * intake (`scripts/enterprise-intake.ts`) turns the due requests
+ * ({@link dueRequests}) into tickets and names every request it took up in its
  * record's `requests`.
  *
  *   pnpm run enterprise:requests -- [--json] [--root <dir>]
@@ -14,9 +16,13 @@
  * files: the queue, the ledger's ticket lines and the intake records.
  *
  * - `queued`, `halted`, `shipped`, `rejected`: a ticket answers the request,
- *   and this is that ticket's status by the engine's rule: no ticket line yet;
- *   a latest line that neither shipped nor was rejected; a latest line naming a
- *   shipped commit; a latest line whose review verdict is `reject`.
+ *   and this is the newest answering ticket's status by the engine's rule: no
+ *   ticket line yet; a latest line that neither shipped nor was rejected; a
+ *   latest line naming a shipped commit; a latest line whose review verdict is
+ *   `reject`.
+ * - `continuing`: the newest answering ticket shipped, and its `remaining`
+ *   names what the request still leaves for later, which the next intake turns
+ *   into the request's next ticket.
  * - `refused`: no ticket answers it, and the latest intake record naming it
  *   refused it, with the reason.
  * - `waiting`: no ticket answers it, and no intake record refused it last:
@@ -30,7 +36,7 @@ import { parseArgs } from 'node:util'
 import { INTAKE_DIR } from './enterprise-intake-admission.ts'
 import { LEDGER_PATH, readLedger, ticketStatus } from './enterprise-ledger.ts'
 import type { TicketLine } from './enterprise-ledger.ts'
-import { isRequestFile, loadTickets, REQUESTS_DIR } from './enterprise-tickets.ts'
+import { continuesRequest, isRequestFile, loadTickets, REQUESTS_DIR } from './enterprise-tickets.ts'
 
 /** One request file as read from the tree. */
 export interface Request {
@@ -93,10 +99,12 @@ export function readRequests(root: string): Request[] {
     })
 }
 
-/** What a ticket must carry for the answered check: its id and source path. */
+/** What a ticket must carry for the answered check: its id, its source path, and what it leaves for later. */
 export interface TicketSource {
   readonly id: string
   readonly source: { readonly path: string }
+  /** What the request leaves for a later ticket; absent on a ticket that finishes it. */
+  readonly remaining?: string
 }
 
 /**
@@ -110,13 +118,19 @@ export function answeringTickets<T extends TicketSource>(request: Request, ticke
 }
 
 /**
- * The requests no ticket answers yet.
+ * The requests due a ticket: those no ticket answers yet, and those whose
+ * answering tickets all shipped while the newest left part of the request for
+ * later in `remaining`.
  * @param requests - the requests, in file-name order.
  * @param tickets - the queue.
- * @returns the unanswered requests, in the same order.
+ * @param isShipped - whether the ledger records a ticket as shipped.
+ * @returns the due requests, in the same order.
  */
-export function unansweredRequests(requests: readonly Request[], tickets: readonly TicketSource[]): Request[] {
-  return requests.filter(request => answeringTickets(request, tickets).length === 0)
+export function dueRequests(requests: readonly Request[], tickets: readonly TicketSource[], isShipped: (id: string) => boolean): Request[] {
+  return requests.filter((request) => {
+    const answering = answeringTickets(request, tickets)
+    return answering.length === 0 || continuesRequest(answering, isShipped)
+  })
 }
 
 /**
@@ -188,7 +202,7 @@ export function readIntakeRequests(root: string): IntakeRecordRequests[] {
 }
 
 /** The state of one request. */
-export type RequestState = 'waiting' | 'refused' | 'queued' | 'halted' | 'shipped' | 'rejected'
+export type RequestState = 'waiting' | 'refused' | 'queued' | 'halted' | 'shipped' | 'continuing' | 'rejected'
 
 /** One request's status, as `pnpm run enterprise:requests` prints it. */
 export interface RequestStatus {
@@ -197,8 +211,10 @@ export interface RequestStatus {
   readonly state: RequestState
   /** The ticket answering the request; the newest one when several do. */
   readonly ticket?: string
-  /** The commit the ticket shipped as, for `shipped`. */
+  /** The commit the ticket shipped as, for `shipped` and `continuing`. */
   readonly commit?: string
+  /** What the shipped ticket left for later, for `continuing`. */
+  readonly remaining?: string
   /** Why the intake refused the request, for `refused`; the ticket line's reason, for `halted` and `rejected`. */
   readonly reason?: string
   /** The intake record that refused the request, for `refused`. */
@@ -227,10 +243,14 @@ export function requestStatuses(
   }
   return requests.map((request): RequestStatus => {
     const named = { file: request.path, title: request.title }
-    const ticket = answeringTickets(request, tickets).at(-1)?.id
-    if (ticket !== undefined) {
+    const newest = answeringTickets(request, tickets).at(-1)
+    if (newest !== undefined) {
+      const ticket = newest.id
       const line = latestLine.get(ticket)
       if (line === undefined) return { ...named, state: 'queued', ticket }
+      if (line.shipped !== null && newest.remaining !== undefined) {
+        return { ...named, state: 'continuing', ticket, commit: line.shipped.commit, remaining: newest.remaining }
+      }
       if (line.shipped !== null) return { ...named, state: 'shipped', ticket, commit: line.shipped.commit }
       const reason = line.reason === undefined ? {} : { reason: line.reason }
       return { ...named, state: ticketStatus(line) === 'rejected' ? 'rejected' : 'halted', ticket, ...reason }
@@ -250,7 +270,8 @@ export function readRequestStatuses(root: string): RequestStatus[] {
   const tickets = loadTickets(root).flatMap(({ value }): TicketSource[] => {
     if (!isRecord(value) || typeof value['id'] !== 'string' || !isRecord(value['source'])) return []
     const path = value['source']['path']
-    return typeof path === 'string' ? [{ id: value['id'], source: { path } }] : []
+    const remaining = typeof value['remaining'] === 'string' ? { remaining: value['remaining'] } : {}
+    return typeof path === 'string' ? [{ id: value['id'], source: { path }, ...remaining }] : []
   })
   const lines = readLedger(resolve(root, LEDGER_PATH)).lines.filter((line): line is TicketLine => line.type === 'ticket')
   return requestStatuses(readRequests(root), tickets, lines, readIntakeRequests(root))
@@ -265,7 +286,7 @@ export function readRequestStatuses(root: string): RequestStatus[] {
 export function formatStatus(status: RequestStatus): string {
   const title = status.title === null ? '(no title line)' : JSON.stringify(status.title)
   const because = status.reason === undefined ? '' : `: ${status.reason}`
-  return [status.state.padEnd(8), status.file, title, statusDetail(status, because)].filter(part => part !== '').join('  ')
+  return [status.state.padEnd(10), status.file, title, statusDetail(status, because)].filter(part => part !== '').join('  ')
 }
 
 function statusDetail(status: RequestStatus, because: string): string {
@@ -276,6 +297,8 @@ function statusDetail(status: RequestStatus, because: string): string {
       return `${status.intake ?? ''}${because}`
     case 'shipped':
       return `${status.ticket ?? ''} in commit ${status.commit ?? ''}`
+    case 'continuing':
+      return `${status.ticket ?? ''} in commit ${status.commit ?? ''} left for later: ${status.remaining ?? ''}`
     case 'queued':
     case 'halted':
     case 'rejected':

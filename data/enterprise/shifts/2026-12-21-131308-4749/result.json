@@ -1,0 +1,205 @@
+{
+  "type": "result",
+  "shift": "131308-4749",
+  "startedAt": "2026-12-21T13:13:10.440Z",
+  "base": "f4c7258ac58ea80a55520398a33d461370b243ce",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252",
+  "report": {
+    "programId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252",
+    "sessionId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252",
+    "outcome": "released",
+    "mergedRevision": "fb939ac1081a1537fbc76d092abd049432c77ac1",
+    "goals": [
+      {
+        "key": "t-0038",
+        "status": "merged",
+        "sessionId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252-t-0038",
+        "revision": "970ff40df27e55567320ba16fc85b609b77f63d1",
+        "tree": "1e09e65dff5531e51f9db13e9024902b37ac79fc"
+      },
+      {
+        "key": "t-0039",
+        "status": "merged",
+        "sessionId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252-t-0039",
+        "revision": "0723d52367d0cb3720cedfd21e9793a0f602cb28",
+        "tree": "86fef61f042df14ed81112633155f41db0bbcd0a"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 131308-4749"
+      },
+      "artefactSha256": "192dd3ac8a2c708454bec506310d30bd2ccaf713b475c340283468c7db9ce356"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 131308-4749"
+      },
+      "artefactSha256": "192dd3ac8a2c708454bec506310d30bd2ccaf713b475c340283468c7db9ce356"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T13:45:46.198Z",
+      "shift": "131308-4749",
+      "ticket": "T-0038",
+      "seat": "program-departments-jobs-coordinator",
+      "division": "program-departments",
+      "programId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252-t-0038"
+      },
+      "checks": [
+        {
+          "id": "no-duplicate-jsdoc-opener",
+          "ok": true
+        },
+        {
+          "id": "jobs-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0038-badd981e"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0038-badd981e",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "1d5ba4b9af80106c206ce4fad885e62c2f737020"
+      },
+      "reason": "approved and assembled",
+      "tokens": 210393,
+      "seconds": 838,
+      "rationale": "- **Source change:** In `packages/jobs/jobs/src/index.ts` the diff deletes exactly one line, the duplicate `  /**` above `onJobsChanged`. The comment text and every other method's documentation are untouched. This is what the ticket asks for.\n- **Generated files:** The other edits are all under the ticket's `generated` paths, so they are within scope.\n  - `docs/subsystems/jobs.md` and `jobs.zh.md` mirror the source block and drop the same stray `/**`. Both language sides changed identically.\n  - `jobs.i18n.yaml` has its two recorded hashes updated, which is what the translation-pairing gate requires.\n  - In `tool-cordis/src/api-catalog.ts`, the `onJobsChanged` description no longer starts with the literal `/** `. That prefix leaked in from the duplicated opener, so it is the expected regenerated output and nothing else in the entry changed.\n- **Checks:**\n  - `no-duplicate-jsdoc-opener` passed.\n  - `jobs-coverage` passed with 16 tests and 100% coverage.\n  - `typecheck` passed. The PLUGIN_TIMINGS lines are build-timing warnings, not errors.\n  - The engine checks for committed, scope, whitespace, lint and documentation all passed.\n  - `verify-translation-pairing` reported all 1109 pairs consistent.\n- **Commit:** The commit message accurately describes the change and says the generated files were regenerated."
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T13:45:46.198Z",
+      "shift": "131308-4749",
+      "ticket": "T-0039",
+      "seat": "program-departments-workflow-coordinator",
+      "division": "program-departments",
+      "programId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-a22e277c7afb50c2bef92787ac04b5f4ea51e4bd9bb7ce750c53635b5a59d252-t-0039"
+      },
+      "checks": [
+        {
+          "id": "guidance-text-matches-readme",
+          "ok": true
+        },
+        {
+          "id": "stale-guidance-text-removed",
+          "ok": true
+        },
+        {
+          "id": "tool-ralph-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0039-fcf21629"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0039-fcf21629",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "95ecc9b784f25a3002789102bf3459f4233df1c3"
+      },
+      "reason": "approved and assembled",
+      "tokens": 101454,
+      "seconds": 555,
+      "rationale": "- **Matches the ticket:** The diff changes one line in `packages/workflow/tool-ralph/src/index.ts`, the `text:` literal of the `tool:ralph` system-prompt section. The only edit is `workflows` to `workflowEngine` in the closing phrase, so it now ends \"...and plain subagents or workflowEngine for bounded delegation and fan-out.\" as the README does. The rest of the sentence is unchanged, and the section `name` and `order` are untouched.\n- **Scope:** Only a file under `packages/workflow/tool-ralph/` changed. The README, `DESCRIPTION`, `RALPH_SCRIPT` and other packages are untouched, as the ticket required. No generated files were touched.\n- **Checks:** Both grep acceptance checks pass, one confirming the new phrase is present and one confirming the stale phrase is gone. The tool-ralph coverage run passes with 23 tests and 100% statement, branch, function and line coverage. `typecheck` passes; the output shows only plugin-timing warnings. All engine gates (committed, scope, whitespace, lint, documentation) pass.\n- **Commit:** The commit message names the ticket and the change, and its attribution trailers follow the required format."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 12
+}

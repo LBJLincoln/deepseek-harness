@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-This directory is how the enterprise's owner gives it work. A request is one Markdown file here; the enterprise answers it with one ticket in the [queue](../tickets/README.md), and `pnpm run enterprise:requests` reads back what became of it.
+This directory is how the enterprise's owner gives it work. A request is one Markdown file here; the enterprise answers it with tickets in the [queue](../tickets/README.md), one step at a time, and `pnpm run enterprise:requests` reads back what became of it.
 
 ## Writing a request
 
@@ -18,7 +18,7 @@ Requests are trusted input: only people with push access to the branch can add o
 
 ## What happens to a request
 
-Every run of the coordinators' [intake](../../../examples/headless-agent/tests/fixtures/enterprise-intake/README.md), which the enterprise's cycle starts every two hours, takes up the requests no ticket answers yet, at most two per run in file-name order, whether or not the queue needs more work. A Program Departments coordinator reads the request and writes exactly one ticket for the seat whose code or document it is about, small enough for one implementer and with checks that fail before the change. The ticket carries the request's file and title line as its source and priority `0`, which the queue reserves for tickets answering requests, so the next shift takes it before every ticket not yet tried. Admission, the deterministic rules every ticket passes, may refuse it; the intake record then says why, and the next intake tries again, so editing a refused request gets it a new attempt. A request whose first line is not `# <title>` is refused without being read.
+Every run of the coordinators' [intake](../../../examples/headless-agent/tests/fixtures/enterprise-intake/README.md), which the enterprise's cycle starts every two hours, takes up the due requests, at most two per run in file-name order, whether or not the queue needs more work: those no ticket answers yet, and those whose last step shipped while leaving part of the request for later. A Program Departments coordinator reads the request and writes exactly one ticket for the seat whose code or document it is about, small enough for one implementer and with checks that fail before the change. When the request asks for more than one such ticket can do, the ticket is the request's next step and its `remaining` field names what is left; once it ships, the next intake files the step after it, told which tickets already shipped and what the last one left, until a ticket without `remaining` ships. The ticket carries the request's file and title line as its source and priority `0`, which the queue reserves for tickets answering requests, so the next shift takes it before every ticket not yet tried. Admission, the deterministic rules every ticket passes, may refuse it; the intake record then says why, and the next intake tries again, so editing a refused request gets it a new attempt. A request whose first line is not `# <title>` is refused without being read.
 
 ## Reading its status
 
@@ -30,5 +30,6 @@ Every run of the coordinators' [intake](../../../examples/headless-agent/tests/f
 | `refused` | No ticket answers it, and the latest intake record naming it refused it; the reason is printed with it. |
 | `queued` | A ticket answers it, and no shift has worked that ticket yet. |
 | `halted` | Its ticket's latest ledger line neither shipped nor was rejected; a later shift works it again. |
-| `shipped` | Its ticket shipped; the commit carrying the change is printed with it. |
+| `shipped` | Its newest ticket shipped and left nothing for later; the commit carrying the change is printed with it. |
+| `continuing` | Its newest ticket shipped one step and its `remaining` names what is left; the commit and that text are printed with it, and the next intake files the next step. |
 | `rejected` | The independent review rejected its ticket's change. |
