@@ -112,6 +112,12 @@ export type TicketStatus = 'shipped' | 'rejected' | 'open'
 export const LIMIT_HALT_REASON = 'halted: limit'
 
 /**
+ * The prefix of the reason a ticket line carries when the shift could not
+ * create its worktrees, as on a full disk, before any department ran.
+ */
+export const PREPARE_FAILURE_REASON = 'the shift could not prepare its worktrees'
+
+/**
  * One line of {@link SHIFT_STARTS_PATH}: a shift that selected its tickets,
  * written and pushed before any department runs. The shift's ticket lines are
  * its end; a start with none was cut off before it could write them.
@@ -305,8 +311,10 @@ export function heldForTriage(tickets: readonly Ticket[], lines: readonly Ticket
  * a ticket that failed waits until every untried ticket had its turn; then by
  * priority; then each division in turn, so one division's backlog does not hold
  * back another's tickets of the same priority; then by id. An attempt is a
- * ledger line for the ticket whose reason does not start with
- * {@link LIMIT_HALT_REASON}: a halt on the usage limit is not the ticket's failure.
+ * ledger line for the ticket whose reason starts with neither
+ * {@link LIMIT_HALT_REASON} nor {@link PREPARE_FAILURE_REASON}: a halt on the
+ * usage limit and worktrees the host could not create are not the ticket's
+ * failure.
  * @param open - the open tickets.
  * @param lines - the ledger so far.
  * @returns the same tickets, in queue order.
@@ -314,7 +322,8 @@ export function heldForTriage(tickets: readonly Ticket[], lines: readonly Ticket
 export function queueOrder(open: readonly Ticket[], lines: readonly TicketLedgerLine[]): Ticket[] {
   const attempts = new Map<string, number>()
   for (const line of lines) {
-    if (!line.reason.startsWith(LIMIT_HALT_REASON)) attempts.set(line.ticket, (attempts.get(line.ticket) ?? 0) + 1)
+    const hostFailure = line.reason.startsWith(LIMIT_HALT_REASON) || line.reason.startsWith(PREPARE_FAILURE_REASON)
+    if (!hostFailure) attempts.set(line.ticket, (attempts.get(line.ticket) ?? 0) + 1)
   }
   const tries = (ticket: Ticket): number => attempts.get(ticket.id) ?? 0
   const byId = [...open].sort((left, right) => (left.id < right.id ? -1 : 1))
