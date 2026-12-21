@@ -8,7 +8,8 @@
  * The scripted departments commit the proposal files under the fixture's
  * `scripted/`, so what this proves is the intake's own behaviour: the count
  * that decides whether anything is needed, the owner's requests answered
- * whether or not it is, admission as each department's verifier and again
+ * whether or not it is, a request's next step once its shipped ticket left
+ * the rest of it for later, admission as each department's verifier and again
  * across departments, the tickets it writes, the function lines it appends,
  * the record it keeps and the request states read back from it, and the stop
  * at the first usage-limit refusal. The overlay under the fixture's
@@ -348,6 +349,47 @@ describe('the coordinators\' intake through a real cordis.yml', () => {
       [LATER_REQUEST, 'waiting', undefined],
     ])
     expect(existsSync(run.scratch) && readdirSync(run.scratch).length > 0).toBe(false)
+  }, PHASE_TIMEOUT_MS)
+
+  it('files a request\'s next step once its shipped ticket left the rest of it for later, and reads the request as queued again', async () => {
+    const first = {
+      id: 'T-0002',
+      title: 'Cap how many jobs one alpha drain takes',
+      division: 'program-departments',
+      seat: ALPHA,
+      kind: 'feature',
+      source: { path: DRAIN_REQUEST, anchor: '# Cap the alpha drain' },
+      task: 'Problem: packages/alpha/src/queue.json:2 drains with no cap. Required: add maxJobs 100.',
+      scope: ['packages/alpha/'],
+      acceptance: [
+        { id: 'drain-capped', run: 'grep -q maxJobs packages/alpha/src/queue.json' },
+        { id: 'coverage', run: 'pnpm exec vitest run packages/alpha/ --coverage --coverage.include=\'packages/alpha/src/**\'' },
+        { id: 'typecheck', run: 'pnpm run typecheck' },
+      ],
+      budget: { maxTotalTokens: 8_000_000, maxWallMs: 2_700_000 },
+      priority: 0,
+      remaining: 'The byte cap the request also asks for.',
+    }
+    const shipped = { type: 'ticket', at: '2026-12-21T09:00:00.000Z', shift: 'seed', ticket: 'T-0002', seat: ALPHA, division: 'program-departments', checks: [], shipped: { commit: 'c'.repeat(40) } }
+    const run = await runIntake(
+      ['--min-open', '1', '--max-requests', '2'],
+      { [DRAIN_KEY]: { proposals: 'request-drain-next.json' } },
+      {
+        [DRAIN_REQUEST]: '# Cap the alpha drain\n\nOne drain should take at most a hundred jobs and 64 KiB.\n',
+        'data/enterprise/tickets/T-0002.json': `${JSON.stringify(first, null, 2)}\n`,
+        'data/enterprise/ledger.jsonl': `${JSON.stringify(shipped)}\n`,
+      },
+    )
+    expect(run.stderr).toBe('')
+    expect(run.code).toBe(0)
+    const summary = summaryOf(run)
+    expect(summary.admitted).toEqual(['T-0003'])
+    expect(run.stdout).toContain(`requests due a ticket: ${DRAIN_REQUEST} (${ALPHA})`)
+    expect([...new Set(run.calls)]).toEqual([DRAIN_KEY])
+    const ticket = readJson(join(run.repo, 'data/enterprise/tickets/T-0003.json')) as { source: unknown; priority: number }
+    expect(ticket).toMatchObject({ source: { path: DRAIN_REQUEST, anchor: '# Cap the alpha drain' }, priority: 0 })
+    const statuses = JSON.parse(execFileSync(tsx, [requestsScript, '--root', run.repo, '--json'], { encoding: 'utf8' })) as RequestStatus[]
+    expect(statuses.map(status => [status.file, status.state, status.ticket])).toEqual([[DRAIN_REQUEST, 'queued', 'T-0003']])
   }, PHASE_TIMEOUT_MS)
 
   it('stops at the first usage-limit refusal: no later request reaches the route, and nothing is admitted', async () => {
