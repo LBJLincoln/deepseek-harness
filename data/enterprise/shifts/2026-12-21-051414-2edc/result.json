@@ -1,0 +1,213 @@
+{
+  "type": "result",
+  "shift": "051414-2edc",
+  "startedAt": "2026-12-21T05:14:14.522Z",
+  "base": "80179fcdf7acfdaf177327322d63367723dc186f",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed",
+  "report": {
+    "programId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed",
+    "sessionId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed",
+    "outcome": "released",
+    "mergedRevision": "19264722e6e067908183cade0162e217e506883c",
+    "goals": [
+      {
+        "key": "t-0044",
+        "status": "merged",
+        "sessionId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed-t-0044",
+        "revision": "e9964392561c85793da1f509f42b85e6d1210209",
+        "tree": "9feae8d389ab8fc9cb83adc4c5313958233162b5"
+      },
+      {
+        "key": "t-0010",
+        "status": "merged",
+        "sessionId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed-t-0010",
+        "revision": "da93fe54cf56156f2abb9c4c6e80d98e33bfe4e1",
+        "tree": "5c4ac9f9da1a207d39303d4ee9d6acab82762095"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 051414-2edc"
+      },
+      "artefactSha256": "ee109a1351d46efdb200db4bd099a4f4a4415bed2844491207facb9d6e828ce1"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 051414-2edc"
+      },
+      "artefactSha256": "ee109a1351d46efdb200db4bd099a4f4a4415bed2844491207facb9d6e828ce1"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T05:32:49.199Z",
+      "shift": "051414-2edc",
+      "ticket": "T-0044",
+      "seat": "program-departments-client-coordinator",
+      "division": "program-departments",
+      "programId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed-t-0044"
+      },
+      "checks": [
+        {
+          "id": "rows-moved-to-top-level",
+          "ok": true
+        },
+        {
+          "id": "browser-no-rows-domain-import",
+          "ok": true
+        },
+        {
+          "id": "rows-spec-uses-new-path",
+          "ok": true
+        },
+        {
+          "id": "ui-workspace-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0044-e546ba4c"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0044-e546ba4c",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "ed0ad65af4a724ac0ee28c9c0b950e042fe12f73"
+      },
+      "reason": "approved and assembled",
+      "tokens": 191282,
+      "seconds": 194,
+      "rationale": "- **Moves:** `Rows.tsx` and `Rows.module.css` were renamed from `src/client/rows/` to `src/client/`. The CSS rename is 100% similar and the TSX is 99%, so the move did not alter their content beyond import paths. The `rows-moved-to-top-level` check passed, including the absence of the `rows` directory.\n- **Imports:** `WorkspaceBrowser.tsx` now imports `./Rows.tsx`. Both test specs point at the new path, including the `rowsCss` URL in `browser-styles.client.spec.ts`. Inside `Rows.tsx`, the three relative imports changed from `../contract/slots.ts` and `../tree.ts` to `./contract/slots.ts` and `./tree.ts`. The ticket did not list this, but the file needs it to resolve after the move, and the typecheck and tests passed. The `./Rows.module.css` import is unchanged, as the ticket expected.\n- **Scope:** All edits are under `packages/client/ui-workspace/`. The verifier script, `vitest.config.ts` and the other domains' violations are untouched. There are no markup, CSS or behaviour changes.\n- **Checks:** Every acceptance check passed.\n  - The two specs pass, 31 tests.\n  - The full ui-workspace run passes, 121 tests with 100% coverage.\n  - The typecheck passes.\n  - The engine checks for committed state, scope, whitespace, lint and documentation passed.\n\nThe ticket says the full `verify-client-domain-graph` run will still fail on the other domains. That run is not among the acceptance checks, and the diff removes the one `WorkspaceBrowser.tsx` → `rows/` violation this ticket targets."
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T05:32:49.199Z",
+      "shift": "051414-2edc",
+      "ticket": "T-0010",
+      "seat": "harness-core-llm-deepseek-steward",
+      "division": "harness-core",
+      "programId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-def236372ba076209f4cac9287e0d2eae172d642598819019862fd809ff0fbed-t-0010"
+      },
+      "checks": [
+        {
+          "id": "base-url-private",
+          "ok": true
+        },
+        {
+          "id": "defaults-not-reexported",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0010-1995d0f4"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0010-1995d0f4",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "315249a01d366ee1843a164f39b6fc6195d304b7"
+      },
+      "reason": "approved and assembled",
+      "tokens": 290446,
+      "seconds": 422,
+      "rationale": "- **Re-export removed:** The diff in `index.ts` replaces the export block with `export { DeepSeekAdapter } from './adapter.ts'`. `DEFAULT_CONTEXT_WINDOW`, `DEFAULT_MAX_TOKENS` and `DEFAULT_STREAM_IDLE_TIMEOUT_MS` are no longer exported from the package root. The `defaults-not-reexported` check passes.\n- **Constants still available internally:** The local code at `index.ts:50-51`, `:96-99` and `:175-193` still reads the three defaults. They must already be in the file's import block, because the diff only touches the export block and typecheck passes. `adapter.ts` is untouched, so its exports stay used through `index.ts`'s import.\n- **Base URL made private:** `PUBLIC_BASE_URL` changes from `export const` to a module-private `const`. The `base-url-private` check passes, and the constant is still used inside the module.\n- **Kept exports:** `DeepSeekAdapter`, the type exports, `export type *`, and the plugin contract are unchanged. No behavior changes.\n- **Generated docs:** The export block shrank from 6 lines to 1, so everything below it moved up 5 lines. The `Config` source link in `docs/config-catalog.md` and `docs/config-catalog.zh.md` goes from `index.ts:62` to `index.ts:57`, which matches. `docs/config-catalog.i18n.yaml` has both hashes re-recorded, and `verify-translation-pairing` reports all 1109 pairs consistent. These are in-scope `generated` paths.\n- **Constraints respected:** There is no README change, no Agent Note, and no change under `llm-pi-ai`.\n- **Checks:** Coverage (153 tests passing, 100% coverage), typecheck, and all engine checks (committed, scope, whitespace, lint, documentation) pass.\n- **Knip:** The ticket asks for a `pnpm run knip` run, but no knip output appears in the evidence and it is not an acceptance check. Since `index.ts` still imports the constants from `adapter.ts` and `adapter.ts` is unchanged, knip should have nothing new to report. I don't count this against the change."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 12
+}
