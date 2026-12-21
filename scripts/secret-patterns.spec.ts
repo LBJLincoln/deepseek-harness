@@ -13,6 +13,7 @@ import {
   CREDENTIAL_PATTERN_NAMES,
   PERSONAL_PATTERN_NAMES,
   SECRET_PATTERN_NAMES,
+  knownSecretPattern,
   redactText,
   scanSecrets,
   sha256,
@@ -29,6 +30,9 @@ const FAKE_GOOGLE_API = `AIza${'Ab8-_'.repeat(7)}`
 const FAKE_AWS_ID = `AKIA${'Q'.repeat(16)}`
 const FAKE_AWS_SECRET = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYFAKEKEY012'
 const FAKE_BEARER = `abcdef${'0123456789'.repeat(3)}`
+const FAKE_NVIDIA = `nvapi-${'aB3_'.repeat(16)}`
+const FAKE_OAUTH_SECRET = `GOCSPX-${'aB3-'.repeat(7)}`
+const FAKE_JWT = `eyJ${'hbGci0'.repeat(4)}.eyJ${'zdWIi1'.repeat(4)}.${'aB3_-'.repeat(8)}`
 const EMAIL = 'jane.doe+build@mailhost.org'
 const PEM_BODY = 'fedcba9876543210FEDCBA98'.repeat(3)
 
@@ -56,6 +60,9 @@ describe('shared secret and personal-data patterns', () => {
     ['google-api-key', JSON.stringify({ text: `a Google api key\n${FAKE_GOOGLE_AUTH}` }), FAKE_GOOGLE_AUTH],
     ['google-api-key', `GEMINI_API_KEY=${FAKE_GOOGLE_API}`, FAKE_GOOGLE_API],
     ['kaggle-token', JSON.stringify({ text: `And kaggle\n${FAKE_KAGGLE}` }), FAKE_KAGGLE],
+    ['service-key', JSON.stringify({ text: `Nvidia\n${FAKE_NVIDIA}` }), FAKE_NVIDIA],
+    ['service-key', `client secret: ${FAKE_OAUTH_SECRET}`, FAKE_OAUTH_SECRET],
+    ['web-token', `Api key : ${FAKE_JWT}`, FAKE_JWT],
     ['bearer-token', `curl -H "Authorization: Bearer ${FAKE_BEARER}"`, `Bearer ${FAKE_BEARER}`],
     ['bearer-token', `authorization: bearer ${FAKE_BEARER}`, `bearer ${FAKE_BEARER}`],
     ['aws-secret-key', `${FAKE_AWS_ID},${FAKE_AWS_SECRET}`, FAKE_AWS_SECRET],
@@ -121,5 +128,13 @@ describe('shared secret and personal-data patterns', () => {
   ])('leaves %s alone', (_label, text) => {
     expect(mask(text)).toEqual({ text, counts: {} })
     expect(scanSecrets('case', text)).toEqual([])
+  })
+
+  it('finds the values a machine lists as its own, whatever their shape', () => {
+    const [pattern] = knownSecretPattern('Pass-word.2026!\n\nPass-word.2026!-longer\n')
+    expect('a Pass-word.2026!-longer b Pass-word.2026! c PassXword.2026!'.replace(pattern!.re, '#')).toBe('a # b # c PassXword.2026!')
+    expect(pattern!.kind).toBe('credential')
+    expect(knownSecretPattern('\n')).toEqual([])
+    expect(() => knownSecretPattern('short')).toThrow('8 characters')
   })
 })

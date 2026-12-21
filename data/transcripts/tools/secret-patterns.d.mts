@@ -8,6 +8,13 @@ export interface SecretPattern {
   readonly re: RegExp
 }
 
+/**
+ * Builds the pattern that finds this machine's known secret values verbatim.
+ * @param list - one value per line, each of 8 characters or more.
+ * @returns one `known-secret` entry, or none for an empty list.
+ */
+export declare function knownSecretPattern(list: string): SecretPattern[]
+
 /** Credential- and personal-data-shaped text. A match is redacted, or kept verbatim only when its digest is an accepted placeholder. */
 export declare const SECRET_PATTERNS: readonly SecretPattern[]
 /** SECRET_PATTERNS entry names. */

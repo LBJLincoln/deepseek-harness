@@ -8,6 +8,9 @@
 // They recognise the same shapes and mask them the same way. Node built-ins only.
 
 import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 // A distinctive prefix (`sk-or-v1-`, `ghp_`, `AKIA`, `xox`, `Bearer `) carries no
 // leading `\b`: a secret often follows a JSON-escaped newline, whose trailing
@@ -36,14 +39,35 @@ import { createHash } from 'node:crypto'
 // `SecretAccessKey`, across the quotes, colons, equals signs and escapes that
 // JSON, shell and INI files put between them.
 /**
+ * Builds the pattern that finds this machine's known secret values verbatim:
+ * passwords, recovery codes and keys of services without a recognisable shape.
+ * @param {string} list one value per line; a value shorter than 8 characters throws, since it would mask ordinary text
+ * @returns {{ name: string, kind: string, re: RegExp }[]} one `known-secret` entry, or none for an empty list
+ */
+export function knownSecretPattern(list) {
+  const values = list.split('\n').map(line => line.trim()).filter(line => line !== '').sort((a, b) => b.length - a.length)
+  if (values.some(value => value.length < 8)) throw new Error('a known secret needs 8 characters or more')
+  if (values.length === 0) return []
+  return [{ name: 'known-secret', kind: 'credential', re: new RegExp(values.map(value => value.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')).join('|'), 'g') }]
+}
+
+// The list stays on the machine, readable by its owner only, and is never committed.
+const KNOWN_SECRETS_FILE = process.env.DSH_KNOWN_SECRETS ?? join(homedir(), '.dsh-known-secrets')
+
+/**
  * Credential- and personal-data-shaped text. `kind` is `credential` for a
  * secret and `personal` for personal data. A match is redacted, or kept
  * verbatim only when its digest is an accepted placeholder.
  */
 export const SECRET_PATTERNS = [
+  ...(existsSync(KNOWN_SECRETS_FILE) ? knownSecretPattern(readFileSync(KNOWN_SECRETS_FILE, 'utf8')) : []),
   { name: 'anthropic-key', kind: 'credential', re: /sk-ant-[A-Za-z0-9_-]{20,}/g },
   { name: 'openrouter-key', kind: 'credential', re: /sk-or-v1-[A-Za-z0-9]{20,}/g },
-  { name: 'openai-style-key', kind: 'credential', re: /\bsk-(?:proj-)?[A-Za-z0-9]{20,}/g },
+  { name: 'openai-style-key', kind: 'credential', re: /\bsk-(?:proj-|kimi-)?[A-Za-z0-9]{20,}/g },
+  // Prefixes that name their service: NVIDIA, xAI, Cerebras, Langfuse, Firecrawl, Pinecone, Tavily, Tailscale, a live Stripe key, a Google OAuth client secret.
+  { name: 'service-key', kind: 'credential', re: /nvapi-[A-Za-z0-9_-]{40,}|xai-[A-Za-z0-9]{60,}|csk-[a-z0-9]{40,}|[sp]k-lf-[0-9a-f-]{36}|pcsk_[A-Za-z0-9_]{40,}|tvly-[A-Za-z0-9_-]{30,}|tskey-(?:api|auth)-[A-Za-z0-9-]{20,}|[srp]k_live_[A-Za-z0-9]{20,}|GOCSPX-[A-Za-z0-9_-]{20,}/g },
+  // A signed JSON web token: three base64url parts, the first two JSON objects.
+  { name: 'web-token', kind: 'credential', re: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{20,}/g },
   { name: 'github-token', kind: 'credential', re: /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}/g },
   { name: 'huggingface-token', kind: 'credential', re: /(?:(?<=\\[nrt])|(?<![A-Za-z0-9_]))hf_[A-Za-z0-9]{30,}/g },
   { name: 'e2b-key', kind: 'credential', re: /(?:(?<=\\[nrt])|(?<![A-Za-z0-9_]))e2b_[A-Za-z0-9]{20,}/g },
@@ -140,7 +164,7 @@ export function scanSecrets(target, text) {
   for (const [index, line] of lines.entries()) {
     for (const { name, re } of SECRET_PATTERNS) {
       for (const match of line.matchAll(re)) {
-        hits.push({ target, line: index + 1, pattern: name, digest: sha256(match[0]), preview: `${match[0].slice(0, 12)}…` })
+        hits.push({ target, line: index + 1, pattern: name, digest: sha256(match[0]), preview: name === 'known-secret' ? '…' : `${match[0].slice(0, 12)}…` })
       }
     }
   }
