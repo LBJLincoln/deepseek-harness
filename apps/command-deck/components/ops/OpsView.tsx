@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { OpsAgent, OpsAttention, OpsAttentionKind, OpsHeartbeat, OpsSnapshot, OpsSource, OpsSourceId, Roster, Severity } from '@/deck/contract'
-import { factsAsOf, formatAge, groupAttention, snapshotAge, STATION_NAME, STATIONS, stationCounts, type OpsReading } from '@/deck/ops'
+import { ciTile, factsAsOf, formatAge, groupAttention, snapshotAge, STATION_NAME, STATIONS, stationCounts, type OpsReading } from '@/deck/ops'
 import { stopOps, useOps } from '@/deck/ops-store'
 import { divisionColor } from '@/deck/palette'
 import { REPOSITORY } from '@/deck/repository'
@@ -258,8 +258,10 @@ function seatReading(roster: Roster | undefined, snapshot: OpsSnapshot): SeatRea
 /** The six glance tiles, each counted from the snapshot, each saying unknown when its source was. */
 function Tiles({ snapshot }: { snapshot: OpsSnapshot }): ReactNode {
   const { big } = snapshot
+  const now = useNow()
   const roster = useDeck(state => state.roster)
   const seats = seatReading(roster, snapshot)
+  const ci = ciTile(snapshot, now)
   const bySeverity = (severity: Severity): number => snapshot.attention.filter(item => item.severity === severity).length
   const worst = snapshot.attention[0]?.severity
   const unknown = snapshot.sources.filter(source => source.state === 'unknown').length
@@ -321,12 +323,15 @@ function Tiles({ snapshot }: { snapshot: OpsSnapshot }): ReactNode {
       <div className={styles.tile}>
         <p className={styles.tileLabel}>Branch CI <FactsAge snapshot={snapshot} sources={['ci']} short /></p>
         <div className={styles.tileValue}>
-          <i className={styles.statusDot} data-tone={big.ci?.latest === undefined ? 'unknown' : big.ci.latest.conclusion === 'success' ? 'pass' : 'fail'} />
-          {big.ci === null ? 'unknown' : big.ci.latest === undefined ? 'no run' : big.ci.latest.conclusion === 'success' ? 'green' : 'red'}
+          <i className={styles.statusDot} data-tone={ci.tone} />
+          {ci.word}
         </div>
         <div className={styles.tileSub}>
-          {big.ci?.latest === undefined ? (big.ci === null ? 'GitHub could not be read' : 'no completed run read') : (
-            <a href={big.ci.latest.url} target="_blank" rel="noreferrer">{big.ci.latest.commit.slice(0, 9)} · {big.ci.latest.at.slice(11, 16)} UTC</a>
+          {ci.latest === undefined ? (big.ci === null ? 'GitHub could not be read' : 'no completed run read') : (
+            <>
+              {ci.word === 'silent' ? `no run since; newest verdict ${ci.latest.verdict} · ` : ''}
+              <a href={ci.latest.url} target="_blank" rel="noreferrer">{ci.latest.commit} · {ci.latest.when}</a>
+            </>
           )}
           {big.ci?.running === undefined ? '' : ' · a run in progress'}
         </div>
@@ -491,6 +496,7 @@ const ATTENTION_GROUP_MIN = 3
 /** What a group of attention items of one kind is, counted. */
 const GROUP_NOUN: Record<OpsAttentionKind, string> = {
   'ci-red': 'red Branch CI runs',
+  'ci-silent': 'silent Branch CI reports',
   'ticket-halted': 'tickets halted',
   'ticket-rejected': 'tickets rejected',
   'cycle-step-failed': 'failed cycle steps',

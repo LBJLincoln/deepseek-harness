@@ -428,6 +428,7 @@ describe('collectOps', () => {
       abandonMs: 30 * 60_000,
       opsLoopState: join(base, 'ops-live-state.json'),
       ciMaxAgeMs: 120_000,
+      ciSilentMs: 2 * 3_600_000,
       state: emptyOpsState(),
       github: async path => (path.includes('/jobs') ? jobs : runs),
       processes: () => processes,
@@ -526,6 +527,39 @@ describe('collectOps', () => {
     expect(halted?.next).toContain('2026-09-29T01:00:00Z')
     expect(halted?.evidence[0]?.url).toBe('https://github.com/LBJLincoln/deepseek-harness/blob/claude/coding-agent-harness-u9l4gt/data/enterprise/ledger.jsonl#L3')
     for (const item of snapshot.attention) expect(item.next.length).toBeGreaterThan(0)
+  })
+
+  it('flags Branch CI silent when commits outside the transcripts reached the branch after its newest run and none started', async () => {
+    const onlyOld = { workflow_runs: [{ id: 1, head_sha: 'e'.repeat(40), html_url: 'https://github.com/run/1', created_at: '2026-09-28T19:00:00Z', updated_at: '2026-09-28T19:20:00Z', status: 'completed', conclusion: 'success' }] }
+    const inputs = machine()
+    const logged: (readonly string[])[] = []
+    const history = (lines: string[]) => (args: readonly string[]): string | undefined => {
+      if (args[0] !== 'log' || !args.includes(':(exclude)data/transcripts')) return inputs.git(args)
+      logged.push(args)
+      return lines.join('\n')
+    }
+    const read = (lines: string[]): OpsInputs => ({ ...inputs, state: emptyOpsState(), github: async () => onlyOld, git: history(lines) })
+    const owed = [`${TIP}\t2026-09-28T22:15:19Z`, `${'f'.repeat(40)}\t2026-09-28T19:30:00Z`, `${'a'.repeat(40)}\t2026-09-28T18:59:00Z`]
+    const silent = await collectOps(read(owed))
+    expect(logged[0]).toEqual(['log', '--since=2026-09-28T19:00:00Z', '--format=%H%x09%cI', 'HEAD', '--', '.', ':(exclude)data/transcripts'])
+    const item = silent.attention.find(entry => entry.kind === 'ci-silent')
+    expect(item).toMatchObject({
+      id: 'ci-silent:1',
+      severity: 'high',
+      title: 'Branch CI has started no run since 2026-09-28 19:00 UTC',
+      at: '2026-09-28T19:30:00.000Z',
+      evidence: [{ label: 'newest CI run 1', url: 'https://github.com/run/1' }, { label: `commit ${'f'.repeat(9)}`, url: `https://github.com/LBJLincoln/deepseek-harness/commit/${'f'.repeat(40)}` }],
+    })
+    expect(item?.detail).toMatch(/^2 commits changing files outside data\/transcripts\/ reached the branch after that run/)
+    expect(item?.detail).toContain('the first 2026-09-28 19:30 UTC,')
+    expect(item?.next).toContain('allow Actions')
+    expect(silent.attention.findIndex(entry => entry.kind === 'ci-silent')).toBeLessThan(silent.attention.findIndex(entry => entry.severity === 'medium'))
+
+    // A commit younger than the threshold is still within the time a run takes to start; a run after every commit owes none.
+    const young = await collectOps(read([`${TIP}\t2026-09-28T22:15:19Z`]))
+    expect(young.attention.some(entry => entry.kind === 'ci-silent')).toBe(false)
+    const caughtUp = await collectOps(read([`${'a'.repeat(40)}\t2026-09-28T18:59:00Z`]))
+    expect(caughtUp.attention.some(entry => entry.kind === 'ci-silent')).toBe(false)
   })
 
   it('ranks a ticket halted in two shifts as needing a person, and a first halt as needing nothing', async () => {

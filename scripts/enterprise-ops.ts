@@ -198,6 +198,8 @@ export interface OpsInputs {
   opsLoopState: string
   /** Branch CI is re-read when the cached read is older than this. */
   ciMaxAgeMs: number
+  /** A commit Branch CI runs on that is this old with no run started since the newest read marks Branch CI silent. */
+  ciSilentMs: number
   state: OpsState
   /** Absent: Branch CI is not read and reported unknown. */
   github?: GitHubJson
@@ -1526,6 +1528,7 @@ async function collectCi(c: Collection, ledger: { lines: NumberedLine[] } | unde
   const age = Math.round((c.now - read.fetchedAt) / 1000)
   c.dated('ci', `${read.runs.length} Branch CI runs read ${age} s ago${read.error === undefined || (read.errorAt ?? 0) < read.fetchedAt ? '' : `; the newest read failed: ${publicLine(read.error, 80)}`}`, read.fetchedAt)
 
+  flagCiSilence(c, read.runs)
   const latest = read.runs.find(run => run.status === 'completed' && run.conclusion !== 'cancelled' && run.conclusion !== 'skipped')
   const running = read.runs.find(run => run.status !== 'completed')
   const failing = latest === undefined ? [] : (read.jobs[latest.id] ?? []).filter(job => job.conclusion === 'failure')
@@ -1561,6 +1564,56 @@ async function collectCi(c: Collection, ledger: { lines: NumberedLine[] } | unde
       ...running === undefined ? {} : { running: { commit: running.sha, url: running.url, startedAt: running.createdAt } },
     },
   }
+}
+
+/**
+ * The directory every `paths-ignore` entry of `.github/workflows/branch-ci.yml`
+ * lies under: a pushed commit that changes anything outside it starts a Branch
+ * CI run. A commit changing only files under it is never counted as owed a
+ * run, even where Branch CI would have run on it.
+ */
+const CI_IGNORED_ROOT = 'data/transcripts'
+
+/**
+ * Flag Branch CI that has started no run for commits it runs on: commits on the
+ * checkout's history newer than the newest run read, created by any event and
+ * in any state, that change a path outside {@link CI_IGNORED_ROOT}, the oldest
+ * of them older than `ciSilentMs`. GitHub starts no run while Actions is
+ * disabled for the repository, which also stops the workflow that publishes
+ * the deck's Pages export.
+ * @param c - The collection, for the branch history and the threshold.
+ * @param runs - The Branch CI runs read.
+ */
+function flagCiSilence(c: Collection, runs: readonly CiRun[]): void {
+  const newest = runs.reduce<CiRun | undefined>(
+    (found, run) => (found === undefined || run.createdAt > found.createdAt ? run : found),
+    undefined,
+  )
+  if (newest === undefined) return
+  const createdAt = Date.parse(newest.createdAt)
+  const log = c.inputs.git(['log', `--since=${newest.createdAt}`, '--format=%H%x09%cI', 'HEAD', '--', '.', `:(exclude)${CI_IGNORED_ROOT}`])
+  if (log === undefined || !Number.isFinite(createdAt)) return
+  const owed = log.split('\n').flatMap((line) => {
+    const [sha = '', at = ''] = line.split('\t')
+    const ms = Date.parse(at)
+    return sha.length > 0 && ms > createdAt ? [{ sha, ms }] : []
+  })
+  const first = owed.reduce<{ sha: string; ms: number } | undefined>(
+    (found, commit) => (found === undefined || commit.ms < found.ms ? commit : found),
+    undefined,
+  )
+  if (first === undefined || c.now - first.ms < c.inputs.ciSilentMs) return
+  const utc = (ms: number): string => `${iso(ms).slice(0, 16).replace('T', ' ')} UTC`
+  c.flag({
+    id: `ci-silent:${newest.id}`,
+    kind: 'ci-silent',
+    severity: 'high',
+    title: `Branch CI has started no run since ${utc(createdAt)}`,
+    detail: `${owed.length} ${owed.length === 1 ? 'commit' : 'commits'} changing files outside ${CI_IGNORED_ROOT}/ reached the branch after that run, the first ${utc(first.ms)}, and no run was started for any of them, so no commit since has a verdict. The deck's Pages export is published by a workflow too and stays at its last export.`,
+    at: iso(first.ms),
+    evidence: [{ label: `newest CI run ${newest.id}`, url: newest.url }, commitLink(first.sha)],
+    next: 'Open the repository\'s Settings, Actions, General on GitHub and allow Actions: while Actions is disabled for the repository a push starts no run and a workflow dispatch answers 422. The next push then runs Branch CI and republishes the Pages deck.',
+  })
 }
 
 /**
@@ -2692,6 +2745,7 @@ export interface OpsCli {
   staleHours: number
   abandonMinutes: number
   ciMaxAgeSeconds: number
+  ciSilentHours: number
 }
 
 /**
@@ -2723,6 +2777,7 @@ export function parseOpsArgs(argv: readonly string[], env: NodeJS.ProcessEnv): O
       'stale-hours': { type: 'string' },
       'abandon-minutes': { type: 'string' },
       'ci-max-age': { type: 'string' },
+      'ci-silent-hours': { type: 'string' },
     },
     allowPositionals: false,
     strict: true,
@@ -2756,6 +2811,7 @@ export function parseOpsArgs(argv: readonly string[], env: NodeJS.ProcessEnv): O
     staleHours: positive('stale-hours', values['stale-hours'], 2.5),
     abandonMinutes: positive('abandon-minutes', values['abandon-minutes'], 30),
     ciMaxAgeSeconds: positive('ci-max-age', values['ci-max-age'], 120),
+    ciSilentHours: positive('ci-silent-hours', values['ci-silent-hours'], 2),
   }
 }
 
@@ -2835,6 +2891,7 @@ export function cliInputs(cli: OpsCli, state: OpsState): OpsInputs {
     // The path scripts/enterprise-ops-live.sh passes as --state.
     opsLoopState: join(tmpdir(), 'enterprise-ops-live-state.json'),
     ciMaxAgeMs: cli.ciMaxAgeSeconds * 1000,
+    ciSilentMs: cli.ciSilentHours * 3_600_000,
     state,
     ...cli.ci ? { github: githubJson() } : {},
     processes: () => readProcesses(),

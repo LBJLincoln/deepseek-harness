@@ -24,6 +24,7 @@ import {
   type OpsSourceId,
   type RunEvent,
 } from './contract.ts'
+import { day } from './display-name.ts'
 import { FIXTURE_BASE, feedUrl } from './feed.ts'
 import { hostlessJson } from './host-paths.ts'
 
@@ -368,6 +369,43 @@ export function trackReached(ticket: OpsShiftTicket): number {
  */
 export function actionableAttention(items: readonly OpsAttention[]): OpsAttention[] {
   return items.filter(item => item.severity !== 'low')
+}
+
+/** What the Branch CI tile shows: its word, its dot's tone, and the newest verdict's run, commit and time. */
+export interface CiTile {
+  word: 'unknown' | 'no run' | 'green' | 'red' | 'silent'
+  tone: 'unknown' | 'pass' | 'fail' | 'high'
+  /** The newest completed run, when one was read. */
+  latest?: { url: string; commit: string; verdict: 'green' | 'red'; when: string }
+}
+
+/** A verdict older than this by the viewer's clock is dated by day as well as clock time. */
+const VERDICT_DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * The Branch CI tile from the snapshot. While the snapshot flags Branch CI
+ * silent (`ci-silent`: commits it runs on have reached the branch and no run
+ * started), the tile says `silent` in that item's tone, and the newest verdict
+ * becomes the line under it; a verdict older than a day carries its date and
+ * age, so a green read months ago never stands as the branch's state.
+ * @param snapshot - The snapshot.
+ * @param now - The viewer's clock, epoch milliseconds.
+ * @returns The tile's word, tone and newest verdict.
+ */
+export function ciTile(snapshot: OpsSnapshot, now: number): CiTile {
+  const { ci } = snapshot.big
+  if (ci === null) return { word: 'unknown', tone: 'unknown' }
+  const silent = snapshot.attention.some(item => item.kind === 'ci-silent')
+  if (ci.latest === undefined) return silent ? { word: 'silent', tone: 'high' } : { word: 'no run', tone: 'unknown' }
+  const verdict = ci.latest.conclusion === 'success' ? 'green' : 'red'
+  const at = Date.parse(ci.latest.at)
+  const clockTime = `${ci.latest.at.slice(11, 16)} UTC`
+  const when = Number.isFinite(at) && now - at >= VERDICT_DAY_MS
+    ? `${day(ci.latest.at) ?? ''} ${clockTime}, ${formatAge(now - at)} ago`
+    : clockTime
+  const latest = { url: ci.latest.url, commit: ci.latest.commit.slice(0, 9), verdict, when } as const
+  if (silent) return { word: 'silent', tone: 'high', latest }
+  return { word: verdict, tone: verdict === 'green' ? 'pass' : 'fail', latest }
 }
 
 /** One entry of the attention panel: an item on its own, or a run of items of one kind and severity shown as one card. */
