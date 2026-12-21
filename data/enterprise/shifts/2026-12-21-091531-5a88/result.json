@@ -1,0 +1,225 @@
+{
+  "type": "result",
+  "shift": "091531-5a88",
+  "startedAt": "2026-12-21T09:15:31.918Z",
+  "base": "918ad748762a995f1dccb5af00bb2a779128ddb3",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf",
+  "report": {
+    "programId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf",
+    "sessionId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf",
+    "outcome": "released",
+    "mergedRevision": "0e4f289bb1b3fa022b621c5dfbb37e1619f1f070",
+    "goals": [
+      {
+        "key": "t-0048",
+        "status": "merged",
+        "sessionId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf-t-0048",
+        "revision": "927f29b03de6e1d924dfb2445c77e43121fcde84",
+        "tree": "4766f0fef7bbef81832834b4f632a5b73577e116"
+      },
+      {
+        "key": "t-0033",
+        "status": "merged",
+        "sessionId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf-t-0033",
+        "revision": "bef4800c8c2346629a4b4dafaa5dc1345c3277ef",
+        "tree": "1f01aa14c76c6cf80fbc1eedf0b9f2c40bd679c3"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 091531-5a88"
+      },
+      "artefactSha256": "6a4f52ea420fa3c971fd95077b1736502af899c6c6726eb85bf4f01a18a25b74"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 091531-5a88"
+      },
+      "artefactSha256": "6a4f52ea420fa3c971fd95077b1736502af899c6c6726eb85bf4f01a18a25b74"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T09:52:41.670Z",
+      "shift": "091531-5a88",
+      "ticket": "T-0048",
+      "seat": "curation-data-fixture-curator",
+      "division": "curation-data",
+      "programId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf-t-0048"
+      },
+      "checks": [
+        {
+          "id": "git-boundary-spec",
+          "ok": true
+        },
+        {
+          "id": "git-boundary-plugin-sets-ceiling",
+          "ok": true
+        },
+        {
+          "id": "git-boundary-mounted",
+          "ok": true
+        },
+        {
+          "id": "git-boundary-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0048-b86b12ed"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0048-b86b12ed",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "1e174819f1b997f67ef7f8dace6e001531e483c7"
+      },
+      "reason": "approved and assembled",
+      "tokens": 645570,
+      "seconds": 651,
+      "rationale": "The change does what T-0048 asks, stays inside the fixture directory, and every check passed.\n\n- **Plugin (`git-boundary.ts`):**\n  - **Location:** On apply it sets `GIT_CEILING_DIRECTORIES` to `<checkout>/.proving-ground/runs`. The checkout comes from `import.meta.url` and a fixed directory depth, not `process.cwd()`. It resolves symlinks with `realpathSync`, which suits Git's canonical-path handling.\n  - **Existing entries:** They are kept and the runs root is appended, without duplicating it.\n  - **Dispose:** It restores the previous value, or deletes the variable if it was unset. This runs through `ctx.effect`, and the dispose tests pass.\n- **Mounting:** `cordis.yml` gets a `git-boundary` entry (`./git-boundary.ts`), placed before the bash executor. The `git-boundary-mounted` grep passes. I could not check how the loader resolves a relative `./` plugin name, but the passing checks give no sign of a problem.\n- **Spec:**\n  - **Ticket cases:** It builds a real cell under `<checkout>/.proving-ground/runs/git-boundary-spec-*/cell-x` and removes it afterwards. It mounts the plugin with the subprocess runtime and the local bash executor, and runs the commands through `ctx.shell`. The no-repository case asserts a non-zero exit, `not a git repository` in stderr, and no checkout path in stdout or stderr. The `git init` case asserts the toplevel is the cell, and the dispose case asserts the variable is restored.\n  - **Extra cases:** It also covers an unset variable, preserved entries, and no duplicate runs root.\n- **Subprocess env check:** Because the spec runs git through the real subprocess runtime and bash executor, its passing shows `GIT_CEILING_DIRECTORIES` reaches the child process. The JSDoc records the reason: the runtime scrubs only credential-shaped and `DSH_*` names.\n- **Scope:** Only three files changed, all in `examples/headless-agent/tests/fixtures/proving-ground-bench/`. None of the deferred items (pwsh, read barrier, moving the run root) were touched. There…"
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T09:52:41.670Z",
+      "shift": "091531-5a88",
+      "ticket": "T-0033",
+      "seat": "curation-data-simplification-curator",
+      "division": "curation-data",
+      "programId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-f043feae1c298f1ef9d6a153fa31a5eead38cb62499087a883378eaed16770bf-t-0033"
+      },
+      "checks": [
+        {
+          "id": "stale-base-path-gone",
+          "ok": true
+        },
+        {
+          "id": "base-bundle-cited",
+          "ok": true
+        },
+        {
+          "id": "tui-removal-linked",
+          "ok": true
+        },
+        {
+          "id": "pair-recorded",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0033-5c0133fb"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0033-5c0133fb",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "7a0dccd45eea605a83b82db3ea56872f0b1e620b"
+      },
+      "reason": "approved and assembled",
+      "tokens": 302514,
+      "seconds": 425,
+      "rationale": "- **Scope:** The diff touches only the note, its `.zh.md` counterpart and the `.i18n.yaml` record, all of which the ticket lists. The bundles, other notes, archived notes and generated files are untouched, and no new note was added.\n- **Decision paths (line 19):** The stale `apps/cli/config/base.cordis.yml`, `tui.cordis.yml` and `web.cordis.yml` references are replaced with `packages/bundle/base/cordis.patch.yml` and `packages/bundle/web-app/cordis.patch.yml`, plus a link to the bundle README. The relative links use `../../../../`, which is the correct depth from `.agents/notes/implemented/simplification/`. The markdown-links and doc-refs gates passed.\n- **TUI removal:** The TUI overlay and the TUI tests are stated as deleted, each linking `2026-08-04-remove-tui-package.md`, rather than being written out of the decision.\n- **Rationale kept:** The one-include-level rationale is intact, namely that patches never cross an include boundary and nested includes would silently stop reaching base rows. The Problem section, the Alternatives and the Consequences are unchanged.\n- **Chinese counterpart:** The edits mirror the English at the same two lines and are minimal.\n- **Pair recording:** Both hashes in the `.i18n.yaml` file are updated. The named pair check passed, and the corpus-wide check across 1109 pairs passed inside doc-sync.\n- **Checks:** All acceptance checks passed, including the three grep checks, typecheck, doc-sync (29 of 29 gates) and the app-boot coverage run at 100%. The engine checks for commit, scope, whitespace, lint and documentation also passed.\n\nTwo minor nits do not change the verdict:\n- In the English note, the clause \"the cordis-toolset e2e to `…`\" now follows a semicolon without its verb, because the elided \"move\" lost its antecedent. The Chinese version reads fine.\n- The phrase \"every profile applies first\" is an added claim that the evidence can neither confirm nor refute. It is consistent with the ticket's description of the bundle layout."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 12
+}
