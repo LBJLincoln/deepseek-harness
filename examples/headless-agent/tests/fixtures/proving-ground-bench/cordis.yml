@@ -37,13 +37,6 @@
 - id: sandbox
   name: '@deepseek-ai/dsh-sandbox-local'
 
-# Git stops looking for a repository at the Proving Ground runs root, so a cell
-# under `.proving-ground/runs/<run>/` does not see or change the harness
-# checkout it sits in. Loaded before the bash executor so its children inherit
-# the variable.
-- id: git-boundary
-  name: './git-boundary.ts'
-
 # workspace-write over the cell session's own cwd, which the runner sets to the
 # cell workspace. The configured root is the fallback for the agentless calls
 # the runner itself makes: the checks run outside every session, so they still
@@ -72,6 +65,19 @@
 
 - id: fs-read-barrier
   name: '@deepseek-ai/dsh-fs-read-barrier'
+
+# A cell's Git reaches neither the harness repository nor the operator's Git
+# configuration: the repository's Git directory is a protected root of the
+# barrier above (the common directory, outside the checkout, for a worktree
+# checkout), Git stops looking for a repository at the runs root, and every
+# child reads no global or system configuration and commits as `identity`. A
+# task that runs `git init` gets the cell.
+- id: git-boundary
+  name: './git-boundary.ts'
+  config:
+    identity:
+      name: Proving Ground cell
+      email: cell@proving-ground.invalid
 
 # The file tools resolve paths against the cell session's cwd, which the runner
 # sets to the cell workspace, and the backend fences write and edit to that
