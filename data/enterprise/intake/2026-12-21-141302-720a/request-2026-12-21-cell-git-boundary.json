@@ -1,0 +1,135 @@
+{
+  "key": "request-2026-12-21-cell-git-boundary",
+  "seat": "program-departments-jobs-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-cell-git-boundary.md",
+    "title": "Give each Proving Ground cell its own git boundary",
+    "anchor": "# Give each Proving Ground cell its own git boundary"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-fb779066b430ee0229fb76ed2d16293277e896501d6d8c5069b862fa48e916b4-request-2026-12-21-cell-git-boundary",
+    "revision": "b2f21fd3b223867bde5a9d271de9b4ecb914587d",
+    "endedAt": "2026-12-21T14:15:09.572Z",
+    "tokens": 782658,
+    "seconds": 117
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0049"
+  ],
+  "proposals": [
+    {
+      "id": "T-0049",
+      "title": "Deny the harness checkout in the Proving Ground bench cell's read barrier",
+      "division": "curation-data",
+      "seat": "curation-data-fixture-curator",
+      "kind": "feature",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-cell-git-boundary.md",
+        "anchor": "# Give each Proving Ground cell its own git boundary"
+      },
+      "task": "Problem: a bench cell's session read barrier denies the run directory and the verification root but not the harness checkout it sits in, so a model in a cell can read the harness repository's files and .git history directly (the request names this gap; T-0048 only set GIT_CEILING_DIRECTORIES, examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts:1-20). The bench composition mounts the barrier with no configuration (examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml:60-67, entries `read-barrier` and `fs-read-barrier`). The read-barrier plugin accepts `denyRoots` (absolute directories denied to implementer sessions, packages/verification/read-barrier/src/index.ts:238-255) and a denied directory that is a strict ancestor of a session's granted workspace denies the rest of its subtree and leaves the workspace whole (packages/verification/read-barrier/src/index.ts:180-197), so denying the checkout keeps the cell's own workspace readable. Required behaviour: in the bench composition, the harness checkout directory is a denied read root for cell sessions, while the cell workspace under `.proving-ground/runs/<run>/cell-*` stays readable. Derive the checkout the way git-boundary.ts does (from the fixture's own location; provingGroundRunsRoot() there gives `<checkout>/.proving-ground/runs`), not from process.cwd(), which is the run directory during a run (scripts/proving-ground.ts:970). Either set `denyRoots` in cordis.yml via a `!!js` expression or register the root through `ctx.readBarrier.protect` from a bench plugin mounted after `read-barrier`; keep the cordis.yml comment at lines 60-63 accurate. Add a spec in the bench directory that assembles the barrier as the composition does and asserts a cell session's policy denies the checkout and grants its cell workspace. Repository rules: tests are keyless and fast; comments state present behaviour only; run `pnpm run doc-sync` only if documentation changes. Do not touch: git-boundary.ts behaviour, scripts/, packages/, the run root location, pwsh or out-of-process implementer environments.",
+      "scope": [
+        "examples/headless-agent/tests/fixtures/proving-ground-bench/"
+      ],
+      "acceptance": [
+        {
+          "id": "checkout-denied-spec",
+          "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts"
+        },
+        {
+          "id": "git-boundary-still-passes",
+          "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts"
+        },
+        {
+          "id": "coverage",
+          "run": "pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/ --coverage --coverage.include='examples/headless-agent/tests/fixtures/proving-ground-bench/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0,
+      "remaining": "the same GIT_CEILING_DIRECTORIES ceiling for non-bash shells (pwsh) and for out-of-process implementers, which run under their own environment; moving the run root outside the checkout."
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0049",
+        "title": "Deny the harness checkout in the Proving Ground bench cell's read barrier",
+        "admitted": true,
+        "id": "T-0049",
+        "checks": [
+          {
+            "id": "checkout-denied-spec",
+            "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "git-boundary-still-passes",
+            "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0049",
+          "title": "Deny the harness checkout in the Proving Ground bench cell's read barrier",
+          "division": "curation-data",
+          "seat": "curation-data-fixture-curator",
+          "kind": "feature",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-cell-git-boundary.md",
+            "anchor": "# Give each Proving Ground cell its own git boundary"
+          },
+          "task": "Problem: a bench cell's session read barrier denies the run directory and the verification root but not the harness checkout it sits in, so a model in a cell can read the harness repository's files and .git history directly (the request names this gap; T-0048 only set GIT_CEILING_DIRECTORIES, examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts:1-20). The bench composition mounts the barrier with no configuration (examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml:60-67, entries `read-barrier` and `fs-read-barrier`). The read-barrier plugin accepts `denyRoots` (absolute directories denied to implementer sessions, packages/verification/read-barrier/src/index.ts:238-255) and a denied directory that is a strict ancestor of a session's granted workspace denies the rest of its subtree and leaves the workspace whole (packages/verification/read-barrier/src/index.ts:180-197), so denying the checkout keeps the cell's own workspace readable. Required behaviour: in the bench composition, the harness checkout directory is a denied read root for cell sessions, while the cell workspace under `.proving-ground/runs/<run>/cell-*` stays readable. Derive the checkout the way git-boundary.ts does (from the fixture's own location; provingGroundRunsRoot() there gives `<checkout>/.proving-ground/runs`), not from process.cwd(), which is the run directory during a run (scripts/proving-ground.ts:970). Either set `denyRoots` in cordis.yml via a `!!js` expression or register the root through `ctx.readBarrier.protect` from a bench plugin mounted after `read-barrier`; keep the cordis.yml comment at lines 60-63 accurate. Add a spec in the bench directory that assembles the barrier as the composition does and asserts a cell session's policy denies the checkout and grants its cell workspace. Repository rules: tests are keyless and fast; comments state present behaviour only; run `pnpm run doc-sync` only if documentation changes. Do not touch: git-boundary.ts behaviour, scripts/, packages/, the run root location, pwsh or out-of-process implementer environments.",
+          "scope": [
+            "examples/headless-agent/tests/fixtures/proving-ground-bench/"
+          ],
+          "acceptance": [
+            {
+              "id": "checkout-denied-spec",
+              "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts"
+            },
+            {
+              "id": "git-boundary-still-passes",
+              "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/read-barrier-checkout.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts"
+            },
+            {
+              "id": "coverage",
+              "run": "pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/ --coverage --coverage.include='examples/headless-agent/tests/fixtures/proving-ground-bench/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0,
+          "remaining": "the same GIT_CEILING_DIRECTORIES ceiling for non-bash shells (pwsh) and for out-of-process implementers, which run under their own environment; moving the run root outside the checkout."
+        }
+      }
+    ]
+  }
+}
