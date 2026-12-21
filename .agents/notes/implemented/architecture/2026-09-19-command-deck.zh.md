@@ -36,7 +36,7 @@ Status: implemented
 
 `pnpm run deck` 与 `pnpm --dir apps/command-deck build` 在干净检出、无 key、无 feed 的情况下均可工作，而 `pnpm run poc` 用一条命令为演示机器构建 deck、启动 feed 并提供生产构建。由于 `pnpm --dir apps/command-deck fixtures` 是快照，回放展示的正是已记录运行所展示的内容，审阅者可以把 `public/fixtures/` 与 `data/code-safety` 做 diff；新增一条记录后刷新 fixture 只是一条命令，而不是改一个生成器。
 
-`DECK_STATIC=1` 把同样的视图构建为静态导出，[`deck-pages.yml`](../../../../.github/workflows/deck-pages.yml) 在 deck 分支的每次推送时把它发布到仓库的 GitHub Pages 站点：回放模式下的 deck 有了一个公开 URL，背后没有 feed、key 或机器。deck 就是整个 Pages 站点，因此文档工作流从 master 的部署会替换它；要两者兼得，就把这份导出并入那次构建。
+`DECK_STATIC=1` 把同样的视图构建为静态导出，[`deck-pages.yml`](../../../../.github/workflows/deck-pages.yml) 在 deck 分支的每次推送时把它发布到仓库的 GitHub Pages 站点：回放模式下的 deck 有了一个公开 URL，背后没有 feed、key 或机器。deck 就是整个 Pages 站点，因此文档工作流从 master 的部署会替换它；要两者兼得，就把这份导出并入那次构建。在 GitHub Actions 不为仓库启动任何运行期间，[`publish-pages.ts`](../../../../apps/command-deck/scripts/publish-pages.ts)（`pnpm --dir apps/command-deck run pages:publish`）就是从检出执行的同一次发布：它以工作流的基础路径和 feed 构建，拒绝指向其他基础路径或 feed 的导出，并把导出作为一个以分支当前头为父提交的提交推送到 `gh-pages`，因此它从不改写该分支，并发的发布会使它失败而不是消失；与已发布树相同的导出不推送任何内容。
 
 有两项 feed 并不携带的事实在 deck 侧推导，并在 README 中如实说明：finding 的归属 department，通过 `deck/departments.ts` 中的表由其 CWE 得出；以及它的验证状态，由证书的 `unverified` 清单是否点名它得出。若 feed 日后在 finding 上标注 department，该表即成死代码，应当删除。
 
@@ -52,3 +52,4 @@ Status: implemented
 - **编造代码安全 finding。** 写起来更快，在会议室里无从辩护。仓库自己已记录的审查已经把真实 finding 落在指名修订版的具体行上。
 - **企业视图用 2D 图（SVG 或 canvas）。** 它能承载名册与边，却承载不了客户相信这家企业为真的理由。3D 场景是交付物，而非装饰。
 - **每个舞台一套调色。** 各场景自行调节 bloom 可以让代码城市把窗户锐化而不让企业视图的光柱变暗，代价是三套逐渐分道扬镳的调色。共享的单一合成器正是让三个场景读起来像同一台仪器的原因；需要不同观感的舞台去改它的材质。
+- **像工作流那样从检出发布，强制推送单个提交。** 它让 `gh-pages` 保持一个提交，但从机器上的强制推送会无声地丢弃期间落地的发布。快进提交则会失败，而工作流的下一次运行仍会用一个提交替换该分支。

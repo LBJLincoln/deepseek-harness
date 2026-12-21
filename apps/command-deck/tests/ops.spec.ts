@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { OpsAgent, OpsAttention, OpsSnapshot, RunEvent } from '../deck/contract.ts'
 import { layoutOps, satellitePoint } from '../deck/layout-ops.ts'
 import {
-  actionableAttention, chooseReading, countdown, cycleStation, factsAsOf, formatAge, groupAttention, isOpsSnapshot, ledgerStation,
+  actionableAttention, chooseReading, ciTile, countdown, cycleStation, factsAsOf, formatAge, groupAttention, isOpsSnapshot, ledgerStation,
   liveLimitMs, slotProgress, stationCounts, stationOf, trackReached,
 } from '../deck/ops.ts'
 import { liveDelayMs, placeFrame } from '../deck/ops-store.ts'
@@ -221,5 +221,42 @@ describe('the attention panel', () => {
     const ranked = [item('ci', 'ci-red', 'high'), item('req', 'owner-request', 'medium'), item('t1', 'ticket-halted', 'low')]
     expect(actionableAttention(ranked).map(entry => entry.id)).toEqual(['ci', 'req'])
     expect(actionableAttention([item('t1', 'ticket-halted', 'low'), item('s1', 'cycle-step-failed', 'low')])).toEqual([])
+  })
+})
+
+describe('the Branch CI tile', () => {
+  const withCi = (ci: OpsSnapshot['big']['ci'], attention: OpsAttention[] = []): OpsSnapshot => {
+    const read = snapshot(0)
+    return { ...read, attention, big: { ...read.big, ci } }
+  }
+  const latest = (at: string, conclusion = 'success') => ({ commit: '2daf6255171b27334a5d0a4e881aa97d6195e171', conclusion, url: 'https://github.com/run/7', at, failingJobs: [] })
+  const silent: OpsAttention = { id: 'ci-silent:7', kind: 'ci-silent', severity: 'high', title: 'Branch CI has started no run since 2026-09-20 23:03 UTC', detail: '', evidence: [], next: 'n' }
+
+  it('gives a verdict of the last day its clock time, and an older one its date and age', () => {
+    expect(ciTile(withCi({ branch: 'b', latest: latest('2026-09-28T23:18:48Z') }), NOW)).toEqual({
+      word: 'green', tone: 'pass', latest: { url: 'https://github.com/run/7', commit: '2daf62551', verdict: 'green', when: '23:18 UTC' },
+    })
+    expect(ciTile(withCi({ branch: 'b', latest: latest('2026-09-20T23:18:48Z', 'failure') }), NOW)).toMatchObject({
+      word: 'red', tone: 'fail', latest: { verdict: 'red', when: '20 Sep 2026 23:18 UTC, 8 d ago' },
+    })
+  })
+
+  it('says silent, in the attention item\'s tone, while the snapshot flags Branch CI silent, keeping the newest verdict under it', () => {
+    expect(ciTile(withCi({ branch: 'b', latest: latest('2026-09-20T23:18:48Z') }, [silent]), NOW)).toMatchObject({
+      word: 'silent', tone: 'high', latest: { verdict: 'green', when: '20 Sep 2026 23:18 UTC, 8 d ago' },
+    })
+    expect(ciTile(withCi({ branch: 'b' }, [silent]), NOW)).toEqual({ word: 'silent', tone: 'high' })
+  })
+
+  it('makes the floor\'s CI station say silent too, with the newest verdict\'s commit, and the verdict otherwise', () => {
+    expect(stationCounts(withCi({ branch: 'b', latest: latest('2026-09-20T23:18:48Z') }, [silent])).ci.lines).toEqual(['0 gates now', 'silent · 2daf625'])
+    expect(stationCounts(withCi({ branch: 'b' }, [silent])).ci.lines).toEqual(['0 gates now', 'silent'])
+    expect(stationCounts(withCi({ branch: 'b', latest: latest('2026-09-20T23:18:48Z') })).ci.lines).toEqual(['0 gates now', 'success · 2daf625'])
+    expect(stationCounts(withCi({ branch: 'b' })).ci.lines).toEqual(['0 gates now', 'no completed run'])
+  })
+
+  it('says unknown when GitHub was not read, and no run when it was read and listed none', () => {
+    expect(ciTile(withCi(null), NOW)).toEqual({ word: 'unknown', tone: 'unknown' })
+    expect(ciTile(withCi({ branch: 'b' }), NOW)).toEqual({ word: 'no run', tone: 'unknown' })
   })
 })

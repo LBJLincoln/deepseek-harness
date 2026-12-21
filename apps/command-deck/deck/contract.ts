@@ -720,6 +720,7 @@ export interface OpsAgent {
 /** What an attention item is about. */
 export type OpsAttentionKind =
   | 'ci-red'
+  | 'ci-silent'
   | 'ticket-halted'
   | 'ticket-rejected'
   | 'cycle-step-failed'

@@ -74,8 +74,26 @@ function renderThrown(value: unknown): string {
   return value instanceof Error ? value.message : String(value)
 }
 
-/** Install automatic same-session continuation and its race fences. */
-export function apply(ctx: Context): void {
+/** Plugin config; a plain interface, not a schemastery schema. */
+export interface Config {
+  /**
+   * Consecutive compactions without an assistant message or tool result at
+   * which a goal is blocked with code `compaction-livelock`. Must be a positive
+   * integer; defaults to `MAX_IDLE_COMPACTIONS`.
+   */
+  maxIdleCompactions?: number
+}
+
+/**
+ * Install automatic same-session continuation and its race fences.
+ * @param ctx - The plugin context.
+ * @param config - Optional limits; an invalid `maxIdleCompactions` throws at load.
+ */
+export function apply(ctx: Context, config: Config = {}): void {
+  const maxIdleCompactions = config.maxIdleCompactions ?? MAX_IDLE_COMPACTIONS
+  if (!Number.isInteger(maxIdleCompactions) || maxIdleCompactions < 1) {
+    throw new Error(`goal-round-driver: invalid maxIdleCompactions ${maxIdleCompactions} — must be a positive integer`)
+  }
   const states = new Map<Agent, DriverState>()
 
   /** Create state for an exact currently live agent. */
@@ -166,10 +184,10 @@ export function apply(ctx: Context): void {
     const goal = currentGoal(state)
     if (goal === undefined || goal.phase !== 'active' || goal.activation !== 'armed') return
     const idleCompactions = consecutiveIdleCompactions(agent.session.events)
-    if (idleCompactions >= MAX_IDLE_COMPACTIONS) {
+    if (idleCompactions >= maxIdleCompactions) {
       ctx.goals.block(agent, goalRef(goal), {
         code: 'compaction-livelock',
-        message: `Session compacted ${idleCompactions} times in a row without a tool result or assistant message; the limit is ${MAX_IDLE_COMPACTIONS}.`,
+        message: `Session compacted ${idleCompactions} times in a row without a tool result or assistant message; the limit is ${maxIdleCompactions}.`,
       })
       return
     }

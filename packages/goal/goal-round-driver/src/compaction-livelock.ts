@@ -6,8 +6,8 @@
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 
 /**
- * Consecutive compactions without progress at which the driver blocks the goal.
- * Fixed: the driver exposes no configuration.
+ * Default for `Config.maxIdleCompactions`: consecutive compactions without
+ * progress at which the driver blocks the goal.
  */
 export const MAX_IDLE_COMPACTIONS = 5
 
