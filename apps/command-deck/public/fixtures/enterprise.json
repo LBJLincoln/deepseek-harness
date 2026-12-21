@@ -1,30 +1,30 @@
 {
-  "asOf": "2026-12-21T03:55:17.337Z",
+  "asOf": "2026-12-21T04:15:36.780Z",
   "window": {
-    "since": "2026-12-20T03:55:17.337Z",
-    "until": "2026-12-21T03:55:17.337Z"
+    "since": "2026-12-20T04:15:36.780Z",
+    "until": "2026-12-21T04:15:36.780Z"
   },
   "counts": {
     "defined": 147,
-    "occupied": 68,
-    "active": 25,
+    "occupied": 69,
+    "active": 27,
     "work": {
       "occupied": {
         "model": 40,
         "check": 22,
-        "halted": 6
+        "halted": 7
       },
       "active": {
         "model": 9,
         "check": 16,
-        "halted": 0
+        "halted": 2
       }
     }
   },
   "outcomes": {
     "shipped": 5,
     "notShipped": 1,
-    "haltedBeforeModel": 0,
+    "haltedBeforeModel": 2,
     "programs": [
       {
         "function": "intake",
@@ -33,9 +33,9 @@
       }
     ],
     "checks": {
-      "runs": 48,
-      "pass": 45,
-      "fail": 3,
+      "runs": 64,
+      "pass": 60,
+      "fail": 4,
       "error": 0
     }
   },
@@ -45,11 +45,11 @@
       "name": "Harness Core",
       "defined": 24,
       "occupied": 14,
-      "active": 3,
+      "active": 4,
       "work": {
         "model": 3,
         "check": 0,
-        "halted": 0
+        "halted": 1
       }
     },
     {
@@ -140,12 +140,12 @@
       "id": "governance",
       "name": "Governance",
       "defined": 8,
-      "occupied": 2,
-      "active": 0,
+      "occupied": 3,
+      "active": 1,
       "work": {
         "model": 0,
         "check": 0,
-        "halted": 0
+        "halted": 1
       }
     },
     {
@@ -163,13 +163,6 @@
   ],
   "tickets": {
     "queued": [
-      {
-        "ticket": "T-0009",
-        "seat": "harness-core-llm-claude-code-steward",
-        "division": "harness-core",
-        "status": "queued",
-        "title": "Trim the test-only white-box exports from the llm-claude-code package root"
-      },
       {
         "ticket": "T-0010",
         "seat": "harness-core-llm-deepseek-steward",
@@ -190,13 +183,6 @@
         "division": "harness-core",
         "status": "queued",
         "title": "Pin that a fork child's seed is a one-time snapshot of the parent"
-      },
-      {
-        "ticket": "T-0031",
-        "seat": "governance-doc-budgets-standard-author",
-        "division": "governance",
-        "status": "queued",
-        "title": "Ratchet the docs/architecture.md word ceiling down to the policy headroom"
       },
       {
         "ticket": "T-0032",
@@ -366,9 +352,284 @@
         }
       }
     ],
-    "halted": []
+    "halted": [
+      {
+        "ticket": "T-0009",
+        "seat": "harness-core-llm-claude-code-steward",
+        "division": "harness-core",
+        "status": "halted",
+        "at": "2026-12-21T04:13:55.108Z",
+        "shift": "041305-5312",
+        "reason": "the shift could not prepare its worktrees: Command failed: git worktree add -B program/program-eb5b3f357bd9c608aa9195f268bacea07054b978c838478dcd96ed6b2498b207/t-0009 /tmp/dsh-enterprise/041305-5312/repo/program-eb5b3f357bd9c608aa9195f268bacea07054b978c838478dcd96ed6b2498b207/t-0009 dbfdeded491dc145ee33385b48250dbdbb67dc95\nPreparing worktree (new branch 'program/program-eb5b3f357bd9c608aa9195f268bacea07054b978c838478dcd96ed6b2498b207/t-0009')\nUpdating files:  14% (5207/36145)\rUpdating files:  15% (5422/36145)\rUpdating files:  16% (5784/36145)\rUpdating files:  17% (6145/36145)\rUpdating files:  18% (6507/36145)\rUpdating files:  19% (6868/36145)\rUpdating files:  20% (7229/36145)\rUpdating files:  21% (7591/36145)\rUpdating files:  21% (7769/36145)\rUpdating files:  21% (7793/36145)\rUpdating files:  21% (7949/36145)\rUpdating files:  22% (7952/36145)\rerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-a9da7e293ec598169.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-a9de2c13f8a88e6fe.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-a9fbdb2d96728f937.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aa236da340eccea10.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aa33fddae17d490ad.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aa71d34b4271f2095.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aab1b8c02e01e00af.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aaca4b393ad04ba85.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aaf74578bb2b31af4.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ab0b962f82e474c50.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ab1b7567afc53675e.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ab6cb053c8b65594b.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ab9a069aff9207a13.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aba2ca0dc993adcd6.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac1d0180b6ef3cf0a.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac2bc23e9fc520f4e.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac32cda29e57d4f70.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac37b69fae434585a.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac3b287c23e83e9a6.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac47617fcc1687460.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-acadfe924b0e342f6.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-acc187507c7f79aee.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-accfe3b609e4ed313.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-acfccbd111be16f60.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad0eaf4dafd6736a8.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad2186ff22e038f65.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad30e7abbbfc69cb4.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad417e431c0aa37a8.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad7778c0444cf7cfb.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad8603c5cc7071e7f.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad86fe74ae577f9bc.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad8981f5014a7045d.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad90e9c87c0274d80.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad90e9c87c0274d80.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ada8200c31c8b04b0.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ada8200c31c8b04b0.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-adc535b7e4de48455.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-adc535b7e4de48455.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae0efe9766c752c66.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae0efe9766c752c66.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae34fed7d6c9c04a3.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae34fed7d6c9c04a3.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae43bd09037fc6bd8.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae43bd09037fc6bd8.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae5919d091ab083a6.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae5919d091ab083a6.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae65b8dce680ae5f7.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae65b8dce680ae5f7.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae77a2bbdb90e93ee.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae77a2bbdb90e93ee.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aea6648aacf2fb949.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aea6648aacf2fb949.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aebe381f4ba63be3f.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aebe381f4ba63be3f.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aee2ca09515ac6a19.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aee2ca09515ac6a19.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aee5046900774bdac.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aee5046900774bdac.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aef6f2f2d92c48bdc.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aef6f2f2d92c48bdc.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aeffd8aa8a974eb1a.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aeffd8aa8a974eb1a.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af05186655688e55d.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af05186655688e55d.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af5af35915fe17b87.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af5af35915fe17b87.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af7357445d630312f.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af7357445d630312f.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af877093c5c8a791e.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af877093c5c8a791e.meta.json\nfatal: cannot create directory at 'data/transcripts/2026-09-06-build/raw/tool-results': No space left on device\n"
+      },
+      {
+        "ticket": "T-0031",
+        "seat": "governance-doc-budgets-standard-author",
+        "division": "governance",
+        "status": "halted",
+        "at": "2026-12-21T04:13:55.108Z",
+        "shift": "041305-5312",
+        "reason": "the shift could not prepare its worktrees: Command failed: git worktree add -B program/program-eb5b3f357bd9c608aa9195f268bacea07054b978c838478dcd96ed6b2498b207/t-0009 /tmp/dsh-enterprise/041305-5312/repo/program-eb5b3f357bd9c608aa9195f268bacea07054b978c838478dcd96ed6b2498b207/t-0009 dbfdeded491dc145ee33385b48250dbdbb67dc95\nPreparing worktree (new branch 'program/program-eb5b3f357bd9c608aa9195f268bacea07054b978c838478dcd96ed6b2498b207/t-0009')\nUpdating files:  14% (5207/36145)\rUpdating files:  15% (5422/36145)\rUpdating files:  16% (5784/36145)\rUpdating files:  17% (6145/36145)\rUpdating files:  18% (6507/36145)\rUpdating files:  19% (6868/36145)\rUpdating files:  20% (7229/36145)\rUpdating files:  21% (7591/36145)\rUpdating files:  21% (7769/36145)\rUpdating files:  21% (7793/36145)\rUpdating files:  21% (7949/36145)\rUpdating files:  22% (7952/36145)\rerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-a9da7e293ec598169.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-a9de2c13f8a88e6fe.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-a9fbdb2d96728f937.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aa236da340eccea10.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aa33fddae17d490ad.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aa71d34b4271f2095.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aab1b8c02e01e00af.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aaca4b393ad04ba85.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aaf74578bb2b31af4.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ab0b962f82e474c50.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ab1b7567afc53675e.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ab6cb053c8b65594b.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ab9a069aff9207a13.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aba2ca0dc993adcd6.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac1d0180b6ef3cf0a.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac2bc23e9fc520f4e.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac32cda29e57d4f70.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac37b69fae434585a.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac3b287c23e83e9a6.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ac47617fcc1687460.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-acadfe924b0e342f6.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-acc187507c7f79aee.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-accfe3b609e4ed313.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-acfccbd111be16f60.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad0eaf4dafd6736a8.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad2186ff22e038f65.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad30e7abbbfc69cb4.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad417e431c0aa37a8.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad7778c0444cf7cfb.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad8603c5cc7071e7f.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad86fe74ae577f9bc.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad8981f5014a7045d.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad90e9c87c0274d80.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ad90e9c87c0274d80.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ada8200c31c8b04b0.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ada8200c31c8b04b0.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-adc535b7e4de48455.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-adc535b7e4de48455.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae0efe9766c752c66.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae0efe9766c752c66.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae34fed7d6c9c04a3.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae34fed7d6c9c04a3.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae43bd09037fc6bd8.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae43bd09037fc6bd8.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae5919d091ab083a6.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae5919d091ab083a6.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae65b8dce680ae5f7.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae65b8dce680ae5f7.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae77a2bbdb90e93ee.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-ae77a2bbdb90e93ee.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aea6648aacf2fb949.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aea6648aacf2fb949.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aebe381f4ba63be3f.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aebe381f4ba63be3f.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aee2ca09515ac6a19.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aee2ca09515ac6a19.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aee5046900774bdac.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aee5046900774bdac.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aef6f2f2d92c48bdc.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aef6f2f2d92c48bdc.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aeffd8aa8a974eb1a.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-aeffd8aa8a974eb1a.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af05186655688e55d.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af05186655688e55d.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af5af35915fe17b87.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af5af35915fe17b87.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af7357445d630312f.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af7357445d630312f.meta.json\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af877093c5c8a791e.jsonl\nerror: unable to write file data/transcripts/2026-09-06-build/raw/subagents/agent-af877093c5c8a791e.meta.json\nfatal: cannot create directory at 'data/transcripts/2026-09-06-build/raw/tool-results': No space left on device\n"
+      }
+    ]
   },
   "functions": [
+    {
+      "type": "function",
+      "at": "2026-12-21T04:15:33.797Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "curation-data-scorekeeper",
+      "division": "curation-data",
+      "function": "scoreboard",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/scoreboard.json"
+      },
+      "seconds": 3.3
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:15:33.786Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "observatory-session-stats-observer",
+      "division": "observatory",
+      "function": "session-stats",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/telemetry.json"
+      },
+      "seconds": 3.3
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:15:25.009Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-mermaid",
+      "division": "verification",
+      "function": "verify-mermaid",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-mermaid.log"
+      },
+      "seconds": 13.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:15:11.372Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-md-wrap",
+      "division": "verification",
+      "function": "verify-md-wrap",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-md-wrap.log"
+      },
+      "seconds": 8.5
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:15:02.894Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-md-links",
+      "division": "verification",
+      "function": "verify-md-links",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-md-links.log"
+      },
+      "seconds": 12.2
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:50.724Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-export-jsdoc",
+      "division": "verification",
+      "function": "verify-export-jsdoc",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-export-jsdoc.log"
+      },
+      "seconds": 5.3
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:45.470Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-dsh-package-licenses",
+      "division": "verification",
+      "function": "verify-dsh-package-licenses",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-dsh-package-licenses.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:44.904Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-doc-site-fragments",
+      "division": "verification",
+      "function": "verify-doc-site-fragments",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-doc-site-fragments.log"
+      },
+      "seconds": 34
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:10.890Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-doc-refs",
+      "division": "verification",
+      "function": "verify-doc-refs",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-doc-refs.log"
+      },
+      "seconds": 1
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:09.914Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-doc-budgets",
+      "division": "verification",
+      "function": "verify-doc-budgets",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-doc-budgets.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:09.342Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-cordis-config",
+      "division": "verification",
+      "function": "verify-cordis-config",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-cordis-config.log"
+      },
+      "seconds": 2.3
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:07.034Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-config-source-ownership",
+      "division": "verification",
+      "function": "verify-config-source-ownership",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-config-source-ownership.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:06.476Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-client-domain-graph",
+      "division": "verification",
+      "function": "verify-client-domain-graph",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "fail",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-client-domain-graph.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:05.900Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-archived-agent-notes",
+      "division": "verification",
+      "function": "verify-archived-agent-notes",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-archived-agent-notes.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:05.276Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-agent-note-format",
+      "division": "verification",
+      "function": "verify-agent-note-format",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-agent-note-format.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T04:14:04.678Z",
+      "shift": "cycle-20261221T041300Z",
+      "seat": "verification-verify-agent-note-classification",
+      "division": "verification",
+      "function": "verify-agent-note-classification",
+      "target": {
+        "commit": "728d91d60cc688c88875c5d61ebd1f54d138a0af"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T041300Z/verification-verify-agent-note-classification.log"
+      },
+      "seconds": 0.6
+    },
     {
       "type": "function",
       "at": "2026-12-21T03:55:12.870Z",
@@ -1546,9 +1807,9 @@
     ]
   },
   "ledger": {
-    "lines": 375,
-    "tickets": 36,
-    "functions": 339,
+    "lines": 393,
+    "tickets": 38,
+    "functions": 355,
     "skipped": 0
   }
 }
