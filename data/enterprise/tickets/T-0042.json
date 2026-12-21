@@ -1,0 +1,24 @@
+{
+  "id": "T-0042",
+  "title": "Mount the confining fs-sandbox backend in the Proving Ground bench config and test that write refuses a path outside the workspace",
+  "division": "curation-data",
+  "seat": "curation-data-fixture-curator",
+  "kind": "fix",
+  "source": {
+    "path": "data/enterprise/requests/2026-12-21-confine-bench-writes.md",
+    "anchor": "# Keep the file-writing tool inside each Proving Ground cell's workspace"
+  },
+  "task": "Problem: on 2026-12-17 the bench cell code:sheet-eval wrote src/eval.js into the repository root through an absolute path and the write tool answered \"Created file\" (request data/enterprise/requests/2026-12-21-confine-bench-writes.md:5). Cause: the bench composition mounts the unfenced local filesystem backend, examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml:68-69 (id fs-local, @deepseek-ai/dsh-fs-local), so the write tool's ctx.fs.writeText call (packages/fs/tool-fs/src/write.ts:114) has nothing to refuse an absolute path. The cell's own comment (examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml:40-47) already sets sandbox-policy to workspace-write over the cell session's cwd, and the tool layer already passes that policy and workspace root to the backend (write.ts:108,114). The repository already ships the backend that fences write/edit by that policy and answers a structured FS_SANDBOX_DENIED, which dsh-tool-fs renders as the model-readable \"[sandbox: file access denied under <mode> mode]\" marker: packages/fs/fs-sandbox/README.md:16, with its own absolute-path-outside test at packages/fs/fs-sandbox/tests/fs-sandbox.spec.ts:106. Fs-sandbox extends fs-local and is a drop-in replacement (packages/fs/fs-sandbox/README.md:5-7).\n\nRequired: (1) in examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml replace the fs-local plugin entry (id fs-local, name @deepseek-ai/dsh-fs-local) by id fs-sandbox, name @deepseek-ai/dsh-fs-sandbox, keeping its position after sandbox-policy and before fs-observation-policy and tool-fs, and update the comment above it so it says the file tools are fenced to the cell workspace. (2) Add examples/headless-agent/tests/fixtures/proving-ground-bench/confine-writes.spec.ts, a vitest spec (picked up by the examples/*/tests/**/*.spec.ts include) that boots a cordis Context with SandboxPolicyService (mode workspace-write), the fs-sandbox backend, ToolRuntime and ToolFs, modelled on packages/fs/tool-fs/tests/tools.spec.ts and packages/fs/fs-sandbox/tests/fs-sandbox.spec.ts. Use a real temp workspace and an outside directory under the home directory (not tmpdir: workspace-write grants tmpdir). Call the write tool with a session whose header.cwd is the workspace: an absolute path in the outside directory must return an isError result whose text contains the sandbox denial marker and leave no file on disk; a relative path inside the workspace must succeed with \"Created file\" and the file must exist. The spec also reads cordis.yml and asserts it names @deepseek-ai/dsh-fs-sandbox and not @deepseek-ai/dsh-fs-local.\n\nRules: follow AGENTS.md (strict TypeScript, no any, JSDoc on exports, prose standard for comments; no change-narration in comments). Do not touch packages/fs/**, the sandbox packages, the other fixtures' cordis.yml files, the bench runner, the environments, data/, or the plans. Leave for later (not this ticket): refusing a path outside the workspace in the tool layer for backends that do not confine, the read/edit tools beyond what the backend fence already gives, other cordis.yml compositions that mount fs-local, and the nightly manual check.",
+  "scope": [
+    "examples/headless-agent/tests/fixtures/proving-ground-bench/"
+  ],
+  "acceptance": [
+    { "id": "confine-writes-spec", "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/confine-writes.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/confine-writes.spec.ts" },
+    { "id": "bench-mounts-fs-sandbox", "run": "grep -q '@deepseek-ai/dsh-fs-sandbox' examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml" },
+    { "id": "bench-drops-fs-local", "run": "! grep -q '@deepseek-ai/dsh-fs-local' examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml" },
+    { "id": "package-coverage", "run": "pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/ --coverage --coverage.include='examples/headless-agent/tests/fixtures/proving-ground-bench/src/**/*.ts'" },
+    { "id": "typecheck", "run": "pnpm run typecheck" }
+  ],
+  "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
+  "priority": 0
+}
