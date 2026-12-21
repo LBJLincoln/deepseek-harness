@@ -134,6 +134,8 @@ deck 读取 `NEXT_PUBLIC_FEED_URL`（默认 `http://localhost:4711`），并期�
 
 回放模式下的 `POST /safety` 会重新打开已录制的审查，而不是启动新的审查，并在表单下方说明这一点。
 
+`public/hq/` 是第二个自包含页面，发布在 `/hq/`：以目标组成的公司的公开页面。它绘制所选目标的实际工作（对正方形装箱而言，是蜂群正在处理的已发布装箱，以 WebGL 中受光的方块呈现；没有 WebGL 时用 2D 画布）、各席位、它们的对话、与对手相比的分数、已封存的结果，以及需要人处理的事项。它每 15 秒读取中继的 `/enterprise` 文档，中继没有应答时显示最后一份真实报告及其时间；它不需要构建步骤，并自带字体。工作副本及其测试随企业存放，不在此处。
+
 ## fixture
 
 `public/fixtures/` 保存着真实 feed 的一份快照，由 `scripts/snapshot-fixtures.ts` 生成（在 `pnpm run feed` 运行时执行 `pnpm --dir apps/command-deck fixtures`），以及 `pnpm run enterprise:publish` 在每个班次之后从花名册与台账重新生成的企业数据：其中没有任何虚构的内容，且快照脚本拒绝实时运行目录，因为只有已提交的记录才对密钥材料做过脱敏。它写入的每份载荷都经过 [`deck/host-paths.ts`](deck/host-paths.ts)，因此没有任何 fixture 点名记录它的机器上的路径（检出目录、审查目标或 agent 的草稿区），`tests/fixtures.spec.ts` 发现一个就会失败；若审查目标的检出不在执行快照的机器上，该审查保留已提交的 fixture，并以同样方式清理，因为此时 feed 只能列出记录自身的文件。
