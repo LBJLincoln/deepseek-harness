@@ -37,6 +37,13 @@
 - id: sandbox
   name: '@deepseek-ai/dsh-sandbox-local'
 
+# Git stops looking for a repository at the Proving Ground runs root, so a cell
+# under `.proving-ground/runs/<run>/` does not see or change the harness
+# checkout it sits in. Loaded before the bash executor so its children inherit
+# the variable.
+- id: git-boundary
+  name: './git-boundary.ts'
+
 # workspace-write over the cell session's own cwd, which the runner sets to the
 # cell workspace. The configured root is the fallback for the agentless calls
 # the runner itself makes: the checks run outside every session, so they still
