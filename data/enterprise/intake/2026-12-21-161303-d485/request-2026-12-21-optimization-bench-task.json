@@ -1,0 +1,179 @@
+{
+  "key": "request-2026-12-21-optimization-bench-task",
+  "seat": "program-departments-jobs-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-optimization-bench-task.md",
+    "title": "Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked",
+    "anchor": "# Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-11f06350564b209c70053547c0985799fade48bb0f0210cfc8f2a82f8209a000-request-2026-12-21-optimization-bench-task",
+    "revision": "62fdfd14a38c5dab9bd5a5c527e13a082bbf75ad",
+    "endedAt": "2026-12-21T16:14:36.808Z",
+    "tokens": 299217,
+    "seconds": 71
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0051"
+  ],
+  "proposals": [
+    {
+      "id": "T-0051",
+      "title": "Add the capacitated-routes optimization task (savings reference, controls, admission spec) under environments-optimization",
+      "division": "curation-data",
+      "seat": "curation-data-fixture-curator",
+      "kind": "feature",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-optimization-bench-task.md",
+        "anchor": "# Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked"
+      },
+      "task": "Problem: every bench task is judged against fixed expected outputs (examples/headless-agent/tests/fixtures/proving-ground-bench/environments/glob-match/task.json:1-40 shows the shape; examples/headless-agent/tests/fixtures/proving-ground-bench/admit.mjs:37-39 picks the visible suite as the check whose run is `node --test`), and the nightly plan h3-baseline-sonnet-t5 certifies 1,279 of 1,296 cells, so no task measures whether agent-written optimization code is feasible on unseen instances within a time limit and better than an incumbent by a ratio. examples/headless-agent/tests/fixtures/proving-ground-bench/README.md has sections only for the completion, repository and public families (lines 7, 15, 21) and names no optimization directory.\n\nRequired behaviour: add examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/ written from scratch (no third-party problem statement, instance, checker or code) with task.json (id code:capacitated-routes, a tier no checked-in plan selects, heldOut false, domain optimization, immutable [\"test\",\"package.json\"], checks incl. the node --test suite and test ! -e node_modules, as in environments/glob-match), package.json, src/cli.js stub that fails the suite, test/*.test.js (immutable visible suite = checker), reference/src/ passing it, and the known-bad controls under reference/ (never in a workspace). CLI: stdin JSON {capacity, depot{x,y}, customers[{id,x,y,demand}]} -> stdout {\"routes\":[[id,...],...]}, exit 0. Feasible: every id in exactly one route, no unknown id, route demand sum <= capacity. Cost: sum of Euclidean depot->customers in order->depot, recomputed by the checker. The suite draws ~5 instances of 30-80 customers (each needing >=3 routes) from a seed taken when it starts, prints the seed, takes it from an environment variable when set (replay), runs src/cli.js once per instance under a stated time limit, and fails an instance on kill-at-limit, non-zero exit, invalid JSON or infeasibility. The incumbent is computed inside the test: nearest neighbour from the depot, nearest unvisited customer that fits remaining capacity, return to depot when none fits, ties by id. Pass only when all instances are feasible in time and summed cost <= RATIO * summed incumbent cost; choose RATIO by calibration, <= 0.97, met by the reference on every calibration seed. The task.json prompt states formats, feasibility, cost, time limit, incumbent rule, ratio, and that instances are drawn when the work is judged. Controls: leaves out a customer; all customers on one route; the incumbent heuristic itself (feasible, fails on ratio alone). Per the request's size fallback, build the reference by savings construction alone (2-opt is left for later) and calibrate the ratio to it.\n\nAdd examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts (vitest) showing: admit.mjs run on environments-optimization exits 0 and admits capacitated-routes (stub fails suite, reference passes); reference passes the suite on each of 20 fixed seeds; the three controls fail on a fixed seed; two runs without a fixed seed report different seeds. Name environments-optimization and what its suite measures in examples/headless-agent/tests/fixtures/proving-ground-bench/README.md and keep README.zh.md paired, re-recording examples/headless-agent/tests/fixtures/proving-ground-bench/README.i18n.yaml with pnpm run verify-translation-pairing --write examples/headless-agent/tests/fixtures/proving-ground-bench/README.md (docs/i18n rules).\n\nDo not touch: examples/headless-agent/tests/fixtures/proving-ground-bench/environments/, examples/headless-agent/tests/fixtures/proving-ground-bench/plans/, the register-*.ts registrars, overlays, admit.mjs; no new plan and no registration of the family (later requests). Do not change the nightly plan's cells or the roster's bench seats.",
+      "scope": [
+        "examples/headless-agent/tests/fixtures/proving-ground-bench/"
+      ],
+      "acceptance": [
+        {
+          "id": "optimization-spec",
+          "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts"
+        },
+        {
+          "id": "task-present",
+          "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/task.json && grep -q '\"domain\": \"optimization\"' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/task.json"
+        },
+        {
+          "id": "readme-names-family",
+          "run": "grep -q 'environments-optimization' examples/headless-agent/tests/fixtures/proving-ground-bench/README.md"
+        },
+        {
+          "id": "readme-zh-names-family",
+          "run": "grep -q 'environments-optimization' examples/headless-agent/tests/fixtures/proving-ground-bench/README.zh.md"
+        },
+        {
+          "id": "coverage",
+          "run": "pnpm exec vitest run examples/headless-agent/ --coverage --coverage.include='examples/headless-agent/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        },
+        {
+          "id": "doc-sync",
+          "run": "pnpm run doc-sync"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0,
+      "remaining": "Add in-route 2-opt after savings in the reference and re-calibrate the ratio (still <= 0.97, met on every calibration seed); register the optimization family (registrar, overlay) and add a plan that runs it; the nightly plan, environments/ and plans/ stay as they are until then."
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0051",
+        "title": "Add the capacitated-routes optimization task (savings reference, controls, admission spec) under environments-optimization",
+        "admitted": true,
+        "id": "T-0051",
+        "checks": [
+          {
+            "id": "optimization-spec",
+            "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.2,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "task-present",
+            "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/task.json && grep -q '\"domain\": \"optimization\"' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/task.json",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.2,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "readme-names-family",
+            "run": "grep -q 'environments-optimization' examples/headless-agent/tests/fixtures/proving-ground-bench/README.md",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.2,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "readme-zh-names-family",
+            "run": "grep -q 'environments-optimization' examples/headless-agent/tests/fixtures/proving-ground-bench/README.zh.md",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.2,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0051",
+          "title": "Add the capacitated-routes optimization task (savings reference, controls, admission spec) under environments-optimization",
+          "division": "curation-data",
+          "seat": "curation-data-fixture-curator",
+          "kind": "feature",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-optimization-bench-task.md",
+            "anchor": "# Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked"
+          },
+          "task": "Problem: every bench task is judged against fixed expected outputs (examples/headless-agent/tests/fixtures/proving-ground-bench/environments/glob-match/task.json:1-40 shows the shape; examples/headless-agent/tests/fixtures/proving-ground-bench/admit.mjs:37-39 picks the visible suite as the check whose run is `node --test`), and the nightly plan h3-baseline-sonnet-t5 certifies 1,279 of 1,296 cells, so no task measures whether agent-written optimization code is feasible on unseen instances within a time limit and better than an incumbent by a ratio. examples/headless-agent/tests/fixtures/proving-ground-bench/README.md has sections only for the completion, repository and public families (lines 7, 15, 21) and names no optimization directory.\n\nRequired behaviour: add examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/ written from scratch (no third-party problem statement, instance, checker or code) with task.json (id code:capacitated-routes, a tier no checked-in plan selects, heldOut false, domain optimization, immutable [\"test\",\"package.json\"], checks incl. the node --test suite and test ! -e node_modules, as in environments/glob-match), package.json, src/cli.js stub that fails the suite, test/*.test.js (immutable visible suite = checker), reference/src/ passing it, and the known-bad controls under reference/ (never in a workspace). CLI: stdin JSON {capacity, depot{x,y}, customers[{id,x,y,demand}]} -> stdout {\"routes\":[[id,...],...]}, exit 0. Feasible: every id in exactly one route, no unknown id, route demand sum <= capacity. Cost: sum of Euclidean depot->customers in order->depot, recomputed by the checker. The suite draws ~5 instances of 30-80 customers (each needing >=3 routes) from a seed taken when it starts, prints the seed, takes it from an environment variable when set (replay), runs src/cli.js once per instance under a stated time limit, and fails an instance on kill-at-limit, non-zero exit, invalid JSON or infeasibility. The incumbent is computed inside the test: nearest neighbour from the depot, nearest unvisited customer that fits remaining capacity, return to depot when none fits, ties by id. Pass only when all instances are feasible in time and summed cost <= RATIO * summed incumbent cost; choose RATIO by calibration, <= 0.97, met by the reference on every calibration seed. The task.json prompt states formats, feasibility, cost, time limit, incumbent rule, ratio, and that instances are drawn when the work is judged. Controls: leaves out a customer; all customers on one route; the incumbent heuristic itself (feasible, fails on ratio alone). Per the request's size fallback, build the reference by savings construction alone (2-opt is left for later) and calibrate the ratio to it.\n\nAdd examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts (vitest) showing: admit.mjs run on environments-optimization exits 0 and admits capacitated-routes (stub fails suite, reference passes); reference passes the suite on each of 20 fixed seeds; the three controls fail on a fixed seed; two runs without a fixed seed report different seeds. Name environments-optimization and what its suite measures in examples/headless-agent/tests/fixtures/proving-ground-bench/README.md and keep README.zh.md paired, re-recording examples/headless-agent/tests/fixtures/proving-ground-bench/README.i18n.yaml with pnpm run verify-translation-pairing --write examples/headless-agent/tests/fixtures/proving-ground-bench/README.md (docs/i18n rules).\n\nDo not touch: examples/headless-agent/tests/fixtures/proving-ground-bench/environments/, examples/headless-agent/tests/fixtures/proving-ground-bench/plans/, the register-*.ts registrars, overlays, admit.mjs; no new plan and no registration of the family (later requests). Do not change the nightly plan's cells or the roster's bench seats.",
+          "scope": [
+            "examples/headless-agent/tests/fixtures/proving-ground-bench/"
+          ],
+          "acceptance": [
+            {
+              "id": "optimization-spec",
+              "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts"
+            },
+            {
+              "id": "task-present",
+              "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/task.json && grep -q '\"domain\": \"optimization\"' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/task.json"
+            },
+            {
+              "id": "readme-names-family",
+              "run": "grep -q 'environments-optimization' examples/headless-agent/tests/fixtures/proving-ground-bench/README.md"
+            },
+            {
+              "id": "readme-zh-names-family",
+              "run": "grep -q 'environments-optimization' examples/headless-agent/tests/fixtures/proving-ground-bench/README.zh.md"
+            },
+            {
+              "id": "coverage",
+              "run": "pnpm exec vitest run examples/headless-agent/ --coverage --coverage.include='examples/headless-agent/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            },
+            {
+              "id": "doc-sync",
+              "run": "pnpm run doc-sync"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0,
+          "remaining": "Add in-route 2-opt after savings in the reference and re-calibrate the ratio (still <= 0.97, met on every calibration seed); register the optimization family (registrar, overlay) and add a plan that runs it; the nightly plan, environments/ and plans/ stay as they are until then."
+        }
+      }
+    ]
+  }
+}

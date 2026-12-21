@@ -1,0 +1,34 @@
+# pnpm run verify-client-domain-graph on 085f0c9c9c655bd98f7d9fb024987b069ce94930 at 2026-12-21T17:21:45.198Z: fail (1.0s)
+$ tsx scripts/verify-client-domain-graph.ts
+verify-client-domain-graph: 14 violation(s):
+  runtime/src/client/contract/session.ts -> ../sessions/conversation.ts
+    domain "contract" imports sibling domain "sessions" (route shared API through contract/)
+  runtime/src/client/contract/sessions.ts -> ../sessions/manager.ts
+    domain "contract" imports sibling domain "sessions" (route shared API through contract/)
+  runtime/src/client/contract/sessions.ts -> ../sessions/service.ts
+    domain "contract" imports sibling domain "sessions" (route shared API through contract/)
+  runtime/src/client/contract/workspaces.ts -> ../workspaces/service.ts
+    domain "contract" imports sibling domain "workspaces" (route shared API through contract/)
+  ui-conversation/src/client/contract/slots.ts -> ../input/blocks.ts
+    domain "contract" imports sibling domain "input" (route shared API through contract/)
+  ui-conversation/src/client/contract/slots.ts -> ../input/contract.ts
+    domain "contract" imports sibling domain "input" (route shared API through contract/)
+  ui-conversation/src/client/conversation-nodes/turn-tail.ts -> ../chat/turn-metrics.ts
+    domain "conversation-nodes" imports sibling domain "chat" (route shared API through contract/)
+  ui-conversation/src/client/input/hub.ts -> ../queue/store.ts
+    domain "input" imports sibling domain "queue" (route shared API through contract/)
+  ui-conversation/src/client/queue/store.ts -> ../input/contract.ts
+    domain "queue" imports sibling domain "input" (route shared API through contract/)
+  ui-conversation/src/client/service.ts -> ./input/blocks.ts
+    top-level non-assembly file imports domain "input" (only apply/index may assemble)
+  ui-conversation/src/client/service.ts -> ./input/contract.ts
+    top-level non-assembly file imports domain "input" (only apply/index may assemble)
+  ui-conversation/src/client/skeleton/ContextMeter.tsx -> ../chat/StatsLine.tsx
+    domain "skeleton" imports sibling domain "chat" (route shared API through contract/)
+  ui-conversation/src/client/skeleton/InputBar.tsx -> ../input/decorations.ts
+    domain "skeleton" imports sibling domain "input" (route shared API through contract/)
+  ui-conversation/src/client/skeleton/InputBar.tsx -> ../input/decorations.ts
+    domain "skeleton" imports sibling domain "input" (route shared API through contract/)
+[ELIFECYCLE] Command failed with exit code 1.
+
+exit 1

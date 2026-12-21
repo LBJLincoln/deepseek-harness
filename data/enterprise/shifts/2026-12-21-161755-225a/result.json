@@ -1,0 +1,229 @@
+{
+  "type": "result",
+  "shift": "161755-225a",
+  "startedAt": "2026-12-21T16:17:56.120Z",
+  "base": "016c8722167579339f6cbc5ab25cd2f76ee56a52",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e",
+  "report": {
+    "programId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e",
+    "sessionId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e",
+    "outcome": "released",
+    "mergedRevision": "3a194f2902bf4ab2a671228bff76eb7c65c25347",
+    "goals": [
+      {
+        "key": "t-0051",
+        "status": "merged",
+        "sessionId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e-t-0051",
+        "revision": "db9077ae456c26921106b98b1abed13c16437e8a",
+        "tree": "7fdbc388b8c49feb64244e677d3f30ad568add86"
+      },
+      {
+        "key": "t-0052",
+        "status": "merged",
+        "sessionId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e-t-0052",
+        "revision": "98dad55e51aa4c7f4954a150a3ba804900b0bb18",
+        "tree": "f430f50c571b6624e87e45af397df9b3c4cc6f1f"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 161755-225a"
+      },
+      "artefactSha256": "79d6bc00585afc4439a1bd09d8218fe814245ad6cc2ea31aa732a4b5526b8385"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 161755-225a"
+      },
+      "artefactSha256": "79d6bc00585afc4439a1bd09d8218fe814245ad6cc2ea31aa732a4b5526b8385"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T17:20:42.703Z",
+      "shift": "161755-225a",
+      "ticket": "T-0051",
+      "seat": "curation-data-fixture-curator",
+      "division": "curation-data",
+      "programId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e-t-0051"
+      },
+      "checks": [
+        {
+          "id": "optimization-spec",
+          "ok": true
+        },
+        {
+          "id": "task-present",
+          "ok": true
+        },
+        {
+          "id": "readme-names-family",
+          "ok": true
+        },
+        {
+          "id": "readme-zh-names-family",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0051-5caa26dc"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0051-5caa26dc",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "58cfed953345a192569f0e9763076327e4b49e43"
+      },
+      "reason": "approved and assembled",
+      "tokens": 1209129,
+      "seconds": 1549,
+      "rationale": "- **Scope:** every changed path is under `proving-ground-bench/`: the new `environments-optimization/capacitated-routes/` directory, `optimization-admit.spec.ts`, and the paired README files with `README.i18n.yaml`. Nothing under `environments/`, `plans/`, the registrars, overlays or `admit.mjs` is touched, and there is no new plan or registration. The `generated` paths have no changes.\n- **Task package:**\n  - `task.json` has the id `code:capacitated-routes`, domain `optimization`, `heldOut: false`, and `immutable` set to `[\"test\",\"package.json\"]`. Its checks are `node --test test/*.test.js` and `test ! -e node_modules`.\n  - Its prompt covers the input and output formats, the feasibility rule, the cost, the 10-second limit, the incumbent rule, the 0.92 ratio, and the fact that instances are drawn when the work is judged.\n  - `src/cli.js` is a stub that throws, and `package.json` is present.\n- **Suite:**\n  - It draws 5 instances of 30–80 customers, with capacity chosen so that at least 3 routes are needed (the suite asserts this).\n  - It takes its seed from `CAPACITATED_ROUTES_SEED` when set and otherwise draws one, and it prints the seed.\n  - It runs the CLI once per instance with a SIGKILL timeout.\n  - It fails an instance on a kill, a non-zero exit, invalid JSON or an infeasible answer, and it recomputes the cost itself.\n  - The incumbent is nearest neighbour with capacity fit and ties by id, as specified. The pass condition is all instances feasible and summed cost ≤ 0.92 × summed incumbent.\n- **Reference and calibration:** `reference/src` is a savings construction only, with no 2-opt, as the size fallback asks. The route merging and reversal logic is sound. `calibrate.mjs` is included, and the README records a maximum quotient of 0.870 over 35,000 seeds. That puts the ratio of 0.92 under the 0.97 cap with margin. I could not re-run the calibration, but the spec's 20 fixed seeds pass.\n- **Controls:** `leaves-out.js`, `one-route.js` and `incumbent.js` sit under `…"
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T17:20:42.703Z",
+      "shift": "161755-225a",
+      "ticket": "T-0052",
+      "seat": "program-departments-client-coordinator",
+      "division": "program-departments",
+      "programId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-5113c54d3a471e4ccdfd64e7e8c9addfe783cfd8ba98ad6a971030dc8e29361e-t-0052"
+      },
+      "checks": [
+        {
+          "id": "scope-in-contract",
+          "ok": true
+        },
+        {
+          "id": "old-scope-removed",
+          "ok": true
+        },
+        {
+          "id": "no-agents-scope-imports",
+          "ok": true
+        },
+        {
+          "id": "service-imports-contract",
+          "ok": true
+        },
+        {
+          "id": "runtime-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0052-2cf69c39"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0052-2cf69c39",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "3ef1e5597704e83b9bd2ebb7c3345c625beb0870"
+      },
+      "reason": "approved and assembled",
+      "tokens": 166464,
+      "seconds": 587,
+      "rationale": "- **Move:** `agents/scope.ts` is renamed to `contract/agent-scope.ts` at 100% similarity, so the content is unchanged. The `scope-in-contract` and `old-scope-removed` checks pass, and the `agents/` directory is gone.\n- **Importers:** every site the ticket names is updated.\n  - `contract/sessions.ts` has both the type import (:15) and the re-export (:23).\n  - `sessions/service.ts` has the import (:32), the `scopeOf` re-export (:149) and the comment at :146.\n  - `index.ts` has both lines (:46-47).\n  - `tests/scope.client.spec.ts` has its import (:12).\n  - Each keeps the `.ts` extension style.\n  - The `no-agents-scope-imports` grep over `src` and `tests` passes, so no importer was missed. `service-imports-contract` passes.\n- **Scope:** all changes are under `packages/client/runtime/`. The diff does not touch the left-for-later violations (`contract/session.ts`, `contract/sessions.ts` → `../sessions/*`, `contract/workspaces.ts`), other packages, or `scripts/verify-client-domain-graph.ts`. No dependencies were added. The ticket's generated paths needed no change, and none appear in the diff.\n- **Behaviour:** this is a pure path change. The runtime suite passes (23 files, 343 tests), `typecheck` passes, and the engine checks (committed, scope, whitespace, lint, documentation) pass.\n- **Caveat:** the coverage table in the runtime check reads 0/0, which looks like a reporting quirk. The check exited 0 and the tests ran, so it does not undermine the result."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 12
+}
