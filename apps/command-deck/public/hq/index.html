@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daliesk headquarters</title>
+<meta name="description" content="A company whose ten departments are AI agents, live. Each window is one agent and lights up when it works.">
+<meta name="theme-color" content="#0c1538">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --night: #0b1334; --ink: #f7efe4; --soft: #c3c9e4; --glass: rgba(11, 18, 50, .62); --hair: rgba(214, 220, 255, .16);
+  --lamp: #ffc27a; --good: #8fe0b0; --watch: #ffd27a; --bad: #ff8f80;
+  --gutter: max(28px, env(safe-area-inset-left, 0px));
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--night); color: var(--ink); font: 400 15px/1.5 'Schibsted Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--lamp); outline-offset: 4px; border-radius: 4px; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+#stage canvas:active { cursor: grabbing; }
+.hud { position: relative; z-index: 2; min-height: 100%; background: linear-gradient(0deg, rgba(7, 11, 36, .78), transparent 15%), linear-gradient(90deg, rgba(7, 11, 36, .66), rgba(7, 11, 36, .34) 24%, transparent 40%); display: grid; grid-template-columns: minmax(300px, 400px) 1fr minmax(300px, 360px); grid-template-rows: auto 1fr auto; padding: 28px var(--gutter); pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.brand { grid-column: 1 / 3; display: flex; align-items: baseline; gap: 18px; pointer-events: none; }
+.brand b { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.live { display: inline-flex; align-items: center; gap: 8px; color: var(--soft); font-size: 13px; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.live.old i { background: var(--watch); }
+.say { grid-column: 1; grid-row: 2; align-self: start; margin-top: clamp(28px, 9vh, 110px); pointer-events: none; }
+h1 { font-size: clamp(38px, 4.3vw, 66px); line-height: .98; font-weight: 700; letter-spacing: -.035em; text-wrap: balance; }
+.say, .boards { transition: opacity .45s; }
+body.in .say, body.in .boards { opacity: 0; visibility: hidden; }
+body.in #labels, body.in .key { visibility: hidden; }
+.say p { margin-top: 20px; max-width: 34ch; color: #dfe2f4; font-size: 17px; }
+.boards { grid-column: 1; grid-row: 3; display: grid; gap: 16px; align-self: end; }
+.board { display: grid; grid-template-columns: 108px 1fr; column-gap: 18px; align-items: baseline; padding-top: 14px; border-top: 1px solid var(--hair); }
+.board strong { font-size: 25px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.board h3 { font-size: 15px; font-weight: 700; }
+.board p { color: var(--soft); font-size: 13px; line-height: 1.45; }
+.panel { grid-column: 3; grid-row: 1 / 4; align-self: center; background: var(--glass); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); border-radius: 22px; padding: 24px 24px 12px; max-height: calc(100vh - 56px); overflow: auto; }
+.panel h2 { font-size: 20px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; }
+.panel > p { color: var(--soft); font-size: 13px; margin: 6px 0 10px; }
+.sys { list-style: none; padding: 0; }
+.sys li { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; padding: 12px 0; border-top: 1px solid var(--hair); }
+.sys b { font-weight: 500; }
+.sys span { grid-column: 1 / 3; color: var(--soft); font-size: 13px; line-height: 1.45; }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.tag::before { content: ''; width: 9px; height: 9px; background: currentColor; border-radius: 50%; }
+.tag.good { color: var(--good); } .tag.watch { color: var(--watch); } .tag.bad { color: var(--bad); } .tag.rest { color: var(--soft); }
+.tag.watch::before { border-radius: 2px; transform: rotate(45deg) scale(.9); }
+.tag.bad::before { border-radius: 1px; }
+.back { font-size: 13px; color: var(--lamp); margin-bottom: 12px; }
+#labels { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.lab { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; gap: 10px; white-space: nowrap; padding: 4px 0; font-size: 14px; font-weight: 500; text-shadow: 0 1px 10px rgba(8, 12, 40, .9); opacity: .92; }
+.lab::before { content: ''; width: 26px; height: 1px; background: rgba(247, 239, 228, .5); }
+.lab em { font-style: normal; font-weight: 400; color: var(--soft); font-variant-numeric: tabular-nums; }
+.lab:hover, .lab[aria-pressed="true"] { opacity: 1; color: var(--lamp); }
+.key { grid-column: 2; grid-row: 3; align-self: end; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 12.5px; color: #d6daf0; pointer-events: none; }
+.key i { display: inline-block; width: 9px; height: 13px; margin-right: 7px; border-radius: 1px; vertical-align: -1px; }
+#tip { position: fixed; z-index: 5; left: 0; top: 0; max-width: 280px; padding: 9px 13px; background: #f7efe4; color: #17204a; border-radius: 10px; font-size: 13px; line-height: 1.4; pointer-events: none; }
+#tip b { display: block; font-size: 14px; }
+[hidden] { display: none !important; }
+@media (max-width: 1080px) and (min-width: 761px) { .key { display: none; } .hud { grid-template-columns: minmax(260px, 320px) 1fr minmax(270px, 310px); } }
+@media (max-height: 760px) and (min-width: 761px) { .say { margin-top: 24px; } h1 { font-size: 42px; } .boards { gap: 10px; } .board { padding-top: 9px; } }
+@media (max-width: 760px) {
+  :root { --gutter: max(20px, env(safe-area-inset-left, 0px)); }
+  #stage, #labels { position: absolute; inset: 0 0 auto; height: 780px; }
+  #stage canvas { touch-action: pan-y; }
+  .hud { display: block; padding-block: 20px 40px; background: linear-gradient(rgba(7, 11, 36, .55), transparent 210px 640px, var(--night) 780px); }
+  .brand { justify-content: space-between; }
+  .say { margin-top: 26px; }
+  body.in .say, body.in .boards { opacity: 1; visibility: visible; }
+  h1 { font-size: 40px; max-width: 9.5em; }
+  .say p { font-size: 15px; margin-top: 12px; max-width: 30ch; }
+  .key { margin-top: 490px; justify-content: flex-start; gap: 4px 16px; font-size: 12px; }
+  .panel { margin-top: 28px; margin-inline: -4px; max-height: none; }
+  .boards { margin-top: 30px; }
+  .lab { font-size: 12px; gap: 6px; } .lab::before { width: 12px; } .lab em { display: none; }
+}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage" aria-hidden="true"></div>
+<nav id="labels" aria-label="Departments"></nav>
+<main class="hud">
+  <header class="brand"><b>Daliesk</b><span class="live" id="live"><i></i><span>Connecting</span></span></header>
+  <section class="say"><h1 id="head">Ten departments. Every one is AI.</h1><p id="sub">Each window is one agent. It lights up when that agent works.</p></section>
+  <p class="key" aria-label="What the windows mean">
+    <span><i style="background:#fff3d6"></i>Working now</span><span><i style="background:#ffb35c"></i>Worked today</span><span><i style="background:#6d8be6"></i>Worked before</span><span><i style="background:#2b3a72"></i>Not used yet</span><span><i style="background:#ff5b4c"></i>Stopped on a problem</span>
+  </p>
+  <section class="panel" id="panel" aria-live="off">
+    <div id="systems"><h2>Is everything working?</h2><p id="verdict">Reading the live feed</p><ul class="sys" id="syslist"></ul></div>
+    <div id="dept" hidden><button class="back" id="back" type="button">Back to the whole company</button><h2 id="dname"></h2><p id="dsum"></p><ul class="sys" id="dlist"></ul></div>
+  </section>
+  <section class="boards" id="boards" aria-label="Outside scores"></section>
+</main>
+<div id="tip" role="status" hidden></div>
+<script type="module">
+const FEED = 'https://cnaxcqiuwibsswfjjpko.supabase.co/functions/v1/feed/ops'
+const PROOF = ['https://raw.githubusercontent.com/LBJLincoln/deepseek-harness/claude/coding-agent-harness-u9l4gt/apps/command-deck/public/hq/proof.json', 'proof.json']
+// Floors from the ground up; the radius narrows towards the observatory.
+const FLOORS = [['code-safety', 5.5], ['harness-core', 4.6], ['verification', 3.95], ['proving-ground', 3.6], ['knowledge', 3.3], ['judging', 3.0], ['program-departments', 2.72], ['curation-data', 2.44], ['governance', 2.16], ['observatory', 1.86]]
+const $ = (id) => document.getElementById(id)
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n }
+const ago = (s) => s < 90 ? `${Math.max(0, Math.round(s))} seconds` : s < 5400 ? `${Math.round(s / 60)} minutes` : s < 172800 ? `${Math.round(s / 3600)} hours` : `${Math.round(s / 86400)} days`
+const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+const plural = (n, w) => `${n.toLocaleString('en-GB')} ${w}${n === 1 ? '' : 's'}`
+let ops = null, proof = null, focus = null, scene3d = null
+
+function seatStates() {
+  const live = new Map((ops.shift?.state === 'running' ? ops.shift.tickets : []).map(t => [t.seat, t]))
+  const shipped = new Map(); for (const t of ops.big.shippedTickets) if (!shipped.has(t.seat)) shipped.set(t.seat, t)
+  return ops.seats.map(s => {
+    const t = live.get(s.id)
+    const state = t ? (/halt|reject|fail/.test(t.stage) ? 'stopped' : 'working') : s.activeToday ? 'today' : s.occupied ? 'before' : 'empty'
+    return { ...s, state, job: t?.title ?? shipped.get(s.id)?.title ?? null }
+  })
+}
+const STATE_WORD = { working: ['Working', 'good'], stopped: ['Stopped', 'bad'], today: ['Worked today', 'good'], before: ['Worked before', 'rest'], empty: ['Not used yet', 'rest'] }
+
+function systems() {
+  const now = Date.now(), out = [], add = (name, tone, word, text) => out.push({ name, tone, word, text })
+  const age = (now - Date.parse(ops.generatedAt)) / 1000
+  add('Live feed', age < 120 ? 'good' : 'bad', age < 120 ? 'Working' : 'Stopped', `Last update ${ago(age)} ago.`)
+  const beat = (id) => ops.heartbeats.find(h => h.id === id)
+  const sch = beat('scheduler'), run = ops.agents?.find(a => a.kind === 'cycle-step')
+  if (run) add('Hourly work cycle', run.idleSeconds > 3600 ? 'watch' : 'good', run.idleSeconds > 3600 ? 'Quiet' : 'Working', `Running for ${ago(run.elapsedSeconds)}. Last news ${ago(run.idleSeconds)} ago; long quality checks don’t report until they finish.`)
+  else add('Hourly work cycle', sch?.state === 'alive' ? 'good' : 'bad', sch?.state === 'alive' ? 'Waiting' : 'Stopped', `${plural(ops.big.cycles.last24h, 'cycle')} in the last 24 hours. The next starts at 13 minutes past the hour.`)
+  const cap = beat('transcript-capture'), ca = cap?.lastRunAt ? (now - Date.parse(cap.lastRunAt)) / 1000 : Infinity
+  add('Work records saved', ca < 1500 ? 'good' : 'bad', ca < 1500 ? 'Working' : 'Stopped', ca === Infinity ? 'No save on record.' : `Last saved ${ago(ca)} ago.`)
+  const t = ops.big.tickets
+  add('Jobs', t.halted + t.rejected > t.shipped ? 'bad' : t.halted ? 'watch' : 'good', `${t.shipped} shipped`, `${t.halted} stopped before finishing, ${t.rejected} refused by a reviewer, ${t.queued} waiting.`)
+  const ci = ops.big.ci?.latest, cd = ci ? (now - Date.parse(ci.at)) / 86400000 : Infinity
+  add('GitHub’s own code checks', cd < 2 ? 'good' : 'bad', cd < 2 ? 'Working' : 'Not running', ci ? `No check since ${day(ci.at)}. GitHub Actions needs switching back on.` : 'No check on record.')
+  for (const s of proof?.systems ?? []) add(s.name, s.tone, s.word, s.text)
+  return out
+}
+function row(name, tone, word, text) { const li = el('li'); li.append(el('b', '', name), el('div', `tag ${tone}`, word)); if (text) li.append(el('span', '', text)); return li }
+
+function render() {
+  if (!ops) return
+  const age = (Date.now() - Date.parse(ops.generatedAt)) / 1000
+  $('live').className = age < 120 ? 'live' : 'live old'; $('live').lastElementChild.textContent = age < 120 ? `Live, updated ${ago(age)} ago` : `Last update ${ago(age)} ago`
+  const seats = seatStates(), working = seats.filter(s => s.state === 'working').length
+  const next = new Date(); if (next.getUTCMinutes() >= 13) next.setUTCHours(next.getUTCHours() + 1); next.setUTCMinutes(13, 0, 0)
+  $('head').textContent = working ? `${plural(working, 'agent')} ${working === 1 ? 'is' : 'are'} working right now` : ops.big.cycles.running ? 'The company is checking its work' : `Resting until ${next.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+  $('sub').textContent = `${ops.big.seats.activeToday} of ${ops.big.seats.defined} agents worked in the last 24 hours and shipped ${plural(ops.big.tickets.shipped, 'job')}. Each window is one agent.`
+  const sys = systems(), bad = sys.filter(s => s.tone === 'bad').length, watch = sys.filter(s => s.tone === 'watch').length
+  $('verdict').textContent = bad || watch ? [bad && `${bad} not working`, watch && `${watch} to watch`, `${sys.length - bad - watch} fine`].filter(Boolean).join(', ') : `All ${sys.length} are fine`
+  const rank = { bad: 0, watch: 1, good: 2, rest: 3 }
+  $('syslist').replaceChildren(...sys.sort((a, b) => rank[a.tone] - rank[b.tone]).map(s => row(s.name, s.tone, s.word, s.text)))
+  $('boards').replaceChildren(...(proof?.boards ?? []).map(b => { const d = el('article', 'board'), r = el('div'); r.append(el('h3', '', b.name), el('p', '', b.due ? `${b.text} ${Math.max(0, Math.ceil((Date.parse(b.due) - Date.now()) / 86400000))} days left.` : b.text)); d.append(el('strong', '', b.value), r); return d }))
+  labels(seats); if (focus) dept(seats); scene3d?.update(seats, ops)
+}
+function labels(seats) {
+  const nav = $('labels')
+  for (const [id] of FLOORS) {
+    const d = ops.big.seats.divisions.find(x => x.id === id); if (!d) continue
+    let b = nav.querySelector(`[data-id="${id}"]`)
+    if (!b) { b = el('button', 'lab'); b.type = 'button'; b.dataset.id = id; b.append(el('span'), el('em')); b.onclick = () => setFocus(focus === id ? null : id); nav.append(b) }
+    b.children[0].textContent = d.name; b.children[1].textContent = d.activeToday ? `${d.activeToday} of ${d.defined} today` : 'none today'; b.setAttribute('aria-pressed', String(focus === id))
+  }
+}
+function setFocus(id) { focus = id; document.body.classList.toggle('in', !!id); $('systems').hidden = !!id; $('dept').hidden = !id; $('panel').scrollTop = 0; render(); if (id) $('back').focus({ preventScroll: true }) }
+function dept(seats) {
+  const d = ops.big.seats.divisions.find(x => x.id === focus), mine = seats.filter(s => s.division === focus), order = ['working', 'stopped', 'today', 'before', 'empty']
+  $('dname').textContent = d.name; $('dsum').textContent = `${plural(d.defined, 'agent')}. ${d.occupied} have done recorded work, ${d.activeToday} of them in the last 24 hours.`
+  $('dlist').replaceChildren(...mine.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).map(s => row(s.name, STATE_WORD[s.state][1], STATE_WORD[s.state][0], s.job)))
+}
+$('back').onclick = () => { const id = focus; setFocus(null); $('labels').querySelector(`[data-id="${id}"]`)?.focus({ preventScroll: true }) }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && focus) setFocus(null) })
+async function loadOps() { try { const r = await fetch(FEED, { cache: 'no-store' }); if (r.ok) ops = await r.json() } catch { /* The page keeps the last reading and shows its age. */ } render() }
+async function loadProof() { for (const u of PROOF) { try { const r = await fetch(u, { cache: 'no-cache' }); if (r.ok) { proof = await r.json(); break } } catch { /* Try the copy beside the page. */ } } render() }
+
+// ---- The tower -------------------------------------------------------------
+async function tower() {
+  const THREE = await import('three')
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all(['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass'].map(n => import(`three/addons/postprocessing/${n}.js`)))
+  const box = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = .92; box.append(gl.domElement)
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .1, 400), time = { value: 0 }
+  const SKY = `vec3 sky(float h){vec3 z=vec3(.018,.034,.13),m=vec3(.075,.13,.36),r=vec3(.50,.24,.36),o=vec3(1.0,.52,.27);vec3 c=mix(o,r,smoothstep(0.,.085,h));c=mix(c,m,smoothstep(.05,.27,h));return mix(c,z,smoothstep(.2,.8,h));}`
+  const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: time }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `${SKY}varying vec3 d;uniform float t;float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+    void main(){vec3 n=normalize(d);float up=n.y;vec3 c=sky(abs(up));float sun=pow(max(0.,dot(normalize(vec3(n.x,0.,n.z)),normalize(vec3(-.55,0.,-1.)))),6.);c*=mix(.34,1.05,sun*exp(-abs(up)*4.));c=mix(c,vec3(.012,.02,.075),.18+.42*smoothstep(.25,.7,abs(up)));
+    if(up<0.)c*=.42+.05*sin(up*900.+t*1.4)*smoothstep(0.,-.05,up);
+    else{vec2 g=vec2(atan(n.x,n.z)*70.,up*95.);vec2 i=floor(g);float s=h2(i);vec2 f=fract(g)-.5;c+=step(.986,s)*smoothstep(.16,0.,length(f))*smoothstep(.18,.55,up)*(.6+.4*sin(t*1.5+s*400.))*vec3(.9,.94,1.);}
+    gl_FragColor=vec4(c,1.);}` })
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(180, 48, 32), skyMat); scene.add(sky)
+  const pm = new THREE.PMREMGenerator(gl), envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(sky.geometry, skyMat)); scene.environment = pm.fromScene(envScene, .02).texture
+  scene.add(new THREE.HemisphereLight(0x5f7fd8, 0x2a1a30, .55)); const sun = new THREE.DirectionalLight(0xff9a5c, 2.6); sun.position.set(-16, 5, -14); scene.add(sun); const rim = new THREE.DirectionalLight(0x7f9dff, .9); rim.position.set(12, 14, 18); scene.add(rim)
+  const FH = 1.72, BASE = .55, slabMat = new THREE.MeshStandardMaterial({ color: 0x2c3768, metalness: .7, roughness: .42, side: THREE.DoubleSide }), coreMat = new THREE.MeshStandardMaterial({ color: 0x0e1638, metalness: .5, roughness: .5, side: THREE.DoubleSide }), edgeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, .62, .36) })
+  const winMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: time }, vertexShader: `attribute vec4 aTone;attribute vec2 aSeed;varying vec2 u;varying vec4 k;varying vec2 s;varying float f;
+    void main(){u=uv;k=aTone;s=aSeed;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*vec3(0.,0.,1.));f=pow(1.-abs(dot(n,normalize(cameraPosition-w.xyz))),2.);gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `uniform float t;varying vec2 u;varying vec4 k;varying vec2 s;varying float f;
+    void main(){float fr=smoothstep(0.,.045,u.x)*smoothstep(0.,.045,1.-u.x)*smoothstep(0.,.03,u.y)*smoothstep(0.,.03,1.-u.y);
+    float mul=1.-.75*(1.-smoothstep(.0,.016,abs(u.x-.5)));float lamp=exp(-pow((u.y-.9)*13.,2.));float room=.42+.5*u.y+lamp*1.3;
+    vec2 p=vec2((u.x-mix(.26,.74,s.x))*1.15,u.y);float fig=min(1.,smoothstep(.075,.06,length(p-vec2(0.,.47)))+smoothstep(.13,.11,abs(p.x))*step(p.y,.38));float desk=step(u.y,.2);
+    float lit=step(.3,k.a);float on=k.a*(1.+.16*step(2.,k.a)*sin(t*2.6+s.y*30.));vec3 c=k.rgb*room*on*mix(1.,.24,lit*fig)*mix(1.,.38,lit*desk);
+    vec3 glass=mix(vec3(.05,.08,.2),vec3(.62,.36,.36),u.y*.35+f*.5)*(.34+f);c=(c+glass*(1.-.6*lit))*mul*fr+vec3(.012,.018,.05)*(1.-fr);gl_FragColor=vec4(c,1.);}` })
+  const worlds = [], floors = new Map(); let seatsShown = [], bars = null
+  function build(flip) {
+    const g = new THREE.Group(); if (flip) g.scale.y = -1; const spin = new THREE.Group(); g.add(spin); scene.add(g)
+    const w = { g, spin, wins: new Map(), sats: [], hours: [] }
+    const disc = (r, y, h, m = slabMat) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 128), m); c.position.y = y; spin.add(c); return c }
+    disc(6.5, .2, .4); disc(6.0, .47, .14)
+    FLOORS.forEach(([id, r], i) => { const y = BASE + i * FH; floors.set(id, { r, y: y + FH / 2 }); disc(r - .16, y + FH / 2, FH - .1, coreMat); disc(r + .3, y + FH - .06, .13); const e = new THREE.Mesh(new THREE.TorusGeometry(r + .305, .014, 6, 160), edgeMat); e.rotation.x = Math.PI / 2; e.position.y = y + FH - .06; spin.add(e) })
+    const top = BASE + FLOORS.length * FH; const dome = new THREE.Mesh(new THREE.SphereGeometry(1.72, 64, 32, .22, Math.PI * 2 - .44, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a4478, metalness: .35, roughness: .8, side: THREE.DoubleSide })); dome.position.y = top; spin.add(dome)
+    const heart = new THREE.Mesh(new THREE.SphereGeometry(.62, 32, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.2, 1.3) })); heart.position.y = top + .72; spin.add(heart)
+    const ray = new THREE.Mesh(new THREE.ConeGeometry(2.6, 34, 48, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float v;void main(){v=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(vec3(1.,.72,.45)*pow(v,3.)*.10,1.);}' })); ray.geometry.translate(0, -17, 0); ray.geometry.rotateX(Math.PI / 2); ray.position.y = top + .72; ray.rotation.x = -.2; w.ray = new THREE.Group(); w.ray.position.y = 0; w.ray.add(ray); g.add(w.ray)
+    const hg = new THREE.BoxGeometry(1, 1, 1); hg.translate(0, .5, 0)
+    for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ color: 0x33427e, metalness: .6, roughness: .35, emissive: 0xff9a4a, emissiveIntensity: 0 })); const a = i / 24 * Math.PI * 2; m.position.set(Math.sin(a) * 7.3, 0, Math.cos(a) * 7.3); m.rotation.y = a; m.scale.set(.13, .06, .13); g.add(m); w.hours.push(m) }
+    worlds.push(w); return w
+  }
+  const real = build(false); build(true)
+  const water = new THREE.Mesh(new THREE.CircleGeometry(120, 96), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: time }, vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 p;uniform float t;void main(){float r=length(p);float w=sin(p.y*2.1+t*.9+sin(p.x*.7+t*.4)*1.7)*sin(p.x*.9-t*.5);gl_FragColor=vec4(vec3(.03,.05,.15)+vec3(.16,.09,.1)*smoothstep(.72,1.,w)*smoothstep(46.,8.,r),mix(.6,0.,smoothstep(14.,90.,r)));}' })); water.rotation.x = -Math.PI / 2; water.position.y = .001; scene.add(water)
+  const TONE = { working: [1, .93, .76, 2.5], stopped: [1, .22, .16, 1.7], today: [1, .56, .2, 1.35], before: [.27, .42, 1, .5], empty: [.12, .17, .42, .1] }
+  const dot = document.createElement('canvas'); dot.width = dot.height = 64; const dc = dot.getContext('2d'), dg = dc.createRadialGradient(32, 32, 0, 32, 32, 32); dg.addColorStop(0, '#fff'); dg.addColorStop(.13, '#ffe9c4'); dg.addColorStop(.3, 'rgba(255,180,96,.32)'); dg.addColorStop(1, 'rgba(255,150,70,0)'); dc.fillStyle = dg; dc.fillRect(0, 0, 64, 64)
+  const satMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dot), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(.8, .8, .8) })
+  function update(seats, data) {
+    for (const [id, r] of FLOORS) {
+      const mine = seats.filter(s => s.division === id), n = mine.length; if (!n) continue
+      for (const w of worlds) {
+        let m = w.wins.get(id)
+        if (!m || m.count !== n) {
+          if (m) w.spin.remove(m); const geo = new THREE.PlaneGeometry(Math.min(2 * Math.PI * r / n * .9, 1.55), FH - .34); const seed = new Float32Array(n * 2); for (let i = 0; i < n; i++) { seed[i * 2] = (i * .618) % 1; seed[i * 2 + 1] = (i * .377) % 1 }
+          geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 2)); geo.setAttribute('aTone', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4)); m = new THREE.InstancedMesh(geo, winMat, n); m.frustumCulled = false; const o = new THREE.Object3D()
+          for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; o.position.set(Math.sin(a) * (r + .02), floors.get(id).y - .02, Math.cos(a) * (r + .02)); o.rotation.y = a; o.updateMatrix(); m.setMatrixAt(i, o.matrix) }
+          w.wins.set(id, m); w.spin.add(m)
+        }
+        const tone = m.geometry.attributes.aTone; mine.forEach((s, i) => tone.setXYZW(i, ...TONE[s.state])); tone.needsUpdate = true; m.userData.seats = mine
+      }
+    }
+    const jobs = data.big.shippedTickets, count = Math.min(60, data.big.tickets.shipped)
+    for (const w of worlds) { while (w.sats.length > count) w.g.remove(w.sats.pop()); while (w.sats.length < count) { const s = new THREE.Sprite(satMat); s.scale.setScalar(.95); w.g.add(s); w.sats.push(s) } w.sats.forEach((s, i) => { s.userData.job = jobs[i]?.title ?? 'A job shipped in the last 24 hours' }) }
+    const hrs = data.big.throughput.hours.slice(-24), max = Math.max(1, ...hrs.map(h => h.runs + h.functions)); bars = hrs
+    for (const w of worlds) w.hours.forEach((m, i) => { const h = hrs[i]; const v = h ? (h.runs + h.functions) / max : 0; m.scale.y = .08 + v * .95; m.material.emissiveIntensity = h?.shipped ? 1.1 + .25 * Math.min(4, h.shipped) : .05 + v * .25; m.userData.hour = h })
+    seatsShown = seats
+  }
+  const comp = new EffectComposer(gl); comp.addPass(new RenderPass(scene, cam)); const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .42, .5, .9); comp.addPass(bloom); comp.addPass(new OutputPass())
+  const view = { y: 8.4, dist: 41, px: 0 }; let W = 1, H = 1, small = false
+  function size() { W = box.clientWidth; H = box.clientHeight; small = innerWidth <= 760; const pr = Math.min(devicePixelRatio || 1, small ? 1.75 : 2); gl.setPixelRatio(pr); gl.setSize(W, H, false); comp.setPixelRatio(pr); comp.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix() }
+  addEventListener('resize', size); size()
+  let vel = .05, drag = null, moved = 0; const ptr = new THREE.Vector2(9, 9), ray = new THREE.Raycaster(), tip = $('tip'), cv = gl.domElement
+  cv.addEventListener('pointerdown', e => { drag = e.clientX; moved = 0 })
+  addEventListener('pointerup', () => { drag = null })
+  cv.addEventListener('pointermove', e => { if (drag !== null) { const dx = e.clientX - drag; moved += Math.abs(dx); drag = e.clientX; for (const w of worlds) w.spin.rotation.y += dx * .006; vel = Math.max(-1.2, Math.min(1.2, dx * .12)) } probe(e) })
+  cv.addEventListener('pointerleave', () => { tip.hidden = true })
+  cv.addEventListener('click', e => { if (moved > 6) return; const h = hit(e); if (h?.seat) setFocus(h.seat.division) })
+  function hit(e) { const b = cv.getBoundingClientRect(); ptr.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1); ray.setFromCamera(ptr, cam); ray.camera = cam; const f = ray.intersectObjects([...real.wins.values(), ...real.sats, ...real.hours], false)[0]; if (!f) return null; const u = f.object.userData; return u.seats ? { seat: u.seats[f.instanceId] } : u.job ? { job: u.job } : u.hour ? { hour: u.hour } : null }
+  function probe(e) {
+    const h = hit(e); if (!h) { tip.hidden = true; return }
+    const a = el('b'), t = el('span'); if (h.seat) { a.textContent = h.seat.name; t.textContent = STATE_WORD[h.seat.state][0] + (h.seat.job ? `: ${h.seat.job}` : '') } else if (h.job) { a.textContent = 'Shipped job'; t.textContent = h.job } else { const d = new Date(h.hour.hour); a.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); t.textContent = `${plural(h.hour.functions + h.hour.runs, 'task')} done, ${plural(h.hour.shipped, 'job')} shipped` }
+    tip.replaceChildren(a, t); tip.hidden = false; const x = Math.min(innerWidth - tip.offsetWidth - 12, e.clientX + 16), y = Math.max(12, e.clientY - tip.offsetHeight - 14); tip.style.transform = `translate(${x}px,${y}px)`
+  }
+  const v3 = new THREE.Vector3(); let last = performance.now()
+  function place() {
+    const taken = []
+    for (const b of $('labels').children) { const f = floors.get(b.dataset.id); if (!f) continue; v3.set(f.r + .45, f.y, 0).project(cam); const x = (v3.x + 1) / 2 * W + 6, y = (1 - v3.y) / 2 * H; const show = !focus || focus === b.dataset.id; b.style.visibility = !focus && show && y > 0 && y < H && x < W - 40 ? 'visible' : 'hidden'; b.style.transform = `translate(${x}px,${y - 15}px)`; taken.push(y) }
+  }
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now; time.value += calm.matches ? 0 : dt
+    if (drag === null) vel += ((calm.matches ? 0 : focus ? .025 : .05) - vel) * Math.min(1, dt * 1.6)
+    const T = time.value
+    for (const w of worlds) { w.spin.rotation.y += drag === null ? vel * dt : 0; w.ray.rotation.y = T * .22; w.sats.forEach((s, i) => { const a = i / w.sats.length * Math.PI * 2 + T * .09, R = 3.7; s.position.set(Math.cos(a) * R, 18.9 + Math.sin(a + .9) * .75, Math.sin(a) * R) }) }
+    const f = focus && floors.get(focus), ty = f ? f.y : small ? 11.4 : 8.1, td = f ? (small ? 30 : 17 + f.r * 1.6) : small ? 74 : Math.max(47, 78 / Math.max(.8, cam.aspect)), k = calm.matches ? 1 : 1 - Math.exp(-dt * 3.2)
+    view.y += (ty - view.y) * k; view.dist += (td - view.dist) * k
+    cam.position.set(0, view.y * .55 + (f ? view.y * .45 + 1.6 : 1.4), view.dist); cam.lookAt(0, view.y, 0)
+    // The tower sits between the two text columns on a wide screen and low on a phone.
+    cam.setViewOffset(W, H, small ? W * .1 : W * (focus ? .12 : .075), small ? -H * .13 : H * -.015, W, H)
+    place(); comp.render(); if (!document.hidden) requestAnimationFrame(frame)
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); requestAnimationFrame(frame) } })
+  requestAnimationFrame(frame)
+  return { update }
+}
+loadOps(); loadProof(); setInterval(loadOps, 15000); setInterval(loadProof, 300000); setInterval(render, 5000)
+tower().then(t => { scene3d = t; render() }).catch(e => { console.error(e); $('labels').hidden = true; $('stage').style.background = 'linear-gradient(#0b1334 40%, #7a3f5b 78%, #f09a58)' })
+</script>
+</body>
+</html>
