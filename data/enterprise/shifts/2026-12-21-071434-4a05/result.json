@@ -1,0 +1,209 @@
+{
+  "type": "result",
+  "shift": "071434-4a05",
+  "startedAt": "2026-12-21T07:14:35.409Z",
+  "base": "fe3f4928a340976dc6563d41ed62e16da77f820a",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794",
+  "report": {
+    "programId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794",
+    "sessionId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794",
+    "outcome": "released",
+    "mergedRevision": "a698a5d1e3646cf1257b248626a291cb13716fb7",
+    "goals": [
+      {
+        "key": "t-0047",
+        "status": "merged",
+        "sessionId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794-t-0047",
+        "revision": "b66309278143908e648edebdaa29896528095d51",
+        "tree": "428e0ba8e0cd4b708ec5134482419b3d55038e6d"
+      },
+      {
+        "key": "t-0013",
+        "status": "merged",
+        "sessionId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794-t-0013",
+        "revision": "caa907904d3f3c589bf22a77f03856c69ed8d4f0",
+        "tree": "a76e9cb5443aecd0a5b7fb973e68e5a04b51385c"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 071434-4a05"
+      },
+      "artefactSha256": "e20a50c27ad38a1589e9a3a30c818ad334b2dbe15b29cd2cf625d5af69800723"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 071434-4a05"
+      },
+      "artefactSha256": "e20a50c27ad38a1589e9a3a30c818ad334b2dbe15b29cd2cf625d5af69800723"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T07:44:22.667Z",
+      "shift": "071434-4a05",
+      "ticket": "T-0047",
+      "seat": "program-departments-client-coordinator",
+      "division": "program-departments",
+      "programId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794-t-0047"
+      },
+      "checks": [
+        {
+          "id": "controller-no-core-import",
+          "ok": true
+        },
+        {
+          "id": "slots-no-core-import",
+          "ok": true
+        },
+        {
+          "id": "types-reexport",
+          "ok": true
+        },
+        {
+          "id": "package-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0047-b6f4d1b6"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0047-b6f4d1b6",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "7dfd29fc1caf16d2657812bcaa99257ee2211022"
+      },
+      "reason": "approved and assembled",
+      "tokens": 1107111,
+      "seconds": 862,
+      "rationale": "- **Required behaviour.** `controller.ts` and `slots.ts` no longer import anything under `core/`; the `controller-no-core-import` and `slots-no-core-import` greps pass. `controller.ts` now takes an `InputTriggerCore` (`detectTrigger`, `menuReduce`, `seedGroups`, `menuClosed`) through `InputTriggerControllerDeps.core` and calls the injected functions. The controller's menu store is built in the constructor from `deps.core.menuClosed`, which keeps the initial state the same.\n- **Chosen route.** `src/client/index.ts`, the assembly file, imports the four core members and passes them as `ctx.plugin(InputTriggerService, { core })`. `service.ts` forwards them to each controller. `src/types.ts` gains only a type re-export (`DetectTrigger`, `MenuEvent`, `MenuReduce`, `MenuState`, `TriggerHit`), and `controller.ts` and `slots.ts` read those types from `../types.ts`. No existing declaration is changed.\n- **Fallback.** The ticket did not ask for `src/default-core.ts`, which `service.ts` uses when no `core` config is given. The first commit message says why it exists: ui-conversation, ui-skill and ui-subagent tests mount the service bare, and making `core` mandatory broke their typecheck and tests. Those packages are out of scope, so an optional config with a default is a reasonable way to keep the change inside the package. It does not breach the ticket's constraints:\n  - the file is in `src/`, not `src/client/`;\n  - `service.ts`, `contract.ts` and `MenuView.tsx` import no `core/` path directly;\n  - `service.ts` only imports a top-level shared file, the same shape as `../types.ts`.\n- **Public surface.** `InputTriggerCore` is added to the type exports of `src/client/index.ts`, and no existing export changes. The test file needs it.\n- **Tests.** The existing assertions are kept. Passing `core` is the required update. The added \"bare mount\" test covers the new default branch, and the package coverage output shows 100% statements, branches, functions and lines.\n- **Scope.** Every …"
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T07:44:22.667Z",
+      "shift": "071434-4a05",
+      "ticket": "T-0013",
+      "seat": "harness-core-llm-retry-steward",
+      "division": "harness-core",
+      "programId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-2eac393bf3b4f4b233fad3e196dd6e907f19a4db629bd7ec1cea2cd51df5f794-t-0013"
+      },
+      "checks": [
+        {
+          "id": "hook-gone",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0013-d3a50d51"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0013-d3a50d51",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "cbb4a77fd3de274b0639edac8046c394b80d1fd7"
+      },
+      "reason": "approved and assembled",
+      "tokens": 284616,
+      "seconds": 411,
+      "rationale": "- **Hook removal:** `RetryInternals` is deleted from `src/index.ts` and its export goes with it. `apply()` is now `(ctx, config = {})`, and `config = {}` is unchanged. `localDelay` calls `Math.random()` directly, and the `@param internals` JSDoc line is gone. The `hook-gone` grep passes.\n- **No behavior change:** the jitter formula, the Retry-After handling, the cap logic and the `llm/retry` event data are untouched. The only difference is that the sampler is no longer injectable.\n- **Tests:**\n  - Each former `{ random: ... }` injection becomes `vi.spyOn(Math, 'random')` with the same value (0.5, the `samples.shift() ?? 0.5` sequence, 0, 1, 1), so every assertion keeps its intent.\n  - `vi.restoreAllMocks()` is added to `afterEach`, which covers the \"restored after each test\" requirement.\n  - The now-unused `internals` parameter is dropped from `harness`.\n- **Scope:** only `packages/llm/llm-retry/src/index.ts` and `tests/retry.spec.ts` change. There is no README or Agent Note change, as the ticket specifies. The scope, lint, whitespace, documentation and committed checks all pass.\n- **Checks:** all 66 tests pass in the 5 llm-retry test files, with 100% statement, branch, function and line coverage. The repo-wide typecheck passes, so nothing else in the repo imported `RetryInternals` or passed a third argument to `apply()`.\n- **Commit:** the message describes the change accurately and carries the required attribution trailers."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 18
+}
