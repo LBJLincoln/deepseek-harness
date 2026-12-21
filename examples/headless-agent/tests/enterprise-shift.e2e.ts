@@ -515,6 +515,29 @@ describe('an enterprise shift through a real cordis.yml over a seeded remote', (
     expect(git(remote, 'for-each-ref', '--format=%(refname)')).toBe('refs/heads/main')
   }, PHASE_TIMEOUT_MS + LOADER_SMOKE_TEST_TIMEOUT_MS)
 
+  it('records every ticket, pushes the record and exits 6 when it cannot create its worktrees', async () => {
+    const { remote, base } = await seedRemote()
+    const template = await refusingHooks()
+    // A checkout into a program worktree fails as a full disk fails it; the clone itself succeeds.
+    writeFileSync(join(template, 'hooks', 'post-checkout'), '#!/bin/sh\ncase "$(pwd)" in */program-*) echo "error: unable to write file" >&2; exit 1;; esac\n')
+    chmodSync(join(template, 'hooks', 'post-checkout'), 0o755)
+    const observed = await runShift(remote, {
+      DSH_ENTERPRISE_TICKETS: 'T-0001,T-0004',
+      DSH_ENTERPRISE_SHIFT: 'e2e-unprepared',
+      GIT_TEMPLATE_DIR: template,
+    }, 6)
+    expect(observed.report).toBeNull()
+    for (const ticket of ['T-0001', 'T-0004']) {
+      const line = lineOf(observed, ticket)
+      expect(line.department).toEqual({ outcome: 'failed', sessionId: null })
+      expect(line.reason).toMatch(/^the shift could not prepare its worktrees: .*unable to write file/s)
+      expect(line.shipped).toBeNull()
+    }
+    expect(observed.pushed).toEqual({ commit: observed.shiftCommit, rounds: 1 })
+    expect(remoteLog(remote).map(entry => entry.sha)).toEqual([observed.shiftCommit, observed.base, base])
+    expect(remoteLedger(remote).map(line => [line.ticket, line.department.outcome])).toEqual([['T-0001', 'failed'], ['T-0004', 'failed']])
+  }, PHASE_TIMEOUT_MS + LOADER_SMOKE_TEST_TIMEOUT_MS)
+
   it('halts on the route limit, ships nothing, and records the reset with every ticket', async () => {
     const { remote, base } = await seedRemote()
     const observed = await runShift(remote, {
