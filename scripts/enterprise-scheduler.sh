@@ -11,8 +11,11 @@
 # The environment is passed on to every cycle, ENTERPRISE_COMMIT_TRAILERS
 # included. A second scheduler exits 4 while one holds the lock. At each slot
 # the scheduler first waits for any cycle still holding the cycle's lock (one
-# started by hand), then starts its own, so a long cycle delays the next one
-# instead of skipping it.
+# started by hand), then starts its own, so a cycle started by hand delays the
+# next one instead of skipping it. The next slot is the first one after the
+# scheduler's own cycle ends: a cycle that runs past a slot skips that slot.
+# The loop is parsed once at start, so a change to this file takes effect when
+# the scheduler is restarted.
 set -u
 
 # The whole body is one function, parsed before it runs: the cycles pull the
