@@ -1,0 +1,24 @@
+{
+  "id": "T-0048",
+  "title": "Mount a bench git-boundary plugin that sets GIT_CEILING_DIRECTORIES to the Proving Ground runs root",
+  "division": "curation-data",
+  "seat": "curation-data-fixture-curator",
+  "kind": "fix",
+  "source": {
+    "path": "data/enterprise/requests/2026-12-21-cell-git-boundary.md",
+    "anchor": "# Give each Proving Ground cell its own git boundary"
+  },
+  "task": "Problem: a bench cell runs in a directory made by mkdtemp(join(plan.workspaceRoot, 'cell-')) (packages/improvement/fleet/src/index.ts:761), under .proving-ground/runs/<run>/ inside the harness checkout (scripts/proving-ground.ts:30). The cell has no .git, so `git rev-parse --show-toplevel`, `git status`, `git diff` and `git log` run in a cell find the harness repository, and `git add`, `git commit` or `git stash` change it under `isolation: none`. The bench composition mounts the bash executor (examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml:50) and the environment runner (cordis.yml:119) and sets no git boundary. The runner's read barrier denies only the run directory (packages/improvement/environment-runner/src/index.ts:1354-1357), not the checkout. The local bash executor builds the spawn env from ENV_OVERRIDES, the call's env and dshEnv (packages/shell/bash-local/src/index.ts:196). The request's own evidence is the 2026-12-20 nightly cell .proving-ground/runs/h3-baseline-sonnet-t5-20261220T225132Z/cell-1ebzQO, where `git rev-parse --show-toplevel` printed the harness checkout.\n\nRequired behaviour (first step only): add a small Cordis plugin file git-boundary.ts beside cordis.yml in examples/headless-agent/tests/fixtures/proving-ground-bench/ and mount it in cordis.yml. On apply it sets process.env.GIT_CEILING_DIRECTORIES to the absolute <harness checkout>/.proving-ground/runs directory, with the checkout derived from the module's own location rather than process.cwd(). It keeps any ceiling entries already in the variable, and restores the previous value when the plugin is disposed. Git then stops looking for a repository at the runs root, so a cell under runs/<run>/cell-* reports 'not a git repository' unless the task initialises its own repository, in which case it names the cell. Add git-boundary.spec.ts in the same directory. It creates a temporary cell directory under <checkout>/.proving-ground/runs/<tmp>/cell-x (removed afterwards), mounts the plugin on a Context together with the bash executor as packages/shell/tool-bash/tests/tools.spec.ts does, runs `git rev-parse --show-toplevel` through ctx.shell with the cell as workdir, and asserts a non-zero exit, stderr containing 'not a git repository' and no mention of the harness checkout path. A second case runs `git init` inside the cell and asserts the toplevel is the cell. A third case asserts the variable is restored after dispose. Confirm that the subprocess runtime passes process.env through to the child; if it scrubs GIT_CEILING_DIRECTORIES, say so in the pull request and stop.\n\nLeft for later (the request asks for more than this step): the same ceiling for non-bash shells (pwsh) and for out-of-process implementers, which run under their own environment; denying the harness checkout in the cell's read barrier; moving the run root outside the checkout. Do not do any of these now.\n\nRules: keep the change inside the bench fixture directory, with JSDoc on exports and no new dependencies. Do not edit packages/, scripts/, other fixtures, translated READMEs or data/. Do not weaken the existing confine-writes.spec.ts checks.",
+  "scope": [
+    "examples/headless-agent/tests/fixtures/proving-ground-bench/"
+  ],
+  "acceptance": [
+    { "id": "git-boundary-spec", "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.spec.ts" },
+    { "id": "git-boundary-plugin-sets-ceiling", "run": "grep -q 'GIT_CEILING_DIRECTORIES' examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts" },
+    { "id": "git-boundary-mounted", "run": "grep -q 'git-boundary' examples/headless-agent/tests/fixtures/proving-ground-bench/cordis.yml" },
+    { "id": "git-boundary-coverage", "run": "pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/ --coverage --coverage.include='examples/headless-agent/tests/fixtures/proving-ground-bench/git-boundary.ts'" },
+    { "id": "typecheck", "run": "pnpm run typecheck" }
+  ],
+  "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
+  "priority": 0
+}
