@@ -248,6 +248,13 @@ describe('the Branch CI tile', () => {
     expect(ciTile(withCi({ branch: 'b' }, [silent]), NOW)).toEqual({ word: 'silent', tone: 'high' })
   })
 
+  it('makes the floor\'s CI station say silent too, with the newest verdict\'s commit, and the verdict otherwise', () => {
+    expect(stationCounts(withCi({ branch: 'b', latest: latest('2026-09-20T23:18:48Z') }, [silent])).ci.lines).toEqual(['0 gates now', 'silent · 2daf625'])
+    expect(stationCounts(withCi({ branch: 'b' }, [silent])).ci.lines).toEqual(['0 gates now', 'silent'])
+    expect(stationCounts(withCi({ branch: 'b', latest: latest('2026-09-20T23:18:48Z') })).ci.lines).toEqual(['0 gates now', 'success · 2daf625'])
+    expect(stationCounts(withCi({ branch: 'b' })).ci.lines).toEqual(['0 gates now', 'no completed run'])
+  })
+
   it('says unknown when GitHub was not read, and no run when it was read and listed none', () => {
     expect(ciTile(withCi(null), NOW)).toEqual({ word: 'unknown', tone: 'unknown' })
     expect(ciTile(withCi({ branch: 'b' }), NOW)).toEqual({ word: 'no run', tone: 'unknown' })

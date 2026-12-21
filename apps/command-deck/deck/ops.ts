@@ -285,7 +285,9 @@ export function frameKey(frame: RunEvent): string {
 
 /**
  * What each station's label counts, every figure read from the snapshot: the
- * agents working there now and the queue or outcome that station owns.
+ * agents working there now and the queue or outcome that station owns. While
+ * the snapshot flags Branch CI silent, the CI station says `silent` in place of
+ * the newest verdict, as the Branch CI tile does ({@link ciTile}).
  * @param snapshot - The snapshot.
  * @returns Per station, the agents working there and the lines to print.
  */
@@ -293,6 +295,7 @@ export function stationCounts(snapshot: OpsSnapshot): Record<Station, { busy: nu
   const busy = (station: Station): number => snapshot.agents.filter(agent => stationOf(agent.kind, agent.label) === station).length
   const tickets = snapshot.big.tickets
   const ci = snapshot.big.ci
+  const ciSilent = snapshot.attention.some(item => item.kind === 'ci-silent')
   // Review verdicts inside the window, from the ledger's lines: a ticket rejected and later shipped still counts.
   const rejections = snapshot.big.throughput === null ? null : snapshot.big.throughput.hours.reduce((sum, hour) => sum + hour.rejected, 0)
   const unknown = 'unknown'
@@ -305,7 +308,11 @@ export function stationCounts(snapshot: OpsSnapshot): Record<Station, { busy: nu
       busy: busy('ci'),
       lines: [
         `${plural(busy('ci'), 'gate')} now`,
-        ci === null ? `Branch CI ${unknown}` : ci.latest === undefined ? 'no completed run' : `${ci.latest.conclusion} · ${ci.latest.commit.slice(0, 7)}`,
+        ci === null
+          ? `Branch CI ${unknown}`
+          : ci.latest === undefined
+            ? (ciSilent ? 'silent' : 'no completed run')
+            : `${ciSilent ? 'silent' : ci.latest.conclusion} · ${ci.latest.commit.slice(0, 7)}`,
       ],
     },
     ship: { busy: busy('ship'), lines: [tickets === null ? `shipped ${unknown}` : `${tickets.shipped} shipped · 24 h`] },
