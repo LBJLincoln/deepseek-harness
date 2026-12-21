@@ -37,13 +37,6 @@
 - id: sandbox
   name: '@deepseek-ai/dsh-sandbox-local'
 
-# Git stops looking for a repository at the Proving Ground runs root, so a cell
-# under `.proving-ground/runs/<run>/` does not see or change the harness
-# checkout it sits in. Loaded before the bash executor so its children inherit
-# the variable.
-- id: git-boundary
-  name: './git-boundary.ts'
-
 # workspace-write over the cell session's own cwd, which the runner sets to the
 # cell workspace. The configured root is the fallback for the agentless calls
 # the runner itself makes: the checks run outside every session, so they still
@@ -57,17 +50,27 @@
 - id: bash
   name: '@deepseek-ai/dsh-bash-sandbox'
 
-# A cell reads its own workspace and nothing above it: the runner registers the
-# run directory — the cells' shared parent, which also holds the plan and the
-# run log — as a denied root for the length of each run, and the barrier grants
-# the cell's own workspace beneath it. The claim stays `none` because the E2
-# candidate arm delegates to the product, which runs outside every fence this
-# process installs.
+# A cell reads its own workspace and no sibling: the runner registers the run
+# directory — the cells' shared parent, which also holds the plan and the run
+# log — as a denied root for the length of each run, and the barrier grants the
+# cell's own workspace beneath it. The rest of the harness checkout stays
+# readable. The claim stays `none` because the E2 candidate arm delegates to the
+# product, which runs outside every fence this process installs.
 - id: read-barrier
   name: '@deepseek-ai/dsh-read-barrier'
 
 - id: fs-read-barrier
   name: '@deepseek-ai/dsh-fs-read-barrier'
+
+# A cell's Git reaches neither the harness repository nor the operator's Git
+# configuration: the harness repository's Git directory is a protected root of
+# the barrier above, Git stops looking for a repository at the runs root, and
+# every child reads `cell.gitconfig` as its global configuration with the
+# system configuration off. A task that runs `git init` gets the cell.
+- id: git-boundary
+  name: './git-boundary.ts'
+  config:
+    globalConfig: './cell.gitconfig'
 
 # The file tools resolve paths against the cell session's cwd, which the runner
 # sets to the cell workspace, and the backend fences write and edit to that
