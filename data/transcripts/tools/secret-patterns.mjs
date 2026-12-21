@@ -47,6 +47,8 @@ export const SECRET_PATTERNS = [
   { name: 'github-token', kind: 'credential', re: /(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}/g },
   { name: 'huggingface-token', kind: 'credential', re: /(?:(?<=\\[nrt])|(?<![A-Za-z0-9_]))hf_[A-Za-z0-9]{30,}/g },
   { name: 'e2b-key', kind: 'credential', re: /(?:(?<=\\[nrt])|(?<![A-Za-z0-9_]))e2b_[A-Za-z0-9]{20,}/g },
+  // A FrontierOR API key: `fo_` and 30 or more characters holding at least one digit and one capital, which snake_case identifiers lack.
+  { name: 'frontieror-key', kind: 'credential', re: /(?:(?<=\\[nrt])|(?<![A-Za-z0-9_]))fo_(?=[A-Za-z0-9_-]*[0-9])(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{30,}/g },
   { name: 'aws-secret-key', kind: 'credential', re: /(?<=(?:(?:aws[_-]?)?secret[_-]?access[_-]?key|AKIA[0-9A-Z]{16}|\[REDACTED-AWS-ACCESS-KEY\])[\s"'\\:=,|]{1,12})(?<!\\)[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+=])/gi },
   { name: 'aws-access-key', kind: 'credential', re: /AKIA[0-9A-Z]{16}/g },
   { name: 'slack-token', kind: 'credential', re: /xox[abprs]-[A-Za-z0-9-]{10,}/g },
