@@ -1,0 +1,217 @@
+{
+  "type": "result",
+  "shift": "061518-112f",
+  "startedAt": "2026-12-21T06:15:18.577Z",
+  "base": "254ae721052548a68423078ed500ea054171ac73",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d",
+  "report": {
+    "programId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d",
+    "sessionId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d",
+    "outcome": "released",
+    "mergedRevision": "a80f12a854da54b8a08556a57cc2587b16b0d1a5",
+    "goals": [
+      {
+        "key": "t-0045",
+        "status": "merged",
+        "sessionId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d-t-0045",
+        "revision": "6ed089f6787586e29f7015fe9ab72ecb9c538d6c",
+        "tree": "51538c926fb62686611142698641888cda4abf8f"
+      },
+      {
+        "key": "t-0046",
+        "status": "merged",
+        "sessionId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d-t-0046",
+        "revision": "f73ea019ceb8444597df998bc3b124950bc63184",
+        "tree": "47c50e4873647ef812c363c6c0aee8c712efdad1"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 061518-112f"
+      },
+      "artefactSha256": "783a0b4adb6984add0c4bfaabcc62595561f7a01f54205b332c3f145b546ff04"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 061518-112f"
+      },
+      "artefactSha256": "783a0b4adb6984add0c4bfaabcc62595561f7a01f54205b332c3f145b546ff04"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T06:34:03.816Z",
+      "shift": "061518-112f",
+      "ticket": "T-0045",
+      "seat": "program-departments-client-coordinator",
+      "division": "program-departments",
+      "programId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d-t-0045"
+      },
+      "checks": [
+        {
+          "id": "notifier-in-contract",
+          "ok": true
+        },
+        {
+          "id": "no-sessions-notifier-imports",
+          "ok": true
+        },
+        {
+          "id": "old-notifier-removed",
+          "ok": true
+        },
+        {
+          "id": "runtime-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0045-f6942fe1"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0045-f6942fe1",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "bd93bfbeb380c224013136746df78c2d2a9ba820"
+      },
+      "reason": "approved and assembled",
+      "tokens": 248005,
+      "seconds": 331,
+      "rationale": "- **Move:** The diff renames `sessions/notifier.ts` to `contract/notifier.ts` at 100% similarity, so the class is unchanged. The old file is gone, and the acceptance checks `notifier-in-contract` and `old-notifier-removed` pass.\n- **Importers:** All six importers named in the ticket are updated, and nothing else is touched:\n  - `sessions/session.ts`\n  - `sessions/projection-store.ts`\n  - `sessions/manager.ts`\n  - `workspaces/manager.ts`\n  - `workspaces/workspace.ts`\n  - `tests/notifier.client.spec.ts`\n\n  Each change only swaps the import path. The `.ts` extension style is kept, and the `no-sessions-notifier-imports` check passes.\n- **Goal:** `workspaces/manager.ts` and `workspaces/workspace.ts` now import from `../contract/`, which the domain-graph gate allows. That removes the reported violations.\n- **Scope:** The diff stays inside `packages/client/runtime/`. It leaves alone the contract-to-domain imports and `sessions/service.ts`, which the ticket defers. It makes no changes to other packages or to `scripts/verify-client-domain-graph.ts`, and adds no dependencies.\n- **Behaviour:** The `runtime-coverage` check passes with 343 tests in 23 files, and `typecheck` passes. Typecheck would fail if the moved file had a stale relative import. The engine checks for commit, scope, whitespace, lint and documentation also pass.\n- **Coverage output:** The coverage table is empty (0/0). The check requires only exit 0, and the tests themselves passed, so I don't count this against the change."
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T06:34:03.816Z",
+      "shift": "061518-112f",
+      "ticket": "T-0046",
+      "seat": "program-departments-client-coordinator",
+      "division": "program-departments",
+      "programId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-c1af67894197e4f8133b3b065d16e73e53f37ad3a380529b1b6026fbf59ee37d-t-0046"
+      },
+      "checks": [
+        {
+          "id": "reader-in-contract",
+          "ok": true
+        },
+        {
+          "id": "skeleton-no-chat-reader",
+          "ok": true
+        },
+        {
+          "id": "skeleton-uses-contract-reader",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0046-8ec46a12"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0046-8ec46a12",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "69c4426de0408e26551a28ebe2061082a04e22f1"
+      },
+      "reason": "approved and assembled",
+      "tokens": 230820,
+      "seconds": 351,
+      "rationale": "- **Move:** `chat/tool-node-reader.ts` is renamed to `contract/tool-node-reader.ts` at 96% similarity. The only content change is the import, from `'../contract/chat-nodes.ts'` to `'./chat-nodes.ts'`, as the ticket asks. The `rootToolCall` and `findToolCall` exports and their JSDoc are untouched, so there is no behaviour change.\n- **Importers:** `skeleton/ApprovalPanel.tsx` and `skeleton/DetailsPanel.tsx` each change one import line to `'../contract/tool-node-reader.ts'`. No contract-to-other-domain imports are added.\n- **Scope:** Only the three files the ticket names are touched, all under `packages/client/ui-conversation/`. The remaining listed violations (ContextMeter, InputBar, turn-tail, hub/store, slots, service) are left alone. No generated files changed, and none appear to be needed.\n- **Checks:**\n  - The three acceptance greps pass.\n  - Coverage passes: 27 test files and 416 tests, with no test changes.\n  - Typecheck passes. That would fail if any other importer still pointed at the old path.\n  - The engine checks for committed state, scope, whitespace, lint and documentation all pass.\n- **Not covered:** `verify-client-domain-graph` is not among the checks. The diff still removes exactly the two `skeleton` → `chat` imports the ticket describes."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 12
+}
