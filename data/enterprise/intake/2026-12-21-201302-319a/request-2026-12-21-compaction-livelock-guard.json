@@ -1,0 +1,161 @@
+{
+  "key": "request-2026-12-21-compaction-livelock-guard",
+  "seat": "program-departments-jobs-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-compaction-livelock-guard.md",
+    "title": "Stop compaction livelocks from burning tokens",
+    "anchor": "# Stop compaction livelocks from burning tokens"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-23ded0ebc8847284fe43ec1daaf0a075cd40884ef18e537958387f3d3c9c6a02-request-2026-12-21-compaction-livelock-guard",
+    "revision": "f9665f29933ea8aee1a85f9bd979764bc142118e",
+    "endedAt": "2026-12-21T20:14:41.604Z",
+    "tokens": 409447,
+    "seconds": 87
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0057"
+  ],
+  "proposals": [
+    {
+      "id": "T-0057",
+      "title": "Stop a plain agent turn that has compacted five times in a row without tool or assistant progress",
+      "division": "harness-core",
+      "seat": "harness-core-agent-loop-steward",
+      "kind": "feature",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-compaction-livelock-guard.md",
+        "anchor": "# Stop compaction livelocks from burning tokens"
+      },
+      "task": "Problem: T-0043 and T-0050 stop a livelock only for a goal. packages/goal/goal-round-driver/src/index.ts:186-190 counts idle compactions with consecutiveIdleCompactions (packages/goal/goal-round-driver/src/compaction-livelock.ts:19-31) and blocks a goal with code `compaction-livelock`, so a plain turn or a subagent session that runs no goal can still compact forever. The agent loop proposes every step in Agent.preStep (packages/core/agent-loop/src/agent.ts:225-243) and reports failures through throwError (agent.ts:203-208), so it sees every session.\nWhy this seat: no roster seat owns packages/guard, so the family-level guard plugin cannot be ticketed yet; the agent-loop steward owns the one place that every session, goal or not, passes through.\nRequired behaviour: add packages/core/agent-loop/src/compaction-livelock.ts with a pure function that counts the consecutive `compaction/end` events at the tail of a session log, back to the newest `assistant/message` or `tool/result` (other events ignored; no progress event counts every compaction), plus a constant limit of 5. Do not import goal-round-driver (that package sits above the loop) and do not import the compaction package; compare event types as plain strings, as compaction-livelock.ts:25-28 does. In Agent.preStep, before claiming the step or dispatching `agent/pre-step`, compute the count over this.session.events; when it reaches the limit, call this.throwError with an Error whose message names the agent id, the count, and the limit and says the session compacted that many times in a row without a tool result or assistant message. No model request may be sent for that step. A session whose compactions are each followed by an assistant message or tool result must never be stopped.\nTests: new packages/core/agent-loop/tests/compaction-livelock.spec.ts with (1) unit cases for the counter, (2) a scripted-controller test that appends 5 compaction brackets (`compaction/start`/`compaction/end`, as in packages/goal/goal-round-driver/tests/compaction-livelock.spec.ts) with no progress, drives a turn, and shows the readable error is emitted on `agent/error` and the adapter received no request, (3) a test that a long session with a compaction after every few assistant messages is not stopped.\nRules: AGENTS.md conventions; JSDoc on exports (verify-export-jsdoc); keep the package README (README.md and README.zh.md, per README.i18n.yaml) in sync with one short paragraph on the guard.\nDo not touch: packages/goal/, packages/guard/, package.json files, the lockfile, or any schemastery Config. The limit is a constant in this ticket; configuring it is left to the remaining work.",
+      "scope": [
+        "packages/core/agent-loop/"
+      ],
+      "acceptance": [
+        {
+          "id": "livelock-spec",
+          "run": "test -f packages/core/agent-loop/tests/compaction-livelock.spec.ts && pnpm exec vitest run packages/core/agent-loop/tests/compaction-livelock.spec.ts"
+        },
+        {
+          "id": "livelock-module",
+          "run": "test -f packages/core/agent-loop/src/compaction-livelock.ts && grep -q \"compaction-livelock\" packages/core/agent-loop/src/agent.ts"
+        },
+        {
+          "id": "readme-documented",
+          "run": "grep -q \"compaction\" packages/core/agent-loop/README.md && grep -q \"compaction-livelock\" packages/core/agent-loop/README.md"
+        },
+        {
+          "id": "coverage",
+          "run": "pnpm exec vitest run packages/core/agent-loop/ --coverage --coverage.include='packages/core/agent-loop/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        },
+        {
+          "id": "doc-sync",
+          "run": "pnpm run doc-sync"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0,
+      "remaining": "A packages/guard plugin owning the family-level guard (an agent/pre-step listener like budget-policy) that replaces this in-loop constant check and the goal driver check with one guard, which needs a roster seat for packages/guard; a schemastery Config for that plugin making the limit configurable for plain turns and subagents, which needs a package.json dependency and lockfile change; and a docs/config-catalog entry for it."
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0057",
+        "title": "Stop a plain agent turn that has compacted five times in a row without tool or assistant progress",
+        "admitted": true,
+        "id": "T-0057",
+        "checks": [
+          {
+            "id": "livelock-spec",
+            "run": "test -f packages/core/agent-loop/tests/compaction-livelock.spec.ts && pnpm exec vitest run packages/core/agent-loop/tests/compaction-livelock.spec.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "livelock-module",
+            "run": "test -f packages/core/agent-loop/src/compaction-livelock.ts && grep -q \"compaction-livelock\" packages/core/agent-loop/src/agent.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "readme-documented",
+            "run": "grep -q \"compaction\" packages/core/agent-loop/README.md && grep -q \"compaction-livelock\" packages/core/agent-loop/README.md",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0057",
+          "title": "Stop a plain agent turn that has compacted five times in a row without tool or assistant progress",
+          "division": "harness-core",
+          "seat": "harness-core-agent-loop-steward",
+          "kind": "feature",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-compaction-livelock-guard.md",
+            "anchor": "# Stop compaction livelocks from burning tokens"
+          },
+          "task": "Problem: T-0043 and T-0050 stop a livelock only for a goal. packages/goal/goal-round-driver/src/index.ts:186-190 counts idle compactions with consecutiveIdleCompactions (packages/goal/goal-round-driver/src/compaction-livelock.ts:19-31) and blocks a goal with code `compaction-livelock`, so a plain turn or a subagent session that runs no goal can still compact forever. The agent loop proposes every step in Agent.preStep (packages/core/agent-loop/src/agent.ts:225-243) and reports failures through throwError (agent.ts:203-208), so it sees every session.\nWhy this seat: no roster seat owns packages/guard, so the family-level guard plugin cannot be ticketed yet; the agent-loop steward owns the one place that every session, goal or not, passes through.\nRequired behaviour: add packages/core/agent-loop/src/compaction-livelock.ts with a pure function that counts the consecutive `compaction/end` events at the tail of a session log, back to the newest `assistant/message` or `tool/result` (other events ignored; no progress event counts every compaction), plus a constant limit of 5. Do not import goal-round-driver (that package sits above the loop) and do not import the compaction package; compare event types as plain strings, as compaction-livelock.ts:25-28 does. In Agent.preStep, before claiming the step or dispatching `agent/pre-step`, compute the count over this.session.events; when it reaches the limit, call this.throwError with an Error whose message names the agent id, the count, and the limit and says the session compacted that many times in a row without a tool result or assistant message. No model request may be sent for that step. A session whose compactions are each followed by an assistant message or tool result must never be stopped.\nTests: new packages/core/agent-loop/tests/compaction-livelock.spec.ts with (1) unit cases for the counter, (2) a scripted-controller test that appends 5 compaction brackets (`compaction/start`/`compaction/end`, as in packages/goal/goal-round-driver/tests/compaction-livelock.spec.ts) with no progress, drives a turn, and shows the readable error is emitted on `agent/error` and the adapter received no request, (3) a test that a long session with a compaction after every few assistant messages is not stopped.\nRules: AGENTS.md conventions; JSDoc on exports (verify-export-jsdoc); keep the package README (README.md and README.zh.md, per README.i18n.yaml) in sync with one short paragraph on the guard.\nDo not touch: packages/goal/, packages/guard/, package.json files, the lockfile, or any schemastery Config. The limit is a constant in this ticket; configuring it is left to the remaining work.",
+          "scope": [
+            "packages/core/agent-loop/"
+          ],
+          "acceptance": [
+            {
+              "id": "livelock-spec",
+              "run": "test -f packages/core/agent-loop/tests/compaction-livelock.spec.ts && pnpm exec vitest run packages/core/agent-loop/tests/compaction-livelock.spec.ts"
+            },
+            {
+              "id": "livelock-module",
+              "run": "test -f packages/core/agent-loop/src/compaction-livelock.ts && grep -q \"compaction-livelock\" packages/core/agent-loop/src/agent.ts"
+            },
+            {
+              "id": "readme-documented",
+              "run": "grep -q \"compaction\" packages/core/agent-loop/README.md && grep -q \"compaction-livelock\" packages/core/agent-loop/README.md"
+            },
+            {
+              "id": "coverage",
+              "run": "pnpm exec vitest run packages/core/agent-loop/ --coverage --coverage.include='packages/core/agent-loop/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            },
+            {
+              "id": "doc-sync",
+              "run": "pnpm run doc-sync"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0,
+          "remaining": "A packages/guard plugin owning the family-level guard (an agent/pre-step listener like budget-policy) that replaces this in-loop constant check and the goal driver check with one guard, which needs a roster seat for packages/guard; a schemastery Config for that plugin making the limit configurable for plain turns and subagents, which needs a package.json dependency and lockfile change; and a docs/config-catalog entry for it."
+        }
+      }
+    ]
+  }
+}

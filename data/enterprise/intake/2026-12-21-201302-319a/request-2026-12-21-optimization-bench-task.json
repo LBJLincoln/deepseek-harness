@@ -1,0 +1,185 @@
+{
+  "key": "request-2026-12-21-optimization-bench-task",
+  "seat": "program-departments-workflow-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-optimization-bench-task.md",
+    "title": "Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked",
+    "anchor": "# Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-23ded0ebc8847284fe43ec1daaf0a075cd40884ef18e537958387f3d3c9c6a02-request-2026-12-21-optimization-bench-task",
+    "revision": "ea1bc9f302f03659c93b0cff4c636681065b10a3",
+    "endedAt": "2026-12-21T20:15:37.622Z",
+    "tokens": 157486,
+    "seconds": 55
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0058"
+  ],
+  "proposals": [
+    {
+      "id": "T-0057",
+      "title": "Add in-route 2-opt after savings to the capacitated-routes reference and re-calibrate the ratio",
+      "division": "curation-data",
+      "seat": "curation-data-fixture-curator",
+      "kind": "feature",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-optimization-bench-task.md",
+        "anchor": "# Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked"
+      },
+      "task": "The request asks for a reference built by savings construction followed by in-route 2-opt. T-0051 shipped savings alone: examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/src/cli.js:3 imports only solve from ./savings.js, and reference/calibrate.mjs:11 calibrates that same solve. The ratio is RATIO = 0.92 in test/instances.js:10, restated in the 0.92 sentence of the prompt in task.json. Required: add reference/src/two-opt.js, a pure deterministic function that improves each route of a feasible solution by 2-opt (reverse a segment of the route while the route's Euclidean cost, depot to depot, strictly decreases; routes keep their customer sets, so feasibility is preserved), and make reference/src/cli.js print savings followed by 2-opt. Make reference/calibrate.mjs calibrate that same pipeline. Rerun calibration over the default seed range and set RATIO (test/instances.js) and the matching figure in the task.json prompt to a value at most 0.97 that the new reference meets on every calibration seed with room to spare; do not loosen it above its current value 0.92 and tighten it only as far as the calibrated maximum safely allows. Keep the stub src/cli.js failing, the controls under reference/controls/ failing (the incumbent control must still fail on the ratio alone) and the 20 fixed seeds of optimization-admit.spec.ts passing; run `pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts` and the bench fixture's other tests. Node built-ins only, and nothing from any third party. Do not touch environments/, plans/, registrars, overlays or the nightly plan; registering the family and a plan that runs it stay for later. If the README names the reference or ratio, keep README.md and README.zh.md paired.",
+      "scope": [
+        "examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/",
+        "examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts",
+        "examples/headless-agent/tests/fixtures/proving-ground-bench/README.md",
+        "examples/headless-agent/tests/fixtures/proving-ground-bench/README.zh.md"
+      ],
+      "acceptance": [
+        {
+          "id": "two-opt-module",
+          "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/src/two-opt.js"
+        },
+        {
+          "id": "cli-uses-two-opt",
+          "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/src/cli.js"
+        },
+        {
+          "id": "calibrate-uses-two-opt",
+          "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/calibrate.mjs"
+        },
+        {
+          "id": "admit-spec",
+          "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts"
+        },
+        {
+          "id": "coverage",
+          "run": "pnpm exec vitest run examples/headless-agent/ --coverage --coverage.include='examples/headless-agent/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        },
+        {
+          "id": "doc-sync",
+          "run": "pnpm run doc-sync"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0,
+      "remaining": "Register the optimization family (registrar, overlay) and add a plan that runs it; the nightly plan h3-baseline-sonnet-t5, environments/ and plans/ stay as they are until then."
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0057",
+        "title": "Add in-route 2-opt after savings to the capacitated-routes reference and re-calibrate the ratio",
+        "admitted": true,
+        "id": "T-0058",
+        "checks": [
+          {
+            "id": "two-opt-module",
+            "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/src/two-opt.js",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "cli-uses-two-opt",
+            "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/src/cli.js",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "calibrate-uses-two-opt",
+            "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/calibrate.mjs",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "admit-spec",
+            "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0058",
+          "title": "Add in-route 2-opt after savings to the capacitated-routes reference and re-calibrate the ratio",
+          "division": "curation-data",
+          "seat": "curation-data-fixture-curator",
+          "kind": "feature",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-optimization-bench-task.md",
+            "anchor": "# Add an optimization task to the Proving Ground that is judged on instances drawn when it is checked"
+          },
+          "task": "The request asks for a reference built by savings construction followed by in-route 2-opt. T-0051 shipped savings alone: examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/src/cli.js:3 imports only solve from ./savings.js, and reference/calibrate.mjs:11 calibrates that same solve. The ratio is RATIO = 0.92 in test/instances.js:10, restated in the 0.92 sentence of the prompt in task.json. Required: add reference/src/two-opt.js, a pure deterministic function that improves each route of a feasible solution by 2-opt (reverse a segment of the route while the route's Euclidean cost, depot to depot, strictly decreases; routes keep their customer sets, so feasibility is preserved), and make reference/src/cli.js print savings followed by 2-opt. Make reference/calibrate.mjs calibrate that same pipeline. Rerun calibration over the default seed range and set RATIO (test/instances.js) and the matching figure in the task.json prompt to a value at most 0.97 that the new reference meets on every calibration seed with room to spare; do not loosen it above its current value 0.92 and tighten it only as far as the calibrated maximum safely allows. Keep the stub src/cli.js failing, the controls under reference/controls/ failing (the incumbent control must still fail on the ratio alone) and the 20 fixed seeds of optimization-admit.spec.ts passing; run `pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts` and the bench fixture's other tests. Node built-ins only, and nothing from any third party. Do not touch environments/, plans/, registrars, overlays or the nightly plan; registering the family and a plan that runs it stay for later. If the README names the reference or ratio, keep README.md and README.zh.md paired.",
+          "scope": [
+            "examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/",
+            "examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts",
+            "examples/headless-agent/tests/fixtures/proving-ground-bench/README.md",
+            "examples/headless-agent/tests/fixtures/proving-ground-bench/README.zh.md"
+          ],
+          "acceptance": [
+            {
+              "id": "two-opt-module",
+              "run": "test -f examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/src/two-opt.js"
+            },
+            {
+              "id": "cli-uses-two-opt",
+              "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/src/cli.js"
+            },
+            {
+              "id": "calibrate-uses-two-opt",
+              "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/environments-optimization/capacitated-routes/reference/calibrate.mjs"
+            },
+            {
+              "id": "admit-spec",
+              "run": "grep -q 'two-opt' examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts && pnpm exec vitest run examples/headless-agent/tests/fixtures/proving-ground-bench/optimization-admit.spec.ts"
+            },
+            {
+              "id": "coverage",
+              "run": "pnpm exec vitest run examples/headless-agent/ --coverage --coverage.include='examples/headless-agent/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            },
+            {
+              "id": "doc-sync",
+              "run": "pnpm run doc-sync"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0,
+          "remaining": "Register the optimization family (registrar, overlay) and add a plan that runs it; the nightly plan h3-baseline-sonnet-t5, environments/ and plans/ stay as they are until then."
+        }
+      }
+    ]
+  }
+}
