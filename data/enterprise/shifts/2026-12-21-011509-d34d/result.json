@@ -1,0 +1,212 @@
+{
+  "type": "result",
+  "shift": "011509-d34d",
+  "startedAt": "2026-12-21T01:15:10.122Z",
+  "base": "7e108c85dfa057c9daa55e35e4f782040f704054",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2",
+  "report": {
+    "programId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2",
+    "sessionId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2",
+    "outcome": "released",
+    "mergedRevision": "82dc63aa7ebc6bae36afef98075a0b042b833705",
+    "goals": [
+      {
+        "key": "t-0042",
+        "status": "merged",
+        "sessionId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2-t-0042",
+        "revision": "a3735b35f2e5a0a2f4a56708be8012243458db17",
+        "tree": "7559a0b3e6fcba3a0612485d3c7eaca7d9b52d5b"
+      },
+      {
+        "key": "t-0041",
+        "status": "merged",
+        "sessionId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2-t-0041",
+        "revision": "69abcd9788b6df6c852ed50f9cd31f38ff1afd55",
+        "tree": "bcc89354e92695c018a8a91b6df96d2b14f77d25"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 011509-d34d"
+      },
+      "artefactSha256": "2f82ba91def9796f663e8209bbba2ad614db714faf5d2f307ddc974ad2cdc3bb"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 011509-d34d"
+      },
+      "artefactSha256": "2f82ba91def9796f663e8209bbba2ad614db714faf5d2f307ddc974ad2cdc3bb"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T01:42:48.353Z",
+      "shift": "011509-d34d",
+      "ticket": "T-0042",
+      "seat": "curation-data-fixture-curator",
+      "division": "curation-data",
+      "programId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2-t-0042"
+      },
+      "checks": [
+        {
+          "id": "confine-writes-spec",
+          "ok": true
+        },
+        {
+          "id": "bench-mounts-fs-sandbox",
+          "ok": true
+        },
+        {
+          "id": "bench-drops-fs-local",
+          "ok": true
+        },
+        {
+          "id": "package-coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0042-ab9c2ea2"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0042-ab9c2ea2",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "35b39deecc4880984649deb8065c8e73ca4cf1b6"
+      },
+      "reason": "approved and assembled",
+      "tokens": 450974,
+      "seconds": 314,
+      "rationale": "- **Composition change:** In `cordis.yml`, the `fs-local` entry (`@deepseek-ai/dsh-fs-local`) is replaced by `fs-sandbox` (`@deepseek-ai/dsh-fs-sandbox`). It stays after `sandbox-policy` and before `fs-observation-policy` and `tool-fs`, as the ticket asks. The comment now says the file tools are fenced to the cell workspace under the sandbox policy and that a path outside it is refused with the sandbox denial. It describes the current state and does not narrate the change.\n- **Spec content:**\n  - `confine-writes.spec.ts` boots a cordis `Context` with `SandboxPolicyService` in `workspace-write` mode, `SandboxedFileSystem`, `ToolRuntime` and `ToolFs`. It also mounts `SystemPrompt`, which is not in the ticket's list but is a reasonable dependency and does not widen the change.\n  - It uses a real temp workspace and an outside directory under `homedir()`, with a comment explaining why not `tmpdir`.\n  - The write tool is called with a session whose `header.cwd` is the workspace.\n  - The absolute outside path returns `isError`, the text contains `[sandbox: file access denied under workspace-write mode]`, and `existsSync` is false.\n  - The relative `src/eval.js` returns \"Created file\" and the file exists.\n  - A third test reads `cordis.yml` and asserts it contains `dsh-fs-sandbox` and not `dsh-fs-local`.\n  - Cleanup disposes the plugin fiber and removes the temp directory.\n- **Scope:** Only the two files in `proving-ground-bench/` are touched. Nothing in `packages/fs/**`, the other fixtures, the runner, `data/` or the plans changed.\n- **Code rules:** The spec has no `any`, no exports needing JSDoc, and its comments are prose. The unusual `never` return type with `as never` for the stub agent is awkward but does not breach the rules, and lint and typecheck pass.\n- **Checks:** All acceptance checks pass: the spec passes with 3 of 3 tests, the grep checks pass, typecheck passes, and the engine checks for commit, scope, whitespace, lint and documentation pass. The package-cove…"
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T01:42:48.353Z",
+      "shift": "011509-d34d",
+      "ticket": "T-0041",
+      "seat": "harness-core-subagent-claude-code-steward",
+      "division": "harness-core",
+      "programId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-957128d885a13ee1cb01d93ac1efab98b354e9195c60ff2b684991b8bcbe2ef2-t-0041"
+      },
+      "checks": [
+        {
+          "id": "batch-shim-spec",
+          "ok": true
+        },
+        {
+          "id": "no-bare-cmd",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0041-b15d5f36"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0041-b15d5f36",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "c7c51334d7aa598b209af43c224a039ebaebba2b"
+      },
+      "reason": "approved and assembled",
+      "tokens": 396354,
+      "seconds": 475,
+      "rationale": "The diff does what T-0041 asks, stays inside `packages/subagent/subagent-claude-code/`, and every listed check passed.\n\n- **Resolution in `start`:** `index.ts` calls `this.ctx.subprocess.resolveExecutable('cmd.exe', this.config.env, request.signal)` on win32. This happens after the Claude executable is resolved and before the bridge opens and the query starts. Other platforms get `undefined`.\n- **Carrying the path:** `ClaudeCodeRunSpec` gains an optional `cmdExecutable`. `run.ts` passes it to `claudeSpawnSpec`, which puts it first in the batch-shim argv. The literal `['cmd.exe'` is gone from `process.ts`, so the `no-bare-cmd` grep passes.\n- **Constraints:** the `%DSH_CLAUDE_CODE_EXECUTABLE%` expansion and the `/d /v:off /s /c` flags are unchanged. SDK options, bridge mode and `packages/subprocess` are untouched.\n- **Signature change:** `platform` moves from the second to the third optional position, and the existing call sites and tests were updated to match. `claudeSpawnSpec` now throws if a batch shim is requested without an absolute `cmd.exe`. The ticket does not ask for this, but it enforces the stated invariant and the new unit test covers it.\n- **Tests:**\n  - **New spec:** `batch-shim-executable.spec.ts` covers both `.cmd` and `.bat` on win32, asserting `argv[0]` is exactly the passed-in absolute path and never the bare name. It also checks that native executables and non-win32 hosts spawn without a shell.\n  - **Updated expectations:** the argv expectations in `subagent-claude-code.spec.ts` and `real-product.spec.ts` are updated as the ticket specifies. The real-product assertion is made platform-robust by checking `isAbsolute` and the basename.\n  - **Integration test:** a new test in `subagent-claude-code.spec.ts` checks that `start` resolves `cmd.exe` on win32 and that the spawn receives it.\n- **Docs:** the English and Chinese README sentences are extended consistently and give the reason (the bare name is searched in the workspace before `PATH`). `README.i…"
+    }
+  ],
+  "held": [],
+  "redacted": 12
+}
