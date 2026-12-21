@@ -4,8 +4,10 @@ name: Deploy command deck
 # Pages site through the `gh-pages` branch, which GitHub serves at
 # https://lbjlincoln.github.io/deepseek-harness/. The page reads the mirror
 # relay by default, so it is live while the operator's machine pushes to the
-# relay and replays the committed fixtures otherwise. The branch holds one
-# commit, the current export, and is replaced on every publish. The deck is
+# relay and replays the committed fixtures otherwise. This workflow replaces
+# the branch with one commit, the current export; while GitHub Actions starts
+# no run, apps/command-deck/scripts/publish-pages.ts publishes the same export
+# from a checkout as a fast-forward commit on the branch. The deck is
 # the whole Pages site, and only the development branch publishes it: the job
 # runs for that ref alone, so a manual dispatch from another branch publishes
 # nothing, and the documentation workflow deploys only in the upstream

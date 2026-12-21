@@ -1609,7 +1609,7 @@ function flagCiSilence(c: Collection, runs: readonly CiRun[]): void {
     kind: 'ci-silent',
     severity: 'high',
     title: `Branch CI has started no run since ${utc(createdAt)}`,
-    detail: `${owed.length} ${owed.length === 1 ? 'commit' : 'commits'} changing files outside ${CI_IGNORED_ROOT}/ reached the branch after that run, the first ${utc(first.ms)}, and no run was started for any of them, so no commit since has a verdict. The deck's Pages export is published by a workflow too and stays at its last export.`,
+    detail: `${owed.length} ${owed.length === 1 ? 'commit' : 'commits'} changing files outside ${CI_IGNORED_ROOT}/ reached the branch after that run, the first ${utc(first.ms)}, and no run was started for any of them, so no commit since has a verdict. The deck's Pages export is published by a workflow too and stays at its last export until \`pnpm --dir apps/command-deck run pages:publish\` publishes it from a checkout.`,
     at: iso(first.ms),
     evidence: [{ label: `newest CI run ${newest.id}`, url: newest.url }, commitLink(first.sha)],
     next: 'Open the repository\'s Settings, Actions, General on GitHub and allow Actions: while Actions is disabled for the repository a push starts no run and a workflow dispatch answers 422. The next push then runs Branch CI and republishes the Pages deck.',
