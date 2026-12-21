@@ -1,0 +1,213 @@
+{
+  "type": "result",
+  "shift": "081305-4d92",
+  "startedAt": "2026-12-21T08:13:06.744Z",
+  "base": "26841630c604f34b6d7015c03e7d691e37595134",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967",
+  "report": {
+    "programId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967",
+    "sessionId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967",
+    "outcome": "released",
+    "mergedRevision": "5e2a39379d6a5d36390847d6aec72df85814b7b9",
+    "goals": [
+      {
+        "key": "t-0018",
+        "status": "merged",
+        "sessionId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967-t-0018",
+        "revision": "a18867d277cfca6ec0b48a424f4f47391b41f176",
+        "tree": "336940d0ea917df5c68c9aefe0c1c26311182244"
+      },
+      {
+        "key": "t-0032",
+        "status": "merged",
+        "sessionId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967-t-0032",
+        "revision": "6ff320f187624476228dcbc9fbadbf9b0d4fdd9f",
+        "tree": "be2ad249dd74f9607673f44607723311ba51e899"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 081305-4d92"
+      },
+      "artefactSha256": "eed3270bbfdac220a9de756068b432534003b5d23eabd4fb99ae6e7074e5ee87"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 081305-4d92"
+      },
+      "artefactSha256": "eed3270bbfdac220a9de756068b432534003b5d23eabd4fb99ae6e7074e5ee87"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T08:45:05.415Z",
+      "shift": "081305-4d92",
+      "ticket": "T-0018",
+      "seat": "harness-core-subagent-fork-in-process-steward",
+      "division": "harness-core",
+      "programId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967-t-0018"
+      },
+      "checks": [
+        {
+          "id": "spec",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0018-a2b3addc"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0018-a2b3addc",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "923f2fd31b42ebc1430f71411153dc8a786cb688"
+      },
+      "reason": "approved and assembled",
+      "tokens": 347161,
+      "seconds": 258,
+      "rationale": "- **Scope:** The diff adds only `packages/subagent/subagent-fork-in-process/tests/seed-snapshot.spec.ts`. It makes no source change and leaves the existing specs untouched, which matches the ticket's constraints.\n- **Required behaviour:** The test completes a parent turn, forks a child, and holds the child mid-turn with a gated tool. While the child is held, it completes another parent turn (`late parent question` and `parent answer two`) and appends a parent user message (`late parent note`).\n- **Parent log check:** It asserts that the parent's own log contains all three later strings. The negative assertions on the child therefore have something to find if the snapshot leaked.\n- **Child session check:** After the child completes, it asserts the child's session events contain the seed and the child's own prompt, and none of the later parent strings. It also asserts the first `seedLength` child events equal the parent's first `seedLength` events.\n- **Model request check:** It reads `adapter.requests.at(-1)`, which is the child's request after the gate. It confirms the request contains `early parent question` and `gate released`, so it really is the child's post-gate request. It then asserts none of the later parent strings appear.\n- **Assertion method:** The assertions go through the child `Session` events and the model request messages, not prose output.\n- **Checks:** The new spec passes, the package coverage run passes (3 files, 14 tests, 100% coverage of `src`), and typecheck, lint, scope, whitespace, documentation and committed checks all pass.\n\nThe script order depends on wall-clock model calls, which the test documents in a comment and enforces with the gate. This is a minor fragility, but the run shows it works and the assertions stay meaningful."
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T08:45:05.415Z",
+      "shift": "081305-4d92",
+      "ticket": "T-0032",
+      "seat": "curation-data-testing-curator",
+      "division": "curation-data",
+      "programId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-64d6571acd9a5095c4d520e6af32896636f7d4c0ce508045f6250de8de8bc967-t-0032"
+      },
+      "checks": [
+        {
+          "id": "stale-paths-gone",
+          "ok": true
+        },
+        {
+          "id": "bundles-cited",
+          "ok": true
+        },
+        {
+          "id": "pair-recorded",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0032-1029b106"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0032-1029b106",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "a95830f6f4b3a805856738950f3aa0d585494867"
+      },
+      "reason": "approved and assembled",
+      "tokens": 188254,
+      "seconds": 528,
+      "rationale": "- **Scope:** The diff touches only the three in-scope files: the English note, the `.zh.md` counterpart, and the `.i18n.yaml` record. It leaves the scaffold, the bundles, other notes, and the archived notes alone, and adds no new note.\n- **Stale paths replaced:**\n  - Both stale `apps/cli/config/base.cordis.yml` plus `web.cordis.yml` pairs are gone, at line 19 (the mechanism sentence) and line 71 (the rejected-alternative sentence).\n  - They are now `packages/bundle/base/cordis.patch.yml` plus `packages/bundle/web-app/cordis.patch.yml`, the files the ticket names.\n  - The line 71 edit swaps the paths and nothing else, so the rejected alternative is not reworded.\n- **Mechanics cited, not restated:** Line 19 now links `packages/bundle/README.md` as the owner of the include and patch mechanics.\n- **Chinese counterpart:** The `.zh.md` changes mirror the English edits at the same two lines, and nothing else in it moved.\n- **Pair re-recorded:** Both hashes in the `.i18n.yaml` changed. The named-pair check passed, and the corpus-wide check in `doc-sync` reports 1109 pairs consistent.\n- **Checks:** All six acceptance checks passed, and so did the engine checks (committed, scope, whitespace, lint, documentation). That includes `stale-paths-gone`, `bundles-cited`, `pair-recorded`, `coverage` (100% on `dsh-app-boot`), `typecheck` and `doc-sync` (29 gates).\n\nOne detail the record cannot confirm is the phrase \"over an empty profile root\" and the comparison to the `dsh --profile` boot. It adds a little beyond the bare path swap, and I had no way to read the scaffold source to check it. It stays within the ticket's facts-only constraint, since it adds no decision, rejected alternative, or consequence. It also matches the ticket's own description of these bundles as the `dsh --profile` patch layers. I am not treating it as grounds to reject."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 12
+}
