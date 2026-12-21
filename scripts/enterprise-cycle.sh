@@ -17,6 +17,13 @@
 #                script appends to a temporary file and the commits it captured;
 #   6. push      the functions' ledger lines and evidence, the roster, the deck
 #                data and the record are committed and pushed.
+#   7. pages     after a push that succeeded, `pnpm --dir apps/command-deck run
+#                pages:publish` publishes the deck's static export of the pushed
+#                tip to the repository's GitHub Pages site, its build holding
+#                ENTERPRISE_HEAVY_LOCK, so the hosted deck shows the roster and
+#                the reports the cycle pushed without a workflow run; it builds
+#                and pushes nothing when the published export was built from
+#                the same inputs. ENTERPRISE_PAGES=0 leaves the site alone.
 # Every pull-and-push of the cycle holds the push lock ENTERPRISE_PUSH_LOCK
 # (default /tmp/dsh-push.lock), waiting up to ENTERPRISE_PUSH_LOCK_WAIT seconds
 # (default 1800); the cycle exports both to the shift, whose engine holds the
@@ -34,7 +41,8 @@
 # except that an intake stopped by the subscription's usage limit (exit 3)
 # skips the shift, which would stop at the same limit; a record that cannot be
 # written is a failed step, and the push still runs. The cycle exits 0 when
-# every step did, 2 for a lock wait that is not a whole number of seconds, 4
+# every step did, 2 for a lock wait that is not a whole number of seconds or an
+# ENTERPRISE_PAGES other than 0 or 1, 4
 # when another cycle holds the lock, 5 when the checkout has
 # uncommitted changes to tracked files, and otherwise the first failing step's
 # code. Commits carry ENTERPRISE_COMMIT_TRAILERS (attribution lines) when set.
@@ -58,6 +66,8 @@ main() {
   push_lock=${ENTERPRISE_PUSH_LOCK:-/tmp/dsh-push.lock}
   push_lock_wait=${ENTERPRISE_PUSH_LOCK_WAIT:-1800}
   case "$push_lock_wait" in ''|*[!0-9]*) echo "enterprise-cycle: ENTERPRISE_PUSH_LOCK_WAIT must be a whole number of seconds"; exit 2;; esac
+  pages=${ENTERPRISE_PAGES:-1}
+  case "$pages" in 0|1) ;; *) echo "enterprise-cycle: ENTERPRISE_PAGES must be 0 or 1"; exit 2;; esac
   cycle="cycle-$(date -u +%Y%m%dT%H%M%SZ)"
   first_failure=0
 
@@ -221,7 +231,14 @@ main() {
   pnpm run -s roster; step roster $?
   pnpm run -s enterprise:publish; step publish $?
   pnpm run -s enterprise:cycle-record -- --cycle "$cycle" --steps "$steps" --start "$start" --pulled "$pulled" --remote "$remote" --started-by "$started_by"; step record $?
-  ship "chore(enterprise): ${cycle} functions, roster and deck" data/enterprise apps/command-deck/public/fixtures; step push $?
+  ship "chore(enterprise): ${cycle} functions, roster and deck" data/enterprise apps/command-deck/public/fixtures; pushed=$?; step push "$pushed"
+  if [ "$pages" -eq 0 ]; then
+    echo "enterprise-cycle: ENTERPRISE_PAGES=0; the Pages deck is left as it is"
+  elif [ "$pushed" -ne 0 ]; then
+    echo "enterprise-cycle: the push failed, so the Pages deck is not published from an unpushed commit"
+  else
+    flock "$heavy_lock" nice -n 19 pnpm --dir apps/command-deck run -s pages:publish; step pages $?
+  fi
   rm -f "$steps"
 
   echo "enterprise-cycle: ${cycle} done, first failure exit=${first_failure}"
