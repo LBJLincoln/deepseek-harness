@@ -1,0 +1,86 @@
+{
+  "type": "intake",
+  "id": "181302-c705",
+  "shift": "181302-c705",
+  "at": "2026-12-21T18:13:02.113Z",
+  "target": {
+    "commit": "8b4f80a449c4f0a03f91a1fc64e77d80f224ab50"
+  },
+  "outcome": "ran",
+  "open": 17,
+  "minOpen": 8,
+  "maxRequests": 2,
+  "maxTickets": 3,
+  "composition": "examples/headless-agent/tests/fixtures/enterprise-intake/overlays/claude-code.cordis.yml",
+  "program": {
+    "programId": "program-3ce8b2d8494c46944f6cbc2be90c76825ec13b287bbfcd2a1aadfebd0c5d4ef4",
+    "outcome": "released",
+    "mergedRevision": "d32611e0eb17fdac31cb4aecd6169701f65981ea"
+  },
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 181302-c705"
+      },
+      "artefactSha256": "67172c647cb2f8e64bd787352628d13999d2fa7837f4fa31029a2a9e50689b65"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 181302-c705"
+      },
+      "artefactSha256": "67172c647cb2f8e64bd787352628d13999d2fa7837f4fa31029a2a9e50689b65"
+    }
+  ],
+  "requests": [
+    {
+      "path": "data/enterprise/requests/2026-12-21-domain-graph-runtime.md",
+      "title": "Route the client runtime's cross-domain imports through contract/",
+      "result": "admitted",
+      "ticket": "T-0054",
+      "department": {
+        "key": "request-2026-12-21-domain-graph-runtime",
+        "seat": "program-departments-workflow-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 174689,
+        "seconds": 56,
+        "refused": []
+      }
+    },
+    {
+      "path": "data/enterprise/requests/2026-12-21-shift-run-identical-command-once.md",
+      "title": "Run each identical acceptance command once per tree in a shift's integration and recertification",
+      "result": "admitted",
+      "ticket": "T-0053",
+      "department": {
+        "key": "request-2026-12-21-shift-run-identical-command-once",
+        "seat": "program-departments-jobs-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 85052,
+        "seconds": 44,
+        "refused": []
+      }
+    }
+  ],
+  "coordinators": [],
+  "admitted": [
+    "T-0053",
+    "T-0054"
+  ],
+  "sessions": [
+    "program-3ce8b2d8494c46944f6cbc2be90c76825ec13b287bbfcd2a1aadfebd0c5d4ef4",
+    "program-3ce8b2d8494c46944f6cbc2be90c76825ec13b287bbfcd2a1aadfebd0c5d4ef4-request-2026-12-21-domain-graph-runtime",
+    "program-3ce8b2d8494c46944f6cbc2be90c76825ec13b287bbfcd2a1aadfebd0c5d4ef4-request-2026-12-21-shift-run-identical-command-once",
+    "program-3ce8b2d8494c46944f6cbc2be90c76825ec13b287bbfcd2a1aadfebd0c5d4ef4-~0040integration"
+  ],
+  "masked": {}
+}

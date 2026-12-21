@@ -1,0 +1,189 @@
+{
+  "key": "request-2026-12-21-domain-graph-runtime",
+  "seat": "program-departments-workflow-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-domain-graph-runtime.md",
+    "title": "Route the client runtime's cross-domain imports through contract/",
+    "anchor": "# Route the client runtime's cross-domain imports through contract/"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-3ce8b2d8494c46944f6cbc2be90c76825ec13b287bbfcd2a1aadfebd0c5d4ef4-request-2026-12-21-domain-graph-runtime",
+    "revision": "1d30e3bb4f42ccf434c88acb8c19cde8d2b191e7",
+    "endedAt": "2026-12-21T18:14:52.297Z",
+    "tokens": 174689,
+    "seconds": 56
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0054"
+  ],
+  "proposals": [
+    {
+      "id": "T-0053",
+      "title": "Move WorkspaceListState and WorkspaceListPhase into runtime contract/workspaces.ts",
+      "division": "program-departments",
+      "seat": "program-departments-client-coordinator",
+      "kind": "chore",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-domain-graph-runtime.md",
+        "anchor": "# Route the client runtime's cross-domain imports through contract/"
+      },
+      "task": "`pnpm run verify-client-domain-graph` still reports `packages/client/runtime/src/client/contract/workspaces.ts -> ../workspaces/service.ts` (import at contract/workspaces.ts:10, used at :16 by `IWorkspaces.list`). `WorkspaceListState` is declared in workspaces/service.ts:15-34 and depends on `WorkspaceListPhase`, declared in workspaces/manager.ts:11 (also used at manager.ts:25,43 and service.ts:12,26). Required: move both declarations, verbatim and with their doc comments, into contract/workspaces.ts and export them from there; workspaces/service.ts and workspaces/manager.ts import them from '../contract/workspaces.ts' (manager.ts gets `import type`); drop the now-unused imports (e.g. RpcError, SessionId, WorkspaceId in service.ts if no longer used). Repoint src/client/index.ts:64-65 and :149 (`import('./workspaces/service.ts').WorkspaceListState`) at './contract/workspaces.ts' so the public exports keep their names. Behaviour must not change; no runtime code moves, only types. Domains depend on contract/, not each other (scripts/verify-client-domain-graph.ts). Do not touch the contract/session.ts or contract/sessions.ts imports of sessions/, nor sessions/service.ts, nor the ui-conversation package or other packages: those are left for later.",
+      "scope": [
+        "packages/client/runtime/"
+      ],
+      "acceptance": [
+        {
+          "id": "contract-declares-list-state",
+          "run": "grep -q 'export interface WorkspaceListState' packages/client/runtime/src/client/contract/workspaces.ts"
+        },
+        {
+          "id": "contract-declares-list-phase",
+          "run": "grep -q 'export type WorkspaceListPhase' packages/client/runtime/src/client/contract/workspaces.ts"
+        },
+        {
+          "id": "service-no-list-state-decl",
+          "run": "! grep -q 'export interface WorkspaceListState' packages/client/runtime/src/client/workspaces/service.ts"
+        },
+        {
+          "id": "contract-workspaces-not-importing-domain",
+          "run": "! grep -q \"workspaces/service.ts\" packages/client/runtime/src/client/contract/workspaces.ts"
+        },
+        {
+          "id": "index-list-state-from-contract",
+          "run": "! grep -q \"import('./workspaces/service.ts').WorkspaceListState\" packages/client/runtime/src/client/index.ts"
+        },
+        {
+          "id": "runtime-coverage",
+          "run": "pnpm exec vitest run packages/client/runtime/ --coverage --coverage.include='packages/client/runtime/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0,
+      "remaining": "Still reported by verify-client-domain-graph for the runtime package after this ticket: contract/session.ts:15 importing ConversationSnapshot from sessions/conversation.ts, and contract/sessions.ts:16-19 importing SessionSearchResultItem (sessions/manager.ts) and SessionBinding, SessionListState, SessionProvideDescriptor (sessions/service.ts); their declarations must move into contract/. Re-run the verifier then for any other runtime file (the request's mention of sessions/service.ts importing agents/scope.ts may already be satisfied by its contract/agent-scope.ts import at service.ts:32,149)."
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0053",
+        "title": "Move WorkspaceListState and WorkspaceListPhase into runtime contract/workspaces.ts",
+        "admitted": true,
+        "id": "T-0054",
+        "checks": [
+          {
+            "id": "contract-declares-list-state",
+            "run": "grep -q 'export interface WorkspaceListState' packages/client/runtime/src/client/contract/workspaces.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.2,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "contract-declares-list-phase",
+            "run": "grep -q 'export type WorkspaceListPhase' packages/client/runtime/src/client/contract/workspaces.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "service-no-list-state-decl",
+            "run": "! grep -q 'export interface WorkspaceListState' packages/client/runtime/src/client/workspaces/service.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.2,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "contract-workspaces-not-importing-domain",
+            "run": "! grep -q \"workspaces/service.ts\" packages/client/runtime/src/client/contract/workspaces.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "index-list-state-from-contract",
+            "run": "! grep -q \"import('./workspaces/service.ts').WorkspaceListState\" packages/client/runtime/src/client/index.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0054",
+          "title": "Move WorkspaceListState and WorkspaceListPhase into runtime contract/workspaces.ts",
+          "division": "program-departments",
+          "seat": "program-departments-client-coordinator",
+          "kind": "chore",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-domain-graph-runtime.md",
+            "anchor": "# Route the client runtime's cross-domain imports through contract/"
+          },
+          "task": "`pnpm run verify-client-domain-graph` still reports `packages/client/runtime/src/client/contract/workspaces.ts -> ../workspaces/service.ts` (import at contract/workspaces.ts:10, used at :16 by `IWorkspaces.list`). `WorkspaceListState` is declared in workspaces/service.ts:15-34 and depends on `WorkspaceListPhase`, declared in workspaces/manager.ts:11 (also used at manager.ts:25,43 and service.ts:12,26). Required: move both declarations, verbatim and with their doc comments, into contract/workspaces.ts and export them from there; workspaces/service.ts and workspaces/manager.ts import them from '../contract/workspaces.ts' (manager.ts gets `import type`); drop the now-unused imports (e.g. RpcError, SessionId, WorkspaceId in service.ts if no longer used). Repoint src/client/index.ts:64-65 and :149 (`import('./workspaces/service.ts').WorkspaceListState`) at './contract/workspaces.ts' so the public exports keep their names. Behaviour must not change; no runtime code moves, only types. Domains depend on contract/, not each other (scripts/verify-client-domain-graph.ts). Do not touch the contract/session.ts or contract/sessions.ts imports of sessions/, nor sessions/service.ts, nor the ui-conversation package or other packages: those are left for later.",
+          "scope": [
+            "packages/client/runtime/"
+          ],
+          "acceptance": [
+            {
+              "id": "contract-declares-list-state",
+              "run": "grep -q 'export interface WorkspaceListState' packages/client/runtime/src/client/contract/workspaces.ts"
+            },
+            {
+              "id": "contract-declares-list-phase",
+              "run": "grep -q 'export type WorkspaceListPhase' packages/client/runtime/src/client/contract/workspaces.ts"
+            },
+            {
+              "id": "service-no-list-state-decl",
+              "run": "! grep -q 'export interface WorkspaceListState' packages/client/runtime/src/client/workspaces/service.ts"
+            },
+            {
+              "id": "contract-workspaces-not-importing-domain",
+              "run": "! grep -q \"workspaces/service.ts\" packages/client/runtime/src/client/contract/workspaces.ts"
+            },
+            {
+              "id": "index-list-state-from-contract",
+              "run": "! grep -q \"import('./workspaces/service.ts').WorkspaceListState\" packages/client/runtime/src/client/index.ts"
+            },
+            {
+              "id": "runtime-coverage",
+              "run": "pnpm exec vitest run packages/client/runtime/ --coverage --coverage.include='packages/client/runtime/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0,
+          "remaining": "Still reported by verify-client-domain-graph for the runtime package after this ticket: contract/session.ts:15 importing ConversationSnapshot from sessions/conversation.ts, and contract/sessions.ts:16-19 importing SessionSearchResultItem (sessions/manager.ts) and SessionBinding, SessionListState, SessionProvideDescriptor (sessions/service.ts); their declarations must move into contract/. Re-run the verifier then for any other runtime file (the request's mention of sessions/service.ts importing agents/scope.ts may already be satisfied by its contract/agent-scope.ts import at service.ts:32,149)."
+        }
+      }
+    ]
+  }
+}
