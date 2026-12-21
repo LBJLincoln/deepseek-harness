@@ -1,0 +1,151 @@
+{
+  "key": "request-2026-12-21-domain-graph-ui-input-trigger",
+  "seat": "program-departments-goal-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-domain-graph-ui-input-trigger.md",
+    "title": "Route ui-input-trigger's core imports through the domain's assembly file",
+    "anchor": "# Route ui-input-trigger's core imports through the domain's assembly file"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-939e37753996d9c9a86dc4dacf040e513dc327641e07e859f776329d1979f9c8-request-2026-12-21-domain-graph-ui-input-trigger",
+    "revision": "ffa62983eb23918a11e0ab0903e26785cc7d7b97",
+    "endedAt": "2026-12-21T07:14:19.649Z",
+    "tokens": 167465,
+    "seconds": 68
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0047"
+  ],
+  "proposals": [
+    {
+      "id": "T-0047",
+      "title": "Stop ui-input-trigger's controller.ts and slots.ts importing ../core/ directly (verify-client-domain-graph)",
+      "division": "program-departments",
+      "seat": "program-departments-client-coordinator",
+      "kind": "fix",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-domain-graph-ui-input-trigger.md",
+        "anchor": "# Route ui-input-trigger's core imports through the domain's assembly file"
+      },
+      "task": "Problem: verify-client-domain-graph reports four violations in ui-input-trigger (data/enterprise/functions/cycle-20261221T051300Z/verification-verify-client-domain-graph.log:48-55): packages/client/ui-input-trigger/src/client/controller.ts imports ../core/detect.ts, ../core/menu.ts and ../core/contract.ts (controller.ts:12-14), and src/client/slots.ts imports ../core/contract.ts (slots.ts:13). The gate (scripts/verify-client-domain-graph.ts:60-75) resolves a relative specifier against the importing file and treats the first segment of the result as a domain; from a top-level file under src/client/, '../core/x.ts' resolves to 'core/x.ts', i.e. domain 'core', and only apply.ts/index.ts/index.tsx may import a domain (ASSEMBLY_FILES, line 17). Imports of '../types.ts' resolve to a top-level shared file and are allowed. Note the real core lives at src/core/, outside the scanned src/client/ tree, so it is the specifier shape the gate rejects.\nRequired behaviour (no behaviour change): after the change neither controller.ts nor slots.ts imports anything under core/ (no '../core/', no './core/'), and the gate lists no ui-input-trigger file. Chosen route, per the request's second option: the assembly file passes the controller what it needs. src/client/index.ts (assembly, already allowed to import ../core/contract.ts at line 27) imports detectTrigger, menuReduce, seedGroups and MENU_CLOSED from ../core/ and hands them in (e.g. through InputTriggerService's plugin config / InputTriggerControllerDeps as a new `core` dep that service.ts forwards to each InputTriggerController), so the controller calls the injected functions and menu initial state. The types it and slots.ts need (MenuEvent, MenuState, TriggerHit) must reach them without a core/ import: re-export them from src/types.ts (outside the scanned tree) with `export type { ... } from './core/contract.ts'` and import them from '../types.ts'. Do not create new top-level files in src/client/ that import core/, and make sure service.ts, contract.ts and MenuView.tsx gain no core/ import either (they are non-assembly and would be new violations). Keep the public exports of src/client/index.ts and src/index.ts unchanged in name and type.\nConstraints: src/core/ stays pure (zero React/DOM/cordis; README.md:7) and its files are not edited except what a type re-export strictly needs; src/types.ts and the two contract.ts files are the frozen cross-package contract (README.md:7), so only add the type re-export, change no existing declaration. tests/service.client.spec.ts builds InputTriggerController directly (controllerBench, ~line 70-79) and will need the new dep supplied; update tests only for that, keep their assertions. Do not edit scripts/verify-client-domain-graph.ts, other packages, or other violations in the log (runtime, ui-conversation and others are out of scope and the full gate will still fail for them). Later work left to follow-ups: the gate's '../core' misresolution for packages whose core sits beside src/client. Verify by running `pnpm run verify-client-domain-graph` (its report goes to stderr) and confirming no ui-input-trigger line remains.",
+      "scope": [
+        "packages/client/ui-input-trigger/"
+      ],
+      "acceptance": [
+        {
+          "id": "controller-no-core-import",
+          "run": "! grep -q \"core/\" packages/client/ui-input-trigger/src/client/controller.ts"
+        },
+        {
+          "id": "slots-no-core-import",
+          "run": "! grep -q \"core/\" packages/client/ui-input-trigger/src/client/slots.ts"
+        },
+        {
+          "id": "types-reexport",
+          "run": "grep -q \"MenuState\" packages/client/ui-input-trigger/src/types.ts"
+        },
+        {
+          "id": "package-coverage",
+          "run": "pnpm exec vitest run packages/client/ui-input-trigger/ --coverage --coverage.include='packages/client/ui-input-trigger/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0047",
+        "title": "Stop ui-input-trigger's controller.ts and slots.ts importing ../core/ directly (verify-client-domain-graph)",
+        "admitted": true,
+        "id": "T-0047",
+        "checks": [
+          {
+            "id": "controller-no-core-import",
+            "run": "! grep -q \"core/\" packages/client/ui-input-trigger/src/client/controller.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "slots-no-core-import",
+            "run": "! grep -q \"core/\" packages/client/ui-input-trigger/src/client/slots.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "types-reexport",
+            "run": "grep -q \"MenuState\" packages/client/ui-input-trigger/src/types.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0047",
+          "title": "Stop ui-input-trigger's controller.ts and slots.ts importing ../core/ directly (verify-client-domain-graph)",
+          "division": "program-departments",
+          "seat": "program-departments-client-coordinator",
+          "kind": "fix",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-domain-graph-ui-input-trigger.md",
+            "anchor": "# Route ui-input-trigger's core imports through the domain's assembly file"
+          },
+          "task": "Problem: verify-client-domain-graph reports four violations in ui-input-trigger (data/enterprise/functions/cycle-20261221T051300Z/verification-verify-client-domain-graph.log:48-55): packages/client/ui-input-trigger/src/client/controller.ts imports ../core/detect.ts, ../core/menu.ts and ../core/contract.ts (controller.ts:12-14), and src/client/slots.ts imports ../core/contract.ts (slots.ts:13). The gate (scripts/verify-client-domain-graph.ts:60-75) resolves a relative specifier against the importing file and treats the first segment of the result as a domain; from a top-level file under src/client/, '../core/x.ts' resolves to 'core/x.ts', i.e. domain 'core', and only apply.ts/index.ts/index.tsx may import a domain (ASSEMBLY_FILES, line 17). Imports of '../types.ts' resolve to a top-level shared file and are allowed. Note the real core lives at src/core/, outside the scanned src/client/ tree, so it is the specifier shape the gate rejects.\nRequired behaviour (no behaviour change): after the change neither controller.ts nor slots.ts imports anything under core/ (no '../core/', no './core/'), and the gate lists no ui-input-trigger file. Chosen route, per the request's second option: the assembly file passes the controller what it needs. src/client/index.ts (assembly, already allowed to import ../core/contract.ts at line 27) imports detectTrigger, menuReduce, seedGroups and MENU_CLOSED from ../core/ and hands them in (e.g. through InputTriggerService's plugin config / InputTriggerControllerDeps as a new `core` dep that service.ts forwards to each InputTriggerController), so the controller calls the injected functions and menu initial state. The types it and slots.ts need (MenuEvent, MenuState, TriggerHit) must reach them without a core/ import: re-export them from src/types.ts (outside the scanned tree) with `export type { ... } from './core/contract.ts'` and import them from '../types.ts'. Do not create new top-level files in src/client/ that import core/, and make sure service.ts, contract.ts and MenuView.tsx gain no core/ import either (they are non-assembly and would be new violations). Keep the public exports of src/client/index.ts and src/index.ts unchanged in name and type.\nConstraints: src/core/ stays pure (zero React/DOM/cordis; README.md:7) and its files are not edited except what a type re-export strictly needs; src/types.ts and the two contract.ts files are the frozen cross-package contract (README.md:7), so only add the type re-export, change no existing declaration. tests/service.client.spec.ts builds InputTriggerController directly (controllerBench, ~line 70-79) and will need the new dep supplied; update tests only for that, keep their assertions. Do not edit scripts/verify-client-domain-graph.ts, other packages, or other violations in the log (runtime, ui-conversation and others are out of scope and the full gate will still fail for them). Later work left to follow-ups: the gate's '../core' misresolution for packages whose core sits beside src/client. Verify by running `pnpm run verify-client-domain-graph` (its report goes to stderr) and confirming no ui-input-trigger line remains.",
+          "scope": [
+            "packages/client/ui-input-trigger/"
+          ],
+          "acceptance": [
+            {
+              "id": "controller-no-core-import",
+              "run": "! grep -q \"core/\" packages/client/ui-input-trigger/src/client/controller.ts"
+            },
+            {
+              "id": "slots-no-core-import",
+              "run": "! grep -q \"core/\" packages/client/ui-input-trigger/src/client/slots.ts"
+            },
+            {
+              "id": "types-reexport",
+              "run": "grep -q \"MenuState\" packages/client/ui-input-trigger/src/types.ts"
+            },
+            {
+              "id": "package-coverage",
+              "run": "pnpm exec vitest run packages/client/ui-input-trigger/ --coverage --coverage.include='packages/client/ui-input-trigger/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "type": "intake",
+  "id": "071302-12d5",
+  "shift": "071302-12d5",
+  "at": "2026-12-21T07:13:02.561Z",
+  "target": {
+    "commit": "a378018be6dc7fe797e25f4928f07c2eee462526"
+  },
+  "outcome": "ran",
+  "open": 25,
+  "minOpen": 8,
+  "maxRequests": 2,
+  "maxTickets": 3,
+  "composition": "examples/headless-agent/tests/fixtures/enterprise-intake/overlays/claude-code.cordis.yml",
+  "program": {
+    "programId": "program-939e37753996d9c9a86dc4dacf040e513dc327641e07e859f776329d1979f9c8",
+    "outcome": "released",
+    "mergedRevision": "bbb54c4f480e605bfecf2ef17f9af19b2fedc12f"
+  },
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 071302-12d5"
+      },
+      "artefactSha256": "be10a24074f6f2fa151bf3877420e8c6c15829676f3f748e84641fb80c7c5e61"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 071302-12d5"
+      },
+      "artefactSha256": "be10a24074f6f2fa151bf3877420e8c6c15829676f3f748e84641fb80c7c5e61"
+    }
+  ],
+  "requests": [
+    {
+      "path": "data/enterprise/requests/2026-12-21-domain-graph-ui-input-trigger.md",
+      "title": "Route ui-input-trigger's core imports through the domain's assembly file",
+      "result": "admitted",
+      "ticket": "T-0047",
+      "department": {
+        "key": "request-2026-12-21-domain-graph-ui-input-trigger",
+        "seat": "program-departments-goal-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 167465,
+        "seconds": 68,
+        "refused": []
+      }
+    }
+  ],
+  "coordinators": [],
+  "admitted": [
+    "T-0047"
+  ],
+  "sessions": [
+    "program-939e37753996d9c9a86dc4dacf040e513dc327641e07e859f776329d1979f9c8",
+    "program-939e37753996d9c9a86dc4dacf040e513dc327641e07e859f776329d1979f9c8-request-2026-12-21-domain-graph-ui-input-trigger",
+    "program-939e37753996d9c9a86dc4dacf040e513dc327641e07e859f776329d1979f9c8-~0040integration"
+  ],
+  "masked": {
+    "email": 4
+  }
+}
