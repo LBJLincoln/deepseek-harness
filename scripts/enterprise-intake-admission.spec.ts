@@ -317,6 +317,30 @@ describe('admitProposals', () => {
     ])
   })
 
+  it('admits a request\'s next step only once every ticket answering it shipped and the newest left part of it for later', async () => {
+    const { runCheck } = stubRunner()
+    const next = proposal({ source: REQUEST, priority: 0 })
+    const first = queued('T-0001', { source: REQUEST, priority: 0, remaining: 'Timeouts are fixed too.' })
+    const finished = queued('T-0002', { source: REQUEST, priority: 0 })
+    const shipping = (...ids: string[]): string => ids.map(ticket => `${JSON.stringify({ type: 'ticket', at: '2026-12-21T09:00:00.000Z', ticket, shipped: { commit: 'c'.repeat(40) } })}\n`).join('')
+    const duplicate = (id: string): [string, string] => ['duplicate', `${id} already carries the source ${REQUEST.path} and its anchor`]
+    const outcomes = (verdicts: readonly { admitted: boolean; id?: string; code?: string; reason?: string }[]) =>
+      verdicts.map(verdict => (verdict.admitted ? [verdict.id, undefined] : [verdict.code, verdict.reason]))
+
+    const stepped = tree([first])
+    writeFileSync(join(stepped, 'data/enterprise/ledger.jsonl'), shipping('T-0001'))
+    expect(outcomes((await admitProposals([next, next], 2, answering(stepped, runCheck))).verdicts)).toEqual([['T-0002', undefined], duplicate('T-0001')])
+    expect(outcomes((await admitProposals([next], 1, context(stepped, runCheck))).verdicts)).toEqual([
+      ['request', `${REQUEST.path} is one of the owner's requests, which only its own department answers`],
+    ])
+
+    expect(outcomes((await admitProposals([next], 1, answering(tree([first]), runCheck))).verdicts)).toEqual([duplicate('T-0001')])
+
+    const done = tree([first, finished])
+    writeFileSync(join(done, 'data/enterprise/ledger.jsonl'), shipping('T-0001', 'T-0002'))
+    expect(outcomes((await admitProposals([next], 1, answering(done, runCheck))).verdicts)).toEqual([duplicate('T-0001')])
+  })
+
   it('turns every admission of an uncertified department into a refusal', async () => {
     const root = tree()
     const admission = await admitProposals([proposal(), proposal({ seat: BETA })], 3, context(root, stubRunner().runCheck))

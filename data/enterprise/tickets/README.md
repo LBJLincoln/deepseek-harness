@@ -55,8 +55,9 @@ The engine takes open tickets by `priority`, so intake assigns priorities so tha
 | `acceptance` | Non-empty; check ids unique within the ticket; always includes the package's per-file coverage run and `pnpm run typecheck`, plus `pnpm run doc-sync` when the ticket touches documentation. Every command takes one of the forms of [`scripts/enterprise-acceptance.ts`](../../../scripts/enterprise-acceptance.ts) — `pnpm run` of `typecheck`, `doc-sync`, `lint`, `test:snapshot` or a `verify-*` script, `pnpm exec vitest run`, `pnpm exec tsc`, `grep`, `test`, `git diff`, joined by `&&`, `||` and `|` with literal words only — or the engine refuses to work the ticket. |
 | `budget` | Positive integers: the token and wall-clock ceilings of one attempt. |
 | `priority` | `1` (first) to `3` (last), or `0` when `source.path` is a request under `data/enterprise/requests/`. |
+| `remaining` | Optional, and only on a ticket whose `source.path` is a request: a non-empty statement of what the request leaves for a later ticket when this ticket is one step of it. Once the ticket ships, the next intake files the request's next step ([requests README](../requests/README.md)). A ticket that finishes its request leaves the field out. |
 
-The parser accepts exactly these fields; a ticket carrying any other field is invalid.
+The parser accepts exactly these fields, `remaining` being the only optional one; a ticket carrying any other field is invalid.
 
 ## Acceptance that means something
 

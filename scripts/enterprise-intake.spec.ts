@@ -189,7 +189,8 @@ describe('the owner\'s requests', () => {
   })
 
   it('tells a request\'s department the request verbatim, the one ticket it becomes, its source and priority 0', () => {
-    const text = requestObjective({ request: request('dark.md'), key: 'request-dark', coordinator: coordinator() }, queue([{ id: 'T-0001' }, { id: 'T-0002' }]), options(), '/scratch/tip')
+    const elsewhere = { path: 'packages/goal/README.md', anchor: 'x' }
+    const text = requestObjective({ request: request('dark.md'), key: 'request-dark', coordinator: coordinator() }, queue([{ id: 'T-0001', source: elsewhere }, { id: 'T-0002', source: elsewhere }]), options(), '/scratch/tip')
     expect(text.startsWith(`Goal Department Coordinator, roster seat \`${GOAL}\`: intake of one of the owner's requests, \`data/enterprise/requests/dark.md\`.`)).toBe(true)
     expect(text).toContain('<request>\n# Show the deck in dark mode\n\nThe deck is too bright at night.\n</request>')
     expect(text).toContain('turn this request into exactly one ticket')
@@ -200,6 +201,26 @@ describe('the owner\'s requests', () => {
     expect(text).toContain('`priority` (`0`, which the queue reserves for a ticket answering a request')
     expect(text).toContain('`/scratch/tip` is a clean checkout of this tree with its dependencies installed')
     expect(text).toContain('leave out `data/` apart from `data/enterprise/`')
+    expect(text).toContain('the ticket is its next verifiable step, and its `remaining` field says what the request still leaves for later')
+    expect(text).toContain('and `remaining` only when the request asks for more than this ticket does')
+    expect(text).not.toContain('Earlier tickets answering this request')
+  })
+
+  it('tells the department filing a request\'s next step which tickets answered it and what the newest left for later', () => {
+    const dark = request('dark.md')
+    const answered = queue([
+      { id: 'T-0001', title: 'Elsewhere', source: { path: 'packages/goal/README.md', anchor: 'x' } },
+      { id: 'T-0002', title: 'Dark deck header', source: { path: dark.path, anchor: dark.anchor }, remaining: 'The trajectory view.' },
+      { id: 'T-0003', title: 'Dark trajectory table', source: { path: dark.path, anchor: dark.anchor }, remaining: 'The settings page.\n' },
+    ])
+    const text = requestObjective({ request: dark, key: 'request-dark', coordinator: coordinator() }, answered, options(), '/scratch/tip')
+    expect(text).toContain([
+      'Earlier tickets answering this request shipped: T-0002 ("Dark deck header"), T-0003 ("Dark trajectory table"). T-0003 left this part of the request for later:',
+      '<remaining>\nThe settings page.\n</remaining>',
+      'Your ticket is the next verifiable step of what is left: read the tree as those tickets left it, and do not repeat what they shipped.',
+    ].join('\n\n'))
+    expect(text.indexOf('</request>')).toBeLessThan(text.indexOf('Earlier tickets'))
+    expect(text).toContain('`id` ("T-0004";')
   })
 
   it('puts the requests\' departments before the refilling coordinators\', each measured by admission of one ticket', () => {

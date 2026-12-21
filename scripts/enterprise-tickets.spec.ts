@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { ROSTER_PATH } from './enterprise-roster.ts'
 import type { Roster } from './enterprise-roster.ts'
-import { HARNESS_QUEUE_POLICY, isRequestFile, loadTickets, OPEN_QUEUE_POLICY, REQUESTS_DIR, TICKETS_DIR, validateTickets } from './enterprise-tickets.ts'
+import { continuesRequest, HARNESS_QUEUE_POLICY, isRequestFile, loadTickets, OPEN_QUEUE_POLICY, REQUESTS_DIR, TICKETS_DIR, validateTickets } from './enterprise-tickets.ts'
 import type { LoadedTicket } from './enterprise-tickets.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -185,5 +185,36 @@ describe('priority 0', () => {
     [`${TICKETS_DIR}/README.md`, false],
   ])('reads %s as a request: %s', (path, expected) => {
     expect(isRequestFile(path)).toBe(expected)
+  })
+})
+
+describe('a ticket that is one step of a request', () => {
+  const request = { path: `${REQUESTS_DIR}/dark-mode.md`, anchor: '# Show the deck in dark mode' }
+
+  function validate(source: { path: string; anchor: string }, remaining: unknown): string[] {
+    const ticket = { ...validTicket(), source, priority: 0, remaining }
+    return validateTickets([{ file: `${TICKETS_DIR}/T-0001.json`, value: ticket }], roster, requestTree())
+  }
+
+  it('may name in `remaining` what the request leaves for later', () => {
+    expect(validate(request, 'The night palette for the trajectory view.')).toEqual([])
+  })
+
+  it('names something non-empty in `remaining`, and only when it answers a request', () => {
+    expect(validate(request, ' ')).toEqual([`${TICKETS_DIR}/T-0001.json: remaining must be a non-empty string when present`])
+    expect(errorsOf((ticket) => { ticket['remaining'] = 'more' })).toEqual([
+      `${TICKETS_DIR}/T-0001.json: remaining is reserved for a ticket whose source.path is a request under ${REQUESTS_DIR}/`,
+    ])
+  })
+
+  it('makes the request await its next ticket once every answering ticket shipped and the newest names what is left', () => {
+    const shipped = (...ids: string[]) => (id: string): boolean => ids.includes(id)
+    const first = { id: 'T-0001', remaining: 'the trajectory view' }
+    const last = { id: 'T-0002' }
+    expect(continuesRequest([first], shipped('T-0001'))).toBe(true)
+    expect(continuesRequest([first], shipped())).toBe(false)
+    expect(continuesRequest([first, last], shipped('T-0001', 'T-0002'))).toBe(false)
+    expect(continuesRequest([last, first], shipped('T-0001'))).toBe(false)
+    expect(continuesRequest([], shipped())).toBe(false)
   })
 })

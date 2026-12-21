@@ -30,6 +30,7 @@ import {
   lintCheck,
   parseLedger,
   parseShiftStarts,
+  PREPARE_FAILURE_REASON,
   queueOrder,
   readReviewVerdict,
   recordLeaks,
@@ -148,6 +149,11 @@ describe('ticket selection', () => {
   it('does not count a halt on the usage limit as an attempt', () => {
     const halted = { ...line('T-0003', null, 'none'), reason: `${LIMIT_HALT_REASON} (resets at 2026-09-29T02:00:00Z; limit)` }
     expect(queueOrder(queue, [halted, halted]).map(entry => entry.id)).toEqual(['T-0002', 'T-0003', 'T-0001', 'T-0004'])
+  })
+
+  it('does not count worktrees the shift could not prepare as an attempt', () => {
+    const unprepared = { ...line('T-0003', null, 'none'), reason: `${PREPARE_FAILURE_REASON}: Command failed: git worktree add\nerror: unable to write file` }
+    expect(queueOrder(queue, [unprepared, unprepared]).map(entry => entry.id)).toEqual(['T-0002', 'T-0003', 'T-0001', 'T-0004'])
   })
 
   it('gives each division its turn among tickets of the same priority', () => {

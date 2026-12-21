@@ -73,6 +73,7 @@ import {
   LIMIT_HALT_REASON,
   parseLedger,
   parseShiftStarts,
+  PREPARE_FAILURE_REASON,
   readQueue,
   readReviewVerdict,
   recordLeaks,
@@ -821,7 +822,7 @@ try {
   prepared = describeError(error)
 }
 if (prepared !== undefined) {
-  failUnfinished(runs, `the shift could not prepare its worktrees: ${prepared}`)
+  failUnfinished(runs, `${PREPARE_FAILURE_REASON}: ${prepared}`)
 } else if (spec !== undefined) {
   const ctx = await boot('enterprise-shift', resolveConfigPath(configPath, undefined))
   try {
