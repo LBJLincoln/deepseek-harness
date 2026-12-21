@@ -1,0 +1,151 @@
+{
+  "key": "request-2026-12-21-domain-graph-runtime",
+  "seat": "program-departments-goal-coordinator",
+  "request": {
+    "path": "data/enterprise/requests/2026-12-21-domain-graph-runtime.md",
+    "title": "Route the client runtime's cross-domain imports through contract/",
+    "anchor": "# Route the client runtime's cross-domain imports through contract/"
+  },
+  "department": {
+    "status": "merged",
+    "sessionId": "program-a2560e0bea41bbb5633bc3b076887b9dabb3fc495e3b67f32e295c3632930375-request-2026-12-21-domain-graph-runtime",
+    "revision": "5db841cc87c6ce65f5048f5e0a17ed28ef1f57de",
+    "endedAt": "2026-12-21T06:14:06.850Z",
+    "tokens": 213910,
+    "seconds": 55
+  },
+  "ran": true,
+  "outcome": "pass",
+  "admitted": [
+    "T-0045"
+  ],
+  "proposals": [
+    {
+      "id": "T-0045",
+      "title": "Move the runtime Notifier into contract/ so workspaces/ stops importing sessions/",
+      "division": "program-departments",
+      "seat": "program-departments-client-coordinator",
+      "kind": "chore",
+      "source": {
+        "path": "data/enterprise/requests/2026-12-21-domain-graph-runtime.md",
+        "anchor": "# Route the client runtime's cross-domain imports through contract/"
+      },
+      "task": "Problem: verify-client-domain-graph reports workspaces/manager.ts and workspaces/workspace.ts importing ../sessions/notifier.ts (packages/client/runtime/src/client/workspaces/manager.ts:7, packages/client/runtime/src/client/workspaces/workspace.ts:8; log data/enterprise/functions/cycle-20261221T051300Z/verification-verify-client-domain-graph.log). The gate (scripts/verify-client-domain-graph.ts:1-14) lets domain directories import contract/ and never each other. Required: this is the first step of the request, covering only the Notifier. Move the Notifier class (packages/client/runtime/src/client/sessions/notifier.ts, 103 lines, a shared batching primitive) to packages/client/runtime/src/client/contract/notifier.ts unchanged, delete the old file, and update every importer: workspaces/manager.ts, workspaces/workspace.ts, sessions/session.ts:23, sessions/projection-store.ts:13, sessions/manager.ts:21 and tests/notifier.client.spec.ts:7. Behaviour must not change. Rules: contract/ holds shared types/interfaces and imports no sibling domain; keep the .ts import extension style; no new dependencies. Left for later (do not do now): the contract/ imports of sessions/, agents/ and workspaces/ files (contract/session.ts:15, contract/sessions.ts:15-23, contract/workspaces.ts:10) and sessions/service.ts importing agents/scope.ts (service.ts:32,149), which need their declarations moved too. Do not touch other packages (ui-conversation, ui-input-trigger have their own violations) or scripts/verify-client-domain-graph.ts.",
+      "scope": [
+        "packages/client/runtime/"
+      ],
+      "acceptance": [
+        {
+          "id": "notifier-in-contract",
+          "run": "test -f packages/client/runtime/src/client/contract/notifier.ts && grep -q 'export class Notifier' packages/client/runtime/src/client/contract/notifier.ts"
+        },
+        {
+          "id": "no-sessions-notifier-imports",
+          "run": "! grep -rq 'sessions/notifier' packages/client/runtime/src packages/client/runtime/tests"
+        },
+        {
+          "id": "old-notifier-removed",
+          "run": "! test -f packages/client/runtime/src/client/sessions/notifier.ts"
+        },
+        {
+          "id": "runtime-coverage",
+          "run": "pnpm exec vitest run packages/client/runtime/ --coverage --coverage.include='packages/client/runtime/src/**/*.ts'"
+        },
+        {
+          "id": "typecheck",
+          "run": "pnpm run typecheck"
+        }
+      ],
+      "budget": {
+        "maxTotalTokens": 8000000,
+        "maxWallMs": 2700000
+      },
+      "priority": 0
+    }
+  ],
+  "admission": {
+    "verdicts": [
+      {
+        "index": 0,
+        "proposedId": "T-0045",
+        "title": "Move the runtime Notifier into contract/ so workspaces/ stops importing sessions/",
+        "admitted": true,
+        "id": "T-0045",
+        "checks": [
+          {
+            "id": "notifier-in-contract",
+            "run": "test -f packages/client/runtime/src/client/contract/notifier.ts && grep -q 'export class Notifier' packages/client/runtime/src/client/contract/notifier.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "no-sessions-notifier-imports",
+            "run": "! grep -rq 'sessions/notifier' packages/client/runtime/src packages/client/runtime/tests",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          },
+          {
+            "id": "old-notifier-removed",
+            "run": "! test -f packages/client/runtime/src/client/sessions/notifier.ts",
+            "exitCode": 1,
+            "signal": null,
+            "timedOut": false,
+            "seconds": 0.1,
+            "output": "",
+            "dirtied": []
+          }
+        ],
+        "ticket": {
+          "id": "T-0045",
+          "title": "Move the runtime Notifier into contract/ so workspaces/ stops importing sessions/",
+          "division": "program-departments",
+          "seat": "program-departments-client-coordinator",
+          "kind": "chore",
+          "source": {
+            "path": "data/enterprise/requests/2026-12-21-domain-graph-runtime.md",
+            "anchor": "# Route the client runtime's cross-domain imports through contract/"
+          },
+          "task": "Problem: verify-client-domain-graph reports workspaces/manager.ts and workspaces/workspace.ts importing ../sessions/notifier.ts (packages/client/runtime/src/client/workspaces/manager.ts:7, packages/client/runtime/src/client/workspaces/workspace.ts:8; log data/enterprise/functions/cycle-20261221T051300Z/verification-verify-client-domain-graph.log). The gate (scripts/verify-client-domain-graph.ts:1-14) lets domain directories import contract/ and never each other. Required: this is the first step of the request, covering only the Notifier. Move the Notifier class (packages/client/runtime/src/client/sessions/notifier.ts, 103 lines, a shared batching primitive) to packages/client/runtime/src/client/contract/notifier.ts unchanged, delete the old file, and update every importer: workspaces/manager.ts, workspaces/workspace.ts, sessions/session.ts:23, sessions/projection-store.ts:13, sessions/manager.ts:21 and tests/notifier.client.spec.ts:7. Behaviour must not change. Rules: contract/ holds shared types/interfaces and imports no sibling domain; keep the .ts import extension style; no new dependencies. Left for later (do not do now): the contract/ imports of sessions/, agents/ and workspaces/ files (contract/session.ts:15, contract/sessions.ts:15-23, contract/workspaces.ts:10) and sessions/service.ts importing agents/scope.ts (service.ts:32,149), which need their declarations moved too. Do not touch other packages (ui-conversation, ui-input-trigger have their own violations) or scripts/verify-client-domain-graph.ts.",
+          "scope": [
+            "packages/client/runtime/"
+          ],
+          "acceptance": [
+            {
+              "id": "notifier-in-contract",
+              "run": "test -f packages/client/runtime/src/client/contract/notifier.ts && grep -q 'export class Notifier' packages/client/runtime/src/client/contract/notifier.ts"
+            },
+            {
+              "id": "no-sessions-notifier-imports",
+              "run": "! grep -rq 'sessions/notifier' packages/client/runtime/src packages/client/runtime/tests"
+            },
+            {
+              "id": "old-notifier-removed",
+              "run": "! test -f packages/client/runtime/src/client/sessions/notifier.ts"
+            },
+            {
+              "id": "runtime-coverage",
+              "run": "pnpm exec vitest run packages/client/runtime/ --coverage --coverage.include='packages/client/runtime/src/**/*.ts'"
+            },
+            {
+              "id": "typecheck",
+              "run": "pnpm run typecheck"
+            }
+          ],
+          "budget": {
+            "maxTotalTokens": 8000000,
+            "maxWallMs": 2700000
+          },
+          "priority": 0
+        }
+      }
+    ]
+  }
+}

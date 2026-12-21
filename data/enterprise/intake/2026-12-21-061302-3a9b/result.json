@@ -1,0 +1,88 @@
+{
+  "type": "intake",
+  "id": "061302-3a9b",
+  "shift": "061302-3a9b",
+  "at": "2026-12-21T06:13:02.370Z",
+  "target": {
+    "commit": "215b1e6f2e9ab818a6ab6c6bc29cac603ae6af9e"
+  },
+  "outcome": "ran",
+  "open": 25,
+  "minOpen": 8,
+  "maxRequests": 2,
+  "maxTickets": 3,
+  "composition": "examples/headless-agent/tests/fixtures/enterprise-intake/overlays/claude-code.cordis.yml",
+  "program": {
+    "programId": "program-a2560e0bea41bbb5633bc3b076887b9dabb3fc495e3b67f32e295c3632930375",
+    "outcome": "released",
+    "mergedRevision": "ceef69465f6573ce9284be9dae8ee9c70fca83af"
+  },
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 061302-3a9b"
+      },
+      "artefactSha256": "387c63dcac2cfc30b9b4e6e90dd51157f89d7fa044f3a579573a510da3c7c56e"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 061302-3a9b"
+      },
+      "artefactSha256": "387c63dcac2cfc30b9b4e6e90dd51157f89d7fa044f3a579573a510da3c7c56e"
+    }
+  ],
+  "requests": [
+    {
+      "path": "data/enterprise/requests/2026-12-21-domain-graph-runtime.md",
+      "title": "Route the client runtime's cross-domain imports through contract/",
+      "result": "admitted",
+      "ticket": "T-0045",
+      "department": {
+        "key": "request-2026-12-21-domain-graph-runtime",
+        "seat": "program-departments-goal-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 213910,
+        "seconds": 55,
+        "refused": []
+      }
+    },
+    {
+      "path": "data/enterprise/requests/2026-12-21-domain-graph-ui-conversation.md",
+      "title": "Route ui-conversation's cross-domain imports through contract/",
+      "result": "admitted",
+      "ticket": "T-0046",
+      "department": {
+        "key": "request-2026-12-21-domain-graph-ui-conversation",
+        "seat": "program-departments-schedule-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 169851,
+        "seconds": 52,
+        "refused": []
+      }
+    }
+  ],
+  "coordinators": [],
+  "admitted": [
+    "T-0045",
+    "T-0046"
+  ],
+  "sessions": [
+    "program-a2560e0bea41bbb5633bc3b076887b9dabb3fc495e3b67f32e295c3632930375",
+    "program-a2560e0bea41bbb5633bc3b076887b9dabb3fc495e3b67f32e295c3632930375-request-2026-12-21-domain-graph-runtime",
+    "program-a2560e0bea41bbb5633bc3b076887b9dabb3fc495e3b67f32e295c3632930375-request-2026-12-21-domain-graph-ui-conversation",
+    "program-a2560e0bea41bbb5633bc3b076887b9dabb3fc495e3b67f32e295c3632930375-~0040integration"
+  ],
+  "masked": {
+    "email": 8
+  }
+}

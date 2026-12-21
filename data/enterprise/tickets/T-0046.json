@@ -1,0 +1,24 @@
+{
+  "id": "T-0046",
+  "title": "Move ui-conversation chat/tool-node-reader.ts into contract/ so skeleton/ApprovalPanel and DetailsPanel stop importing the chat domain",
+  "division": "program-departments",
+  "seat": "program-departments-client-coordinator",
+  "kind": "chore",
+  "source": {
+    "path": "data/enterprise/requests/2026-12-21-domain-graph-ui-conversation.md",
+    "anchor": "# Route ui-conversation's cross-domain imports through contract/"
+  },
+  "task": "Problem: `pnpm run verify-client-domain-graph` reports cross-domain imports in ui-conversation, among them packages/client/ui-conversation/src/client/skeleton/ApprovalPanel.tsx:19 (`import { rootToolCall } from '../chat/tool-node-reader.ts'`) and skeleton/DetailsPanel.tsx:14 (`import { findToolCall } from '../chat/tool-node-reader.ts'`), reported as 'domain \"skeleton\" imports sibling domain \"chat\" (route shared API through contract/)'. Required: `git mv` packages/client/ui-conversation/src/client/chat/tool-node-reader.ts to src/client/contract/tool-node-reader.ts (its only importers are those two skeleton files; it already imports only ../contract/chat-nodes.ts and runtime), fix its relative import to './chat-nodes.ts', and point both skeleton files at '../contract/tool-node-reader.ts'. No behaviour change; keep exports rootToolCall and findToolCall and their JSDoc unchanged. This is the first step of the request: the remaining violations stay listed for later tickets: skeleton/ContextMeter.tsx -> chat/StatsLine.tsx (contextOccupancy, formatTokens), skeleton/InputBar.tsx -> input/decorations.ts, conversation-nodes/turn-tail.ts -> chat/turn-metrics.ts, input/hub.ts -> queue/store.ts, queue/store.ts -> input/contract.ts, contract/slots.ts -> input/blocks.ts and input/contract.ts, and service.ts -> input/blocks.ts and input/contract.ts. Constraints: the domain graph rule says shared API is routed through contract/; do not add imports from contract/ into other domains. Do not touch other files, other packages, tests' expectations, or the remaining listed violations.",
+  "scope": [
+    "packages/client/ui-conversation/"
+  ],
+  "acceptance": [
+    { "id": "reader-in-contract", "run": "test -f packages/client/ui-conversation/src/client/contract/tool-node-reader.ts && ! test -f packages/client/ui-conversation/src/client/chat/tool-node-reader.ts" },
+    { "id": "skeleton-no-chat-reader", "run": "! grep -q 'chat/tool-node-reader' packages/client/ui-conversation/src/client/skeleton/ApprovalPanel.tsx packages/client/ui-conversation/src/client/skeleton/DetailsPanel.tsx" },
+    { "id": "skeleton-uses-contract-reader", "run": "grep -q 'contract/tool-node-reader.ts' packages/client/ui-conversation/src/client/skeleton/ApprovalPanel.tsx && grep -q 'contract/tool-node-reader.ts' packages/client/ui-conversation/src/client/skeleton/DetailsPanel.tsx" },
+    { "id": "coverage", "run": "pnpm exec vitest run packages/client/ui-conversation/ --coverage --coverage.include='packages/client/ui-conversation/src/**/*.ts'" },
+    { "id": "typecheck", "run": "pnpm run typecheck" }
+  ],
+  "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
+  "priority": 0
+}
