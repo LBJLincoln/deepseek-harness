@@ -1,0 +1,7 @@
+# Give each Proving Ground cell its own git boundary
+
+A bench cell's `git` commands must not reach the harness repository.
+
+Bench cells run under `.proving-ground/runs/<run>/cell-*` inside the harness checkout, and a cell holds no `.git` of its own, so git's repository discovery walks up to the harness repository. In the 2026-12-20 nightly run's cell directory `.proving-ground/runs/h3-baseline-sonnet-t5-20261220T225132Z/cell-1ebzQO`, `git rev-parse --show-toplevel` prints `/home/user/deepseek-harness` and `git rev-parse --abbrev-ref HEAD` prints `claude/coding-agent-harness-u9l4gt`. A model in a cell that runs `git status`, `git diff` or `git log` therefore reads the harness repository's state and history, and `git status` tries to refresh the harness index (it takes `.git/index.lock`). With the shell confined to the cell workspace those writes are refused; on a night whose stamp reads `isolation: none`, `git add`, `git commit` or `git stash` in a cell would change the harness checkout that the nightly routine then commits and pushes. The cell's session read barrier denies the run directory and `/root/.dsh/verification` but not the harness checkout.
+
+Make git discovery stop at the cell: for example, set `GIT_CEILING_DIRECTORIES` to the run directory in every cell's shell and subprocess environment, or create the run root outside the checkout. Add a test that `git rev-parse --show-toplevel` run through a cell's shell fails with "not a git repository" (or names the cell when the task itself initialises one) and does not name the harness repository.
