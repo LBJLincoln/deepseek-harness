@@ -1,17 +1,17 @@
 {
   "window": {
-    "since": "2026-12-20T09:55:04.891Z",
-    "until": "2026-12-21T09:55:04.891Z"
+    "since": "2026-12-20T11:16:30.805Z",
+    "until": "2026-12-21T11:16:30.805Z"
   },
   "head": {
-    "commit": "0216a68c1945c08d895c5814a3e45fb09a134e4b",
-    "committedAt": "2026-12-21T09:52:42.000Z"
+    "commit": "d791754e01d53910bbc136e70f7120785d91b3d8",
+    "committedAt": "2026-12-21T11:13:14.000Z"
   },
   "cycles": {
-    "count": 9,
-    "recorded": 8,
+    "count": 10,
+    "recorded": 9,
     "gitOnly": 1,
-    "clean": 8,
+    "clean": 9,
     "failed": 0,
     "failedByStep": {},
     "list": [
@@ -324,12 +324,51 @@
             "fail": 1,
             "error": 0
           },
-          "recordOnRemote": "unknown"
+          "recordOnRemote": true
         }
       },
       {
         "cycle": "cycle-20261221T091300Z",
         "startedAt": "2026-12-21T09:13:00.000Z",
+        "source": "record",
+        "outcome": "clean",
+        "startedBy": {
+          "by": "scheduler",
+          "basis": "the cycle record"
+        },
+        "commits": [
+          {
+            "commit": "e0292b6dbd21eee1841c8e9bd9df1af40586bf7a",
+            "carries": "intake"
+          },
+          {
+            "commit": "3409776e3b09753afce15e44e28795de5813a046",
+            "carries": "functions, roster and deck"
+          }
+        ],
+        "record": {
+          "endedAt": "2026-12-21T09:56:47.268Z",
+          "firstFailure": null,
+          "failedSteps": [],
+          "shifts": [
+            "091531-5a88"
+          ],
+          "tickets": {
+            "shipped": 2,
+            "rejected": 0,
+            "halted": 0
+          },
+          "functions": {
+            "pass": 16,
+            "fail": 1,
+            "error": 0
+          },
+          "recordOnRemote": "unknown"
+        }
+      },
+      {
+        "cycle": "cycle-20261221T101300Z",
+        "startedAt": "2026-12-21T10:13:00.000Z",
         "source": "git",
         "outcome": "unknown",
         "startedBy": {
@@ -338,7 +377,7 @@
         },
         "commits": [
           {
-            "commit": "e0292b6dbd21eee1841c8e9bd9df1af40586bf7a",
+            "commit": "b5b98f24e216d70dc55a9140b748c557ab730f2e",
             "carries": "intake"
           }
         ]
@@ -453,12 +492,24 @@
         "halted": 0
       },
       "evidence": "data/enterprise/shifts/2026-12-21-091531-5a88"
+    },
+    {
+      "shift": "101307-4c6b",
+      "startedAt": "2026-12-21T10:13:08.840Z",
+      "source": "record",
+      "outcome": "program released",
+      "tickets": {
+        "shipped": 2,
+        "rejected": 0,
+        "halted": 0
+      },
+      "evidence": "data/enterprise/shifts/2026-12-21-101307-4c6b"
     }
   ],
   "tickets": {
-    "lines": 18,
+    "lines": 20,
     "byStatus": {
-      "shipped": 15,
+      "shipped": 17,
       "rejected": 1,
       "halted": 2
     },
@@ -472,8 +523,8 @@
       },
       {
         "division": "governance",
-        "lines": 1,
-        "shipped": 0,
+        "lines": 2,
+        "shipped": 1,
         "rejected": 0,
         "halted": 1
       },
@@ -493,14 +544,14 @@
       },
       {
         "division": "program-departments",
-        "lines": 5,
-        "shipped": 5,
+        "lines": 6,
+        "shipped": 6,
         "rejected": 0,
         "halted": 0
       }
     ],
     "reviews": {
-      "approved": 15,
+      "approved": 17,
       "rejected": 1,
       "notReached": 2
     },
@@ -624,6 +675,22 @@
         "commit": "7a0dccd45eea605a83b82db3ea56872f0b1e620b",
         "at": "2026-12-21T09:52:41.670Z",
         "shift": "091531-5a88"
+      },
+      {
+        "ticket": "T-0034",
+        "division": "program-departments",
+        "seat": "program-departments-client-coordinator",
+        "commit": "995cfbff8ee74d6cd2d7b817ca10550d82b80b8b",
+        "at": "2026-12-21T11:13:13.562Z",
+        "shift": "101307-4c6b"
+      },
+      {
+        "ticket": "T-0035",
+        "division": "governance",
+        "seat": "governance-vendoring-policy-standard-author",
+        "commit": "4b18f20fb07ddb34734f3975cf255663f4893cf0",
+        "at": "2026-12-21T11:13:13.562Z",
+        "shift": "101307-4c6b"
       }
     ]
   },
@@ -663,6 +730,20 @@
       ],
       "divisions": [
         "curation-data"
+      ],
+      "ci": {
+        "basis": "none",
+        "superseded": []
+      },
+      "verdict": "no run"
+    },
+    {
+      "commit": "4b18f20fb07ddb34734f3975cf255663f4893cf0",
+      "tickets": [
+        "T-0035"
+      ],
+      "divisions": [
+        "governance"
       ],
       "ci": {
         "basis": "none",
@@ -747,6 +828,20 @@
       ],
       "divisions": [
         "harness-core"
+      ],
+      "ci": {
+        "basis": "none",
+        "superseded": []
+      },
+      "verdict": "no run"
+    },
+    {
+      "commit": "995cfbff8ee74d6cd2d7b817ca10550d82b80b8b",
+      "tickets": [
+        "T-0034"
+      ],
+      "divisions": [
+        "program-departments"
       ],
       "ci": {
         "basis": "none",
@@ -840,18 +935,18 @@
     }
   ],
   "seats": {
-    "at": "2026-12-21T09:55:04.891Z",
+    "at": "2026-12-21T11:16:30.805Z",
     "defined": 147,
-    "occupied": 76,
-    "active": 34,
+    "occupied": 77,
+    "active": 35,
     "work": {
       "occupied": {
-        "model": 47,
+        "model": 48,
         "check": 22,
         "halted": 7
       },
       "active": {
-        "model": 16,
+        "model": 17,
         "check": 16,
         "halted": 2
       }
@@ -957,10 +1052,10 @@
         "id": "governance",
         "name": "Governance",
         "defined": 8,
-        "occupied": 3,
-        "active": 1,
+        "occupied": 4,
+        "active": 2,
         "work": {
-          "model": 0,
+          "model": 1,
           "check": 0,
           "halted": 1
         }
@@ -980,17 +1075,17 @@
     ]
   },
   "functions": {
-    "lines": 151,
+    "lines": 167,
     "byDivision": [
       {
         "division": "curation-data",
-        "pass": 9,
+        "pass": 10,
         "fail": 0,
         "error": 0
       },
       {
         "division": "observatory",
-        "pass": 9,
+        "pass": 10,
         "fail": 0,
         "error": 0
       },
@@ -1002,8 +1097,8 @@
       },
       {
         "division": "verification",
-        "pass": 117,
-        "fail": 9,
+        "pass": 130,
+        "fail": 10,
         "error": 0
       }
     ]
@@ -1012,9 +1107,9 @@
     {
       "covers": "ticket lines: the engine's count for each ticket a shift worked, its department's and its review's sessions",
       "source": "data/enterprise/ledger.jsonl",
-      "items": 18,
-      "tokens": 6168652,
-      "seconds": 7606
+      "items": 20,
+      "tokens": 6584321,
+      "seconds": 9052
     },
     {
       "covers": "intake coordinators: each coordinator department an intake ran, as its intake record counts it",
@@ -1040,14 +1135,14 @@
     {
       "covers": "recorded sessions under data/enterprise/shifts whose newest event falls in the window: the tokens their usage events state, and their model time",
       "source": "data/enterprise/shifts",
-      "items": 48,
-      "tokens": 6168652,
-      "seconds": 1053.5,
+      "items": 54,
+      "tokens": 6584321,
+      "seconds": 1134.8,
       "breakdown": {
-        "input": 776,
-        "output": 119023,
-        "cacheRead": 5344688,
-        "cacheWrite": 704165,
+        "input": 840,
+        "output": 127656,
+        "cacheRead": 5676801,
+        "cacheWrite": 779024,
         "reasoning": 0
       }
     },
@@ -1068,22 +1163,22 @@
     {
       "covers": "function lines: the seconds each seat's gate, verdict read or fold took; no model is called",
       "source": "data/enterprise/ledger.jsonl",
-      "items": 151,
+      "items": 167,
       "tokens": null,
-      "seconds": 1418.2
+      "seconds": 1538.4
     },
     {
       "covers": "recorded cycles: each one's wall time from its start to its record",
       "source": "data/enterprise/cycles/*.json",
-      "items": 8,
+      "items": 9,
       "tokens": null,
-      "seconds": 13941
+      "seconds": 16568
     }
   ],
-  "headline": "Pilot, 2026-12-20T09:55:04.891Z to 2026-12-21T09:55:04.891Z: 9 cycles started (8 clean, 0 failed, 1 without a record); 9 shifts (9 recorded); 18 ticket lines (15 shipped, 1 rejected, 2 halted); reviews 15 approved, 1 rejected, 2 not reached; 15 tickets shipped in 15 commits, Branch CI 15 no run; 151 function runs (142 pass, 9 fail, 0 error).",
+  "headline": "Pilot, 2026-12-20T11:16:30.805Z to 2026-12-21T11:16:30.805Z: 10 cycles started (9 clean, 0 failed, 1 without a record); 10 shifts (10 recorded); 20 ticket lines (17 shipped, 1 rejected, 2 halted); reviews 17 approved, 1 rejected, 2 not reached; 17 tickets shipped in 17 commits, Branch CI 17 no run; 167 function runs (157 pass, 10 fail, 0 error).",
   "unknowns": [
-    "1 cycle is seen only in git history (cycle-20261221T091300Z): its steps, outcome and ledger lines are unknown",
-    "whether cycle-20261221T081300Z's record reached the remote branch is unknown until a later cycle's record states it",
-    "who started cycle-20261221T091300Z is unknown: the cycle has no record"
+    "1 cycle is seen only in git history (cycle-20261221T101300Z): its steps, outcome and ledger lines are unknown",
+    "whether cycle-20261221T091300Z's record reached the remote branch is unknown until a later cycle's record states it",
+    "who started cycle-20261221T101300Z is unknown: the cycle has no record"
   ]
 }

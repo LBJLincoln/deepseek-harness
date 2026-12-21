@@ -1,28 +1,28 @@
 {
-  "asOf": "2026-12-21T09:55:04.891Z",
+  "asOf": "2026-12-21T11:16:30.805Z",
   "window": {
-    "since": "2026-12-20T09:55:04.891Z",
-    "until": "2026-12-21T09:55:04.891Z"
+    "since": "2026-12-20T11:16:30.805Z",
+    "until": "2026-12-21T11:16:30.805Z"
   },
   "counts": {
     "defined": 147,
-    "occupied": 76,
-    "active": 34,
+    "occupied": 77,
+    "active": 35,
     "work": {
       "occupied": {
-        "model": 47,
+        "model": 48,
         "check": 22,
         "halted": 7
       },
       "active": {
-        "model": 16,
+        "model": 17,
         "check": 16,
         "halted": 2
       }
     }
   },
   "outcomes": {
-    "shipped": 15,
+    "shipped": 17,
     "notShipped": 1,
     "haltedBeforeModel": 2,
     "programs": [
@@ -33,9 +33,9 @@
       }
     ],
     "checks": {
-      "runs": 144,
-      "pass": 135,
-      "fail": 9,
+      "runs": 160,
+      "pass": 150,
+      "fail": 10,
       "error": 0
     }
   },
@@ -140,10 +140,10 @@
       "id": "governance",
       "name": "Governance",
       "defined": 8,
-      "occupied": 3,
-      "active": 1,
+      "occupied": 4,
+      "active": 2,
       "work": {
-        "model": 0,
+        "model": 1,
         "check": 0,
         "halted": 1
       }
@@ -163,20 +163,6 @@
   ],
   "tickets": {
     "queued": [
-      {
-        "ticket": "T-0034",
-        "seat": "program-departments-client-coordinator",
-        "division": "program-departments",
-        "status": "queued",
-        "title": "List the four shipped client packages the client/ group README omits"
-      },
-      {
-        "ticket": "T-0035",
-        "seat": "governance-vendoring-policy-standard-author",
-        "division": "governance",
-        "status": "queued",
-        "title": "State in vendor/README.md that vendored versions follow the release sequence, not upstream"
-      },
       {
         "ticket": "T-0036",
         "seat": "knowledge-record-browser-gif-skill-keeper",
@@ -207,6 +193,42 @@
       }
     ],
     "shipped": [
+      {
+        "ticket": "T-0034",
+        "seat": "program-departments-client-coordinator",
+        "division": "program-departments",
+        "status": "shipped",
+        "at": "2026-12-21T11:13:13.562Z",
+        "shift": "101307-4c6b",
+        "commit": "995cfbff8ee74d6cd2d7b817ca10550d82b80b8b",
+        "reason": "approved and assembled",
+        "review": {
+          "verdict": "approve",
+          "sessionId": "review-t-0034-1b1541e1"
+        },
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
+      {
+        "ticket": "T-0035",
+        "seat": "governance-vendoring-policy-standard-author",
+        "division": "governance",
+        "status": "shipped",
+        "at": "2026-12-21T11:13:13.562Z",
+        "shift": "101307-4c6b",
+        "commit": "4b18f20fb07ddb34734f3975cf255663f4893cf0",
+        "reason": "approved and assembled",
+        "review": {
+          "verdict": "approve",
+          "sessionId": "review-t-0035-6a35d45c"
+        },
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
       {
         "ticket": "T-0048",
         "seat": "curation-data-fixture-curator",
@@ -519,6 +541,262 @@
     ]
   },
   "functions": [
+    {
+      "type": "function",
+      "at": "2026-12-21T11:16:27.241Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "curation-data-scorekeeper",
+      "division": "curation-data",
+      "function": "scoreboard",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/scoreboard.json"
+      },
+      "seconds": 4.5
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:16:27.228Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "observatory-session-stats-observer",
+      "division": "observatory",
+      "function": "session-stats",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/telemetry.json"
+      },
+      "seconds": 4.5
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:16:18.035Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-mermaid",
+      "division": "verification",
+      "function": "verify-mermaid",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-mermaid.log"
+      },
+      "seconds": 16.8
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:16:01.186Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-md-wrap",
+      "division": "verification",
+      "function": "verify-md-wrap",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-md-wrap.log"
+      },
+      "seconds": 10
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:15:51.233Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-md-links",
+      "division": "verification",
+      "function": "verify-md-links",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-md-links.log"
+      },
+      "seconds": 15.8
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:15:35.446Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-export-jsdoc",
+      "division": "verification",
+      "function": "verify-export-jsdoc",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-export-jsdoc.log"
+      },
+      "seconds": 5.8
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:15:29.666Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-dsh-package-licenses",
+      "division": "verification",
+      "function": "verify-dsh-package-licenses",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-dsh-package-licenses.log"
+      },
+      "seconds": 0.7
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:15:29.007Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-doc-site-fragments",
+      "division": "verification",
+      "function": "verify-doc-site-fragments",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-doc-site-fragments.log"
+      },
+      "seconds": 50.2
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:14:38.854Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-doc-refs",
+      "division": "verification",
+      "function": "verify-doc-refs",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-doc-refs.log"
+      },
+      "seconds": 2.3
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:14:36.565Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-doc-budgets",
+      "division": "verification",
+      "function": "verify-doc-budgets",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-doc-budgets.log"
+      },
+      "seconds": 1
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:14:35.544Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-cordis-config",
+      "division": "verification",
+      "function": "verify-cordis-config",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-cordis-config.log"
+      },
+      "seconds": 3.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:14:31.916Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-config-source-ownership",
+      "division": "verification",
+      "function": "verify-config-source-ownership",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-config-source-ownership.log"
+      },
+      "seconds": 0.9
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:14:31.049Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-client-domain-graph",
+      "division": "verification",
+      "function": "verify-client-domain-graph",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "fail",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-client-domain-graph.log"
+      },
+      "seconds": 0.8
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:14:30.297Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-archived-agent-notes",
+      "division": "verification",
+      "function": "verify-archived-agent-notes",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-archived-agent-notes.log"
+      },
+      "seconds": 1.1
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:14:29.233Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-agent-note-format",
+      "division": "verification",
+      "function": "verify-agent-note-format",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-agent-note-format.log"
+      },
+      "seconds": 0.9
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T11:14:28.367Z",
+      "shift": "cycle-20261221T101300Z",
+      "seat": "verification-verify-agent-note-classification",
+      "division": "verification",
+      "function": "verify-agent-note-classification",
+      "target": {
+        "commit": "d791754e01d53910bbc136e70f7120785d91b3d8"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T101300Z/verification-verify-agent-note-classification.log"
+      },
+      "seconds": 1.3
+    },
     {
       "type": "function",
       "at": "2026-12-21T09:55:01.899Z",
@@ -2938,6 +3216,28 @@
   ],
   "shipped": [
     {
+      "commit": "995cfbff8ee74d6cd2d7b817ca10550d82b80b8b",
+      "at": "2026-12-21T11:13:13.562Z",
+      "tickets": [
+        "T-0034"
+      ],
+      "seats": [
+        "program-departments-client-coordinator"
+      ],
+      "verdicts": []
+    },
+    {
+      "commit": "4b18f20fb07ddb34734f3975cf255663f4893cf0",
+      "at": "2026-12-21T11:13:13.562Z",
+      "tickets": [
+        "T-0035"
+      ],
+      "seats": [
+        "governance-vendoring-policy-standard-author"
+      ],
+      "verdicts": []
+    },
+    {
       "commit": "1e174819f1b997f67ef7f8dace6e001531e483c7",
       "at": "2026-12-21T09:52:41.670Z",
       "tickets": [
@@ -3024,36 +3324,40 @@
         "program-departments-client-coordinator"
       ],
       "verdicts": []
-    },
-    {
-      "commit": "ed0ad65af4a724ac0ee28c9c0b950e042fe12f73",
-      "at": "2026-12-21T05:32:49.199Z",
-      "tickets": [
-        "T-0044"
-      ],
-      "seats": [
-        "program-departments-client-coordinator"
-      ],
-      "verdicts": []
-    },
-    {
-      "commit": "315249a01d366ee1843a164f39b6fc6195d304b7",
-      "at": "2026-12-21T05:32:49.199Z",
-      "tickets": [
-        "T-0010"
-      ],
-      "seats": [
-        "harness-core-llm-deepseek-steward"
-      ],
-      "verdicts": []
     }
   ],
   "reviews": {
-    "approved": 30,
+    "approved": 32,
     "rejected": 2,
-    "reviewerRecorded": 24,
+    "reviewerRecorded": 26,
     "overturned": 1,
     "reviews": [
+      {
+        "ticket": "T-0034",
+        "seat": "program-departments-client-coordinator",
+        "division": "program-departments",
+        "shift": "101307-4c6b",
+        "at": "2026-12-21T11:13:13.562Z",
+        "verdict": "approve",
+        "sessionId": "review-t-0034-1b1541e1",
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
+      {
+        "ticket": "T-0035",
+        "seat": "governance-vendoring-policy-standard-author",
+        "division": "governance",
+        "shift": "101307-4c6b",
+        "at": "2026-12-21T11:13:13.562Z",
+        "verdict": "approve",
+        "sessionId": "review-t-0035-6a35d45c",
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
       {
         "ticket": "T-0048",
         "seat": "curation-data-fixture-curator",
@@ -3442,9 +3746,9 @@
     ]
   },
   "ledger": {
-    "lines": 488,
-    "tickets": 48,
-    "functions": 440,
+    "lines": 506,
+    "tickets": 50,
+    "functions": 456,
     "skipped": 0
   }
 }
