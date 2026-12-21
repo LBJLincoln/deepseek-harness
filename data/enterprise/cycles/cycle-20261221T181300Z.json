@@ -1,0 +1,73 @@
+{
+  "cycle": "cycle-20261221T181300Z",
+  "startedAt": "2026-12-21T18:13:00.000Z",
+  "endedAt": "2026-12-21T18:42:17.586Z",
+  "startedBy": "scheduler",
+  "commits": {
+    "start": "48d614150416a67c8babf8791935e5f36aa94e04",
+    "pulled": "8b4f80a449c4f0a03f91a1fc64e77d80f224ab50",
+    "end": "01b43230401cc10c6a463e85592c22962e7264d9"
+  },
+  "steps": [
+    {
+      "name": "pull",
+      "exit": 0,
+      "at": "2026-12-21T18:13:01.000Z"
+    },
+    {
+      "name": "intake",
+      "exit": 0,
+      "at": "2026-12-21T18:15:13.000Z"
+    },
+    {
+      "name": "intake-push",
+      "exit": 0,
+      "at": "2026-12-21T18:15:17.000Z"
+    },
+    {
+      "name": "shift",
+      "exit": 0,
+      "at": "2026-12-21T18:38:31.000Z"
+    },
+    {
+      "name": "pull-after-shift",
+      "exit": 1,
+      "at": "2026-12-21T18:38:32.000Z"
+    },
+    {
+      "name": "functions",
+      "exit": 0,
+      "at": "2026-12-21T18:40:03.000Z"
+    },
+    {
+      "name": "roster",
+      "exit": 0,
+      "at": "2026-12-21T18:40:06.000Z"
+    },
+    {
+      "name": "publish",
+      "exit": 0,
+      "at": "2026-12-21T18:42:16.000Z"
+    }
+  ],
+  "shifts": [],
+  "tickets": {
+    "shipped": 0,
+    "rejected": 0,
+    "halted": 0
+  },
+  "functions": {
+    "pass": 17,
+    "fail": 1,
+    "error": 0
+  },
+  "unreadable": 0,
+  "firstFailure": {
+    "step": "pull-after-shift",
+    "exit": 1
+  },
+  "previous": {
+    "cycle": "cycle-20261221T161300Z",
+    "recordOnRemote": true
+  }
+}
