@@ -1,0 +1,5 @@
+# Route ui-conversation's cross-domain imports through contract/
+
+`verify-client-domain-graph` reports twelve violations in `ui-conversation` (log `data/enterprise/functions/cycle-20261221T051300Z/verification-verify-client-domain-graph.log`): `skeleton/ApprovalPanel.tsx`, `skeleton/DetailsPanel.tsx` and `skeleton/ContextMeter.tsx` import `chat/tool-node-reader.ts` and `chat/StatsLine.tsx`; `skeleton/InputBar.tsx` imports `input/decorations.ts`; `conversation-nodes/turn-tail.ts` imports `chat/turn-metrics.ts`; `input/hub.ts` and `queue/store.ts` import each other's domains; `contract/slots.ts` imports `input/blocks.ts` and `input/contract.ts`; and the top-level `service.ts` imports `input/blocks.ts` and `input/contract.ts`.
+
+Move the shared types and readers that several domains use into `contract/` and import them from there, without changing behaviour. Done when `pnpm run verify-client-domain-graph` lists no `ui-conversation` file and the package's tests pass. If the change is too large for one ticket, ship the `skeleton/` imports first and leave the rest listed in the ticket.
