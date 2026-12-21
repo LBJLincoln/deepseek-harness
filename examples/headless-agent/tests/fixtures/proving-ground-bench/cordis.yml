@@ -59,12 +59,16 @@
 
 # A cell reads its own workspace and nothing above it: the runner registers the
 # run directory — the cells' shared parent, which also holds the plan and the
-# run log — as a denied root for the length of each run, and the barrier grants
-# the cell's own workspace beneath it. The claim stays `none` because the E2
-# candidate arm delegates to the product, which runs outside every fence this
-# process installs.
+# run log — as a denied root for the length of each run, `read-barrier-checkout` denies
+# the harness checkout the runs root sits in, and the barrier grants the cell's
+# own workspace beneath both. The claim stays `none` because the E2 candidate
+# arm delegates to the product, which runs outside every fence this process
+# installs.
 - id: read-barrier
   name: '@deepseek-ai/dsh-read-barrier'
+
+- id: read-barrier-checkout
+  name: './read-barrier-checkout.ts'
 
 - id: fs-read-barrier
   name: '@deepseek-ai/dsh-fs-read-barrier'
