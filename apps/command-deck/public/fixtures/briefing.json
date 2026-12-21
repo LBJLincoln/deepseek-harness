@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "asOf": "2026-12-21T02:48:03.693Z",
+  "asOf": "2026-12-21T03:55:17.337Z",
   "repository": {
     "name": "LBJLincoln/deepseek-harness",
     "branch": "claude/coding-agent-harness-u9l4gt",
@@ -26,7 +26,7 @@
       }
     },
     "seats.occupied": {
-      "value": 66,
+      "value": 68,
       "source": {
         "paths": [
           "data/enterprise/roster.json"
@@ -35,16 +35,16 @@
       }
     },
     "seats.active": {
-      "value": 23,
+      "value": 25,
       "source": {
         "paths": [
           "data/enterprise/roster.json"
         ],
-        "computation": "counts.active: seats whose newest deliverable falls in the 24 hours ending at the roster's stamp, 2026-12-21T02:48:03.693Z."
+        "computation": "counts.active: seats whose newest deliverable falls in the 24 hours ending at the roster's stamp, 2026-12-21T03:55:17.337Z."
       }
     },
     "roster.stamp": {
-      "value": "2026-12-21T02:48:03.693Z",
+      "value": "2026-12-21T03:55:17.337Z",
       "source": {
         "paths": [
           "data/enterprise/roster.json"
@@ -63,7 +63,7 @@
       }
     },
     "tickets.open": {
-      "value": 28,
+      "value": 26,
       "source": {
         "paths": [
           "data/enterprise/tickets",
@@ -73,7 +73,7 @@
       }
     },
     "tickets.shipped": {
-      "value": 14,
+      "value": 16,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl"
@@ -100,7 +100,7 @@
       }
     },
     "shifts.count": {
-      "value": 15,
+      "value": 16,
       "source": {
         "paths": [
           "data/enterprise/shifts"
@@ -109,7 +109,7 @@
       }
     },
     "ledger.lines": {
-      "value": 357,
+      "value": 375,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl"
@@ -118,7 +118,7 @@
       }
     },
     "ledger.functionLines": {
-      "value": 323,
+      "value": 339,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl"
@@ -208,7 +208,7 @@
       }
     },
     "reviews.approved": {
-      "value": 18,
+      "value": 20,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl"
@@ -226,7 +226,7 @@
       }
     },
     "reviews.reviewerRecorded": {
-      "value": 12,
+      "value": 14,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl"
@@ -263,7 +263,7 @@
       }
     },
     "pilot.cycles": {
-      "value": 16,
+      "value": 17,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl",
@@ -278,7 +278,7 @@
       }
     },
     "pilot.schedulerCycles": {
-      "value": 14,
+      "value": 15,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl",
@@ -308,7 +308,7 @@
       }
     },
     "pilot.schedulerShipped": {
-      "value": 11,
+      "value": 13,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl",
@@ -363,7 +363,7 @@
       }
     },
     "economics.shiftSeconds": {
-      "value": 3095,
+      "value": 3015,
       "source": {
         "paths": [
           "data/enterprise/shifts/2026-09-28-182951-78a6/manifest.json",
@@ -373,13 +373,14 @@
           "data/enterprise/shifts/2026-09-29-161311-58c9/manifest.json",
           "data/enterprise/shifts/2026-09-29-221307-dd9a/manifest.json",
           "data/enterprise/shifts/2026-12-21-011509-d34d/manifest.json",
-          "data/enterprise/shifts/2026-12-21-021507-2d1a/manifest.json"
+          "data/enterprise/shifts/2026-12-21-021507-2d1a/manifest.json",
+          "data/enterprise/shifts/2026-12-21-031306-58c3/manifest.json"
         ],
-        "computation": "Mean of endedAt minus startedAt over the 8 shift records that shipped a ticket: from the clone to the push."
+        "computation": "Mean of endedAt minus startedAt over the 9 shift records that shipped a ticket: from the clone to the push."
       }
     },
     "economics.shippingShifts": {
-      "value": 8,
+      "value": 9,
       "source": {
         "paths": [
           "data/enterprise/shifts"
@@ -388,21 +389,21 @@
       }
     },
     "economics.tokensPerShipped": {
-      "value": 588662,
+      "value": 548353,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl"
         ],
-        "computation": "Mean of the tokens field over the 14 shipped tickets' lines: department and review model tokens."
+        "computation": "Mean of the tokens field over the 16 shipped tickets' lines: department and review model tokens."
       }
     },
     "economics.secondsPerShipped": {
-      "value": 900,
+      "value": 867,
       "source": {
         "paths": [
           "data/enterprise/ledger.jsonl"
         ],
-        "computation": "Mean of the seconds field over the 14 shipped tickets' lines: department and review time."
+        "computation": "Mean of the seconds field over the 16 shipped tickets' lines: department and review time."
       }
     },
     "economics.currency": {
@@ -470,7 +471,7 @@
       }
     },
     "shifts.redacted": {
-      "value": 108,
+      "value": 120,
       "source": {
         "paths": [
           "data/enterprise/shifts"
@@ -620,8 +621,8 @@
         "name": "Harness Core",
         "purpose": "Stewards the product API spine: session, prompt assembly, tools, agent, the agent loop, LLM routing, and subagent delegation.",
         "defined": 24,
-        "occupied": 13,
-        "active": 2
+        "occupied": 14,
+        "active": 3
       },
       {
         "id": "proving-ground",
@@ -676,8 +677,8 @@
         "name": "Knowledge",
         "purpose": "Keeps the repository's reusable skills current and discoverable.",
         "defined": 11,
-        "occupied": 2,
-        "active": 0
+        "occupied": 3,
+        "active": 1
       },
       {
         "id": "governance",
@@ -1997,6 +1998,110 @@
             "computation": "The Branch CI runs of claude/coding-agent-harness-u9l4gt: the earliest run whose commit contains ec3b46541 (git merge-base --is-ancestor), the run on the shift's base commit, and the earliest successful run containing it; failed gates read from each failed job's log."
           }
         }
+      },
+      {
+        "ticket": "T-0004",
+        "title": "Stop exporting DEFAULT_MAX_PARALLEL_TOOL_CALLS from the agent-loop package root",
+        "seat": "harness-core-agent-loop-steward",
+        "seatName": "Agent Loop Steward",
+        "division": "harness-core",
+        "shift": "031306-58c3",
+        "at": "2026-12-21T03:52:46.684Z",
+        "commit": "8a15f0aaadabc055e69225409c6aefc617d4a3a6",
+        "base": "bdb3a266ab16b4e74c379f74baf572d26027f757",
+        "model": "Claude Code sonnet",
+        "checks": {
+          "passed": 8,
+          "total": 8,
+          "ids": [
+            "export-gone",
+            "coverage",
+            "typecheck",
+            "engine-committed",
+            "engine-scope",
+            "engine-whitespace",
+            "engine-lint",
+            "engine-documentation"
+          ]
+        },
+        "review": "approve",
+        "reviewToolCalls": 0,
+        "tokens": 358572,
+        "seconds": 692,
+        "ci": {
+          "value": {
+            "exact": null,
+            "carrying": null,
+            "base": null,
+            "firstGreen": null,
+            "verdict": null,
+            "introduced": [],
+            "preExisting": []
+          },
+          "source": {
+            "paths": [
+              "data/enterprise/ledger.jsonl",
+              "data/enterprise/shifts"
+            ],
+            "urls": [
+              "https://github.com/LBJLincoln/deepseek-harness/actions/workflows/branch-ci.yml"
+            ],
+            "computation": "The Branch CI runs of claude/coding-agent-harness-u9l4gt: the earliest run whose commit contains 8a15f0aaa (git merge-base --is-ancestor), the run on the shift's base commit, and the earliest successful run containing it; failed gates read from each failed job's log."
+          }
+        }
+      },
+      {
+        "ticket": "T-0030",
+        "title": "Name the archive verifier's focused test in the archive-agent-notes skill",
+        "seat": "knowledge-dsh-archive-agent-notes-skill-keeper",
+        "seatName": "Dsh Archive Agent Notes Skill Keeper",
+        "division": "knowledge",
+        "shift": "031306-58c3",
+        "at": "2026-12-21T03:52:46.684Z",
+        "commit": "8c13c85b1d3394995c6a24fb00080b09987ab9cf",
+        "base": "bdb3a266ab16b4e74c379f74baf572d26027f757",
+        "model": "Claude Code sonnet",
+        "checks": {
+          "passed": 10,
+          "total": 10,
+          "ids": [
+            "focused-test-named",
+            "focused-test-passes",
+            "coverage",
+            "typecheck",
+            "doc-sync",
+            "engine-committed",
+            "engine-scope",
+            "engine-whitespace",
+            "engine-lint",
+            "engine-documentation"
+          ]
+        },
+        "review": "approve",
+        "reviewToolCalls": 0,
+        "tokens": 173810,
+        "seconds": 579,
+        "ci": {
+          "value": {
+            "exact": null,
+            "carrying": null,
+            "base": null,
+            "firstGreen": null,
+            "verdict": null,
+            "introduced": [],
+            "preExisting": []
+          },
+          "source": {
+            "paths": [
+              "data/enterprise/ledger.jsonl",
+              "data/enterprise/shifts"
+            ],
+            "urls": [
+              "https://github.com/LBJLincoln/deepseek-harness/actions/workflows/branch-ci.yml"
+            ],
+            "computation": "The Branch CI runs of claude/coding-agent-harness-u9l4gt: the earliest run whose commit contains 8c13c85b1 (git merge-base --is-ancestor), the run on the shift's base commit, and the earliest successful run containing it; failed gates read from each failed job's log."
+          }
+        }
       }
     ],
     "source": {
@@ -2257,6 +2362,24 @@
         "reason": null,
         "redacted": 12,
         "seconds": 1879
+      },
+      {
+        "shift": "031306-58c3",
+        "dir": "data/enterprise/shifts/2026-12-21-031306-58c3",
+        "type": "result",
+        "startedAt": "2026-12-21T03:13:06.795Z",
+        "endedAt": "2026-12-21T03:52:46.684Z",
+        "tickets": [
+          "T-0004",
+          "T-0030"
+        ],
+        "shipped": [
+          "T-0004",
+          "T-0030"
+        ],
+        "reason": null,
+        "redacted": 12,
+        "seconds": 2380
       }
     ],
     "source": {
@@ -3406,7 +3529,7 @@
         "kind": "cycle",
         "startedAt": "2026-12-21T02:13:00.000Z",
         "startedBy": "scheduler",
-        "basis": "The captured scheduler log announced the slot 2026-12-21T02:13:00.000Z, and this is the first cycle to start at or after it.",
+        "basis": "Its cycle record states scheduler: the cycle script records scheduler when scripts/enterprise-scheduler.sh is its parent process, and operator otherwise.",
         "shifts": [
           "021507-2d1a"
         ],
@@ -3440,13 +3563,82 @@
             "name": "intake-push",
             "exit": 0,
             "at": "2026-12-21T02:15:06.000Z"
+          },
+          {
+            "name": "shift",
+            "exit": 0,
+            "at": "2026-12-21T02:46:38.000Z"
+          },
+          {
+            "name": "pull-after-shift",
+            "exit": 0,
+            "at": "2026-12-21T02:46:39.000Z"
+          },
+          {
+            "name": "functions",
+            "exit": 0,
+            "at": "2026-12-21T02:48:01.000Z"
+          },
+          {
+            "name": "roster",
+            "exit": 0,
+            "at": "2026-12-21T02:48:03.000Z"
+          },
+          {
+            "name": "publish",
+            "exit": 0,
+            "at": "2026-12-21T02:48:52.000Z"
+          }
+        ],
+        "finished": true,
+        "paths": [
+          "data/enterprise/ledger.jsonl",
+          "data/enterprise/shifts/2026-12-21-021507-2d1a",
+          "data/enterprise/cycles/cycle-20261221T021300Z.json",
+          "data/transcripts/live/enterprise-cycles/2026-12-21/enterprise-cycles_cycle-20261221T021300Z.log-50b507ce6a",
+          "data/transcripts/live/enterprise-cycles/2026-09-28/enterprise-cycles_scheduler.log-3a345e4a9b"
+        ]
+      },
+      {
+        "id": "cycle-20261221T031300Z",
+        "kind": "cycle",
+        "startedAt": "2026-12-21T03:13:00.000Z",
+        "startedBy": "scheduler",
+        "basis": "The captured scheduler log announced the slot 2026-12-21T03:13:00.000Z, and this is the first cycle to start at or after it.",
+        "shifts": [
+          "031306-58c3"
+        ],
+        "attempted": 2,
+        "shipped": [
+          "T-0004",
+          "T-0030"
+        ],
+        "completedBy": [],
+        "failed": [],
+        "lost": 0,
+        "tokens": 532382,
+        "steps": [
+          {
+            "name": "pull",
+            "exit": 0,
+            "at": "2026-12-21T03:13:01.000Z"
+          },
+          {
+            "name": "intake",
+            "exit": 0,
+            "at": "2026-12-21T03:13:02.000Z"
+          },
+          {
+            "name": "intake-push",
+            "exit": 0,
+            "at": "2026-12-21T03:13:05.000Z"
           }
         ],
         "finished": false,
         "paths": [
           "data/enterprise/ledger.jsonl",
-          "data/enterprise/shifts/2026-12-21-021507-2d1a",
-          "data/transcripts/live/enterprise-cycles/2026-12-21/enterprise-cycles_cycle-20261221T021300Z.log-50b507ce6a",
+          "data/enterprise/shifts/2026-12-21-031306-58c3",
+          "data/transcripts/live/enterprise-cycles/2026-12-21/enterprise-cycles_cycle-20261221T031300Z.log-e32acc6eda",
           "data/transcripts/live/enterprise-cycles/2026-09-28/enterprise-cycles_scheduler.log-3a345e4a9b"
         ]
       }
@@ -5956,7 +6148,7 @@
         },
         {
           "family": "shifts",
-          "sessions": 65,
+          "sessions": 71,
           "withTerms": 0
         },
         {
@@ -6266,6 +6458,24 @@
           "form": "decision"
         },
         {
+          "run": "031306-58c3",
+          "record": "shift",
+          "transition": "spec-freeze",
+          "principal": "daliesk-enterprise-shift",
+          "kind": "machine",
+          "at": null,
+          "form": "decision"
+        },
+        {
+          "run": "031306-58c3",
+          "record": "shift",
+          "transition": "release",
+          "principal": "daliesk-enterprise-shift",
+          "kind": "machine",
+          "at": null,
+          "form": "decision"
+        },
+        {
           "run": "011302-34e9",
           "record": "intake",
           "transition": "spec-freeze",
@@ -6364,6 +6574,11 @@
         },
         {
           "shift": "021507-2d1a",
+          "reviews": 2,
+          "toolCalls": 0
+        },
+        {
+          "shift": "031306-58c3",
           "reviews": 2,
           "toolCalls": 0
         }
@@ -6758,6 +6973,46 @@
           "shipped": "ec3b465417e6a0e444154e108bffd650653a8e31",
           "overturnedBy": null,
           "followUps": []
+        },
+        {
+          "ticket": "T-0004",
+          "shift": "031306-58c3",
+          "at": "2026-12-21T03:52:46.684Z",
+          "verdict": "approve",
+          "sessionId": "review-t-0004-dfe62d0a",
+          "reviewer": {
+            "route": "claude-code",
+            "model": "sonnet"
+          },
+          "requested": {
+            "route": "claude-code",
+            "model": "sonnet"
+          },
+          "toolCalls": 0,
+          "recordedIn": "ledger",
+          "shipped": "8a15f0aaadabc055e69225409c6aefc617d4a3a6",
+          "overturnedBy": null,
+          "followUps": []
+        },
+        {
+          "ticket": "T-0030",
+          "shift": "031306-58c3",
+          "at": "2026-12-21T03:52:46.684Z",
+          "verdict": "approve",
+          "sessionId": "review-t-0030-f9f82712",
+          "reviewer": {
+            "route": "claude-code",
+            "model": "sonnet"
+          },
+          "requested": {
+            "route": "claude-code",
+            "model": "sonnet"
+          },
+          "toolCalls": 0,
+          "recordedIn": "ledger",
+          "shipped": "8c13c85b1d3394995c6a24fb00080b09987ab9cf",
+          "overturnedBy": null,
+          "followUps": []
         }
       ],
       "source": {
@@ -6841,6 +7096,16 @@
           "ticket": "T-0043",
           "tokens": 805607,
           "seconds": 810
+        },
+        {
+          "ticket": "T-0004",
+          "tokens": 358572,
+          "seconds": 692
+        },
+        {
+          "ticket": "T-0030",
+          "tokens": 173810,
+          "seconds": 579
         }
       ],
       "source": {
@@ -6872,39 +7137,39 @@
     },
     {
       "path": "data/enterprise/cycles",
-      "files": 12,
-      "bytes": 17144,
-      "sha256": "41bf33067cdaa758693c5edfad9a0c30c6f90df09e2479d897d6cfa9c384d14a"
+      "files": 13,
+      "bytes": 18570,
+      "sha256": "5b023db331bcc2959fc9e8925783a7941857b78629631fe03565ddebb2fb46a8"
     },
     {
       "path": "data/enterprise/intake",
-      "files": 27,
-      "bytes": 1490051,
-      "sha256": "c1d0b81fc08a27ce71eee62e5fd22a0b871785a348bdf1d52f64f0106a983a69"
+      "files": 28,
+      "bytes": 1490314,
+      "sha256": "024c92900f2fa8bb5bc0892afec79d6c9f8e9e6f2f5aaaef9a7a8ec89b85efff"
     },
     {
       "path": "data/enterprise/ledger.jsonl",
       "files": 1,
-      "bytes": 172795,
-      "sha256": "b47499983706d0479a2568d59859f294c0b6ca458f079e943a7eb166227fe5a1"
+      "bytes": 181164,
+      "sha256": "5020b29d6ad83cd982939f474bd84c810e8a635d9776f97c6ea6b30f65a1c3cd"
     },
     {
       "path": "data/enterprise/roster.json",
       "files": 1,
-      "bytes": 135251,
-      "sha256": "e81551e5e1dc018dd10a695ea146cbfa4895a9b98870b66502b92c329d5e3707"
+      "bytes": 135501,
+      "sha256": "803ea45357f893c5218ad9e3bffc071e26ac6a3b9ca42d31a6b949606de5fcdc"
     },
     {
       "path": "data/enterprise/shift-starts.jsonl",
       "files": 1,
-      "bytes": 2433,
-      "sha256": "6da949f6e79a75dbdbd52ff21c46ad7e3751db56646c75fb77b31061e3567ca7"
+      "bytes": 2635,
+      "sha256": "200e7e0dac12fa426d9ffda5f0289715e37739d68399980742b8011599865ccd"
     },
     {
       "path": "data/enterprise/shifts",
-      "files": 95,
-      "bytes": 7742320,
-      "sha256": "f35724dcf9899e9550fe49105175edf570c16b4fa4b2c225acf01b4568dd7d43"
+      "files": 103,
+      "bytes": 8189608,
+      "sha256": "cb78a9fb34335118ac3e3d576636806034da58c7495686b282b6b117a6ea3234"
     },
     {
       "path": "data/enterprise/tickets",
@@ -6926,9 +7191,9 @@
     },
     {
       "path": "data/transcripts/live/enterprise-cycles",
-      "files": 57,
-      "bytes": 79116,
-      "sha256": "fc538a51ab46c8afb141c80e7b9c3f1c9cf479caa218336e7943ffbdfbd84431"
+      "files": 60,
+      "bytes": 84064,
+      "sha256": "31a814b3bb15464cbd8d24b01573a107c0e15c12f341d3875b6df4515fc3293b"
     },
     {
       "path": "examples/headless-agent/tests/fixtures/proving-ground-bench/environments",

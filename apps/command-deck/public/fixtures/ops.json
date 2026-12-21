@@ -1,89 +1,89 @@
 {
   "schema": 2,
-  "generatedAt": "2026-12-21T02:48:11.157Z",
+  "generatedAt": "2026-12-21T03:55:29.337Z",
   "producer": "cycle",
   "window": {
-    "since": "2026-12-20T02:48:11.157Z",
-    "until": "2026-12-21T02:48:11.157Z"
+    "since": "2026-12-20T03:55:29.337Z",
+    "until": "2026-12-21T03:55:29.337Z"
   },
   "sources": [
     {
       "id": "roster",
       "state": "ok",
       "detail": "147 seats in 10 divisions",
-      "asOf": "2026-12-21T02:48:03.693Z"
+      "asOf": "2026-12-21T03:55:17.337Z"
     },
     {
       "id": "ledger",
       "state": "ok",
-      "detail": "357 lines",
-      "asOf": "2026-12-21T02:46:39.827Z"
+      "detail": "375 lines",
+      "asOf": "2026-12-21T03:53:02.811Z"
     },
     {
       "id": "tickets",
       "state": "ok",
       "detail": "43 tickets in the queue",
-      "asOf": "2026-12-21T02:46:39.827Z"
+      "asOf": "2026-12-21T03:53:02.811Z"
     },
     {
       "id": "cycle-logs",
       "state": "ok",
-      "detail": "2 cycle logs in <home>/enterprise-cycles",
-      "asOf": "2026-12-21T02:48:11.157Z"
+      "detail": "3 cycle logs in <home>/enterprise-cycles",
+      "asOf": "2026-12-21T03:55:29.337Z"
     },
     {
       "id": "cycle-history",
       "state": "ok",
-      "detail": "2 cycles committed to the branch and 1 cycle records in the window",
-      "asOf": "2026-12-21T02:46:39.827Z"
+      "detail": "3 cycles committed to the branch and 2 cycle records in the window",
+      "asOf": "2026-12-21T03:53:02.811Z"
     },
     {
       "id": "scheduler",
       "state": "ok",
       "detail": "scheduler runs (pid 1932)",
-      "asOf": "2026-12-21T02:48:11.157Z"
+      "asOf": "2026-12-21T03:55:29.337Z"
     },
     {
       "id": "shifts",
       "state": "ok",
-      "detail": "2 scratch runs; 10 sessions, 0 working",
-      "asOf": "2026-12-21T02:48:11.157Z"
+      "detail": "3 scratch runs; 15 sessions, 0 working",
+      "asOf": "2026-12-21T03:55:29.337Z"
     },
     {
       "id": "department-transcripts",
       "state": "ok",
       "detail": "no working department to match a transcript to",
-      "asOf": "2026-12-21T02:48:11.157Z"
+      "asOf": "2026-12-21T03:55:29.337Z"
     },
     {
       "id": "operator-agents",
       "state": "ok",
       "detail": "not published: the operator's own sessions are not enterprise agents",
-      "asOf": "2026-12-21T02:48:11.157Z"
+      "asOf": "2026-12-21T03:55:29.337Z"
     },
     {
       "id": "bench",
       "state": "ok",
       "detail": "no bench loop runs; 0 live runs, 16 cells, 1 records in the window",
-      "asOf": "2026-12-21T02:48:11.157Z"
+      "asOf": "2026-12-21T03:55:29.337Z"
     },
     {
       "id": "ci",
       "state": "ok",
       "detail": "50 Branch CI runs read 0 s ago",
-      "asOf": "2026-12-21T02:48:11.157Z"
+      "asOf": "2026-12-21T03:55:29.337Z"
     },
     {
       "id": "host",
       "state": "ok",
       "detail": "1 filesystem",
-      "asOf": "2026-12-21T02:48:11.157Z"
+      "asOf": "2026-12-21T03:55:29.337Z"
     },
     {
       "id": "requests",
       "state": "ok",
       "detail": "2 owner requests, 0 open",
-      "asOf": "2026-12-21T02:46:39.827Z"
+      "asOf": "2026-12-21T03:53:02.811Z"
     }
   ],
   "heartbeats": [
@@ -91,44 +91,44 @@
       "id": "scheduler",
       "label": "Cycle scheduler",
       "state": "alive",
-      "lastRunAt": "2026-12-21T02:13:00.000Z",
+      "lastRunAt": "2026-12-21T03:13:00.000Z",
       "everySeconds": 7200,
-      "detail": "pid 1932; last ran 35 minutes ago"
+      "detail": "pid 1932; last ran 42 minutes ago"
     },
     {
       "id": "transcript-capture",
       "label": "Transcript capture",
       "state": "alive",
-      "lastRunAt": "2026-12-21T02:39:56.000Z",
+      "lastRunAt": "2026-12-21T03:54:58.000Z",
       "everySeconds": 300,
-      "detail": "pid 1240; last ran 8 minutes ago; pushed 09234304b; its newest round did not push: the push lock dsh-push.lock is busy; this round captures and commits locally and pushes nothing",
+      "detail": "pid 1240; last ran 31 s ago; pushed 4c8956b0b",
       "lastPush": {
-        "at": "2026-12-21T02:39:56.000Z",
-        "commit": "09234304b"
+        "at": "2026-12-21T03:54:58.000Z",
+        "commit": "4c8956b0b"
       }
     },
     {
       "id": "ops-loop",
       "label": "Operations loop",
       "state": "alive",
-      "lastRunAt": "2026-12-21T02:48:05.715Z",
+      "lastRunAt": "2026-12-21T03:55:22.247Z",
       "everySeconds": 15,
-      "detail": "pid 1251; last ran 5 s ago"
+      "detail": "pid 1251; last ran 7 s ago"
     }
   ],
   "agents": [
     {
-      "id": "cycle:cycle-20261221T021300Z",
+      "id": "cycle:cycle-20261221T031300Z",
       "kind": "cycle-step",
-      "label": "cycle-20261221T021300Z · publish",
+      "label": "cycle-20261221T031300Z · publish",
       "doing": "running the cycle's publish step",
-      "startedAt": "2026-12-21T02:48:03.000Z",
-      "lastEventAt": "2026-12-21T02:48:11.119Z",
-      "run": "cycle-20261221T021300Z",
+      "startedAt": "2026-12-21T03:55:17.000Z",
+      "lastEventAt": "2026-12-21T03:55:29.199Z",
+      "run": "cycle-20261221T031300Z",
       "evidence": {
-        "label": "cycle-20261221T021300Z"
+        "label": "cycle-20261221T031300Z"
       },
-      "elapsedSeconds": 8,
+      "elapsedSeconds": 12,
       "idleSeconds": 0,
       "state": "working"
     }
@@ -404,16 +404,16 @@
   "big": {
     "seats": {
       "defined": 147,
-      "occupied": 66,
-      "activeToday": 23,
+      "occupied": 68,
+      "activeToday": 25,
       "workingNow": 0,
       "divisions": [
         {
           "id": "harness-core",
           "name": "Harness Core",
           "defined": 24,
-          "occupied": 13,
-          "activeToday": 2,
+          "occupied": 14,
+          "activeToday": 3,
           "workingNow": 0
         },
         {
@@ -468,8 +468,8 @@
           "id": "knowledge",
           "name": "Knowledge",
           "defined": 11,
-          "occupied": 2,
-          "activeToday": 0,
+          "occupied": 3,
+          "activeToday": 1,
           "workingNow": 0
         },
         {
@@ -491,26 +491,18 @@
       ]
     },
     "tickets": {
-      "queued": 15,
+      "queued": 13,
       "halted": 13,
-      "shipped": 3,
+      "shipped": 5,
       "rejected": 1
     },
     "cycles": {
-      "last24h": 2,
-      "lastStartedAt": "2026-12-21T02:13:00.000Z",
-      "running": "cycle-20261221T021300Z"
+      "last24h": 3,
+      "lastStartedAt": "2026-12-21T03:13:00.000Z",
+      "running": "cycle-20261221T031300Z"
     },
     "throughput": {
       "hours": [
-        {
-          "hour": "2026-12-20T03:00:00.000Z",
-          "shipped": 0,
-          "rejected": 0,
-          "halted": 0,
-          "functions": 0,
-          "runs": 0
-        },
         {
           "hour": "2026-12-20T04:00:00.000Z",
           "shipped": 0,
@@ -693,13 +685,37 @@
           "rejected": 1,
           "halted": 0,
           "functions": 17,
-          "runs": 31
+          "runs": 33
+        },
+        {
+          "hour": "2026-12-21T03:00:00.000Z",
+          "shipped": 2,
+          "rejected": 0,
+          "halted": 0,
+          "functions": 16,
+          "runs": 29
         }
       ],
-      "shippedPerHour": 0.13,
-      "deliverablesPerHour": 1.58
+      "shippedPerHour": 0.21,
+      "deliverablesPerHour": 2.33
     },
     "shipped": [
+      {
+        "commit": "8a15f0aaadabc055e69225409c6aefc617d4a3a6",
+        "at": "2026-12-21T03:52:46.684Z",
+        "tickets": [
+          "T-0004"
+        ],
+        "ci": "no-run"
+      },
+      {
+        "commit": "8c13c85b1d3394995c6a24fb00080b09987ab9cf",
+        "at": "2026-12-21T03:52:46.684Z",
+        "tickets": [
+          "T-0030"
+        ],
+        "ci": "no-run"
+      },
       {
         "commit": "ec3b465417e6a0e444154e108bffd650653a8e31",
         "at": "2026-12-21T02:46:27.671Z",
@@ -773,29 +789,29 @@
         "ci": "fail",
         "url": "https://github.com/LBJLincoln/deepseek-harness/actions/runs/36576432474",
         "ciCommit": "74a8101c1d4b506871f1611b10f897bd3b922b2d"
-      },
-      {
-        "commit": "e086cb101806019afe126869b15e67c765c62333",
-        "at": "2026-09-29T13:37:07.184Z",
-        "tickets": [
-          "T-0003"
-        ],
-        "ci": "fail",
-        "url": "https://github.com/LBJLincoln/deepseek-harness/actions/runs/36576432474",
-        "ciCommit": "74a8101c1d4b506871f1611b10f897bd3b922b2d"
-      },
-      {
-        "commit": "b157e090863512134630d246d52d7c7167fde50a",
-        "at": "2026-09-29T11:06:39.783Z",
-        "tickets": [
-          "T-0020"
-        ],
-        "ci": "pass",
-        "url": "https://github.com/LBJLincoln/deepseek-harness/actions/runs/36567474943",
-        "ciCommit": "c16c37768f44497cac3e237ac5530d619ff65f94"
       }
     ],
     "shippedTickets": [
+      {
+        "ticket": "T-0004",
+        "title": "Stop exporting DEFAULT_MAX_PARALLEL_TOOL_CALLS from the agent-loop package root",
+        "seat": "harness-core-agent-loop-steward",
+        "division": "harness-core",
+        "shift": "031306-58c3",
+        "at": "2026-12-21T03:52:46.684Z",
+        "commit": "8a15f0aaadabc055e69225409c6aefc617d4a3a6",
+        "ci": "no-run"
+      },
+      {
+        "ticket": "T-0030",
+        "title": "Name the archive verifier's focused test in the archive-agent-notes skill",
+        "seat": "knowledge-dsh-archive-agent-notes-skill-keeper",
+        "division": "knowledge",
+        "shift": "031306-58c3",
+        "at": "2026-12-21T03:52:46.684Z",
+        "commit": "8c13c85b1d3394995c6a24fb00080b09987ab9cf",
+        "ci": "no-run"
+      },
       {
         "ticket": "T-0043",
         "title": "Block a goal whose rounds keep compacting without tool or assistant progress",
@@ -885,31 +901,6 @@
         "ci": "fail",
         "url": "https://github.com/LBJLincoln/deepseek-harness/actions/runs/36576432474",
         "ciCommit": "74a8101c1d4b506871f1611b10f897bd3b922b2d"
-      },
-      {
-        "ticket": "T-0003",
-        "title": "saveSelection() warns when no settings provider can retain the selection",
-        "seat": "harness-core-agent-default-model-steward",
-        "division": "harness-core",
-        "shift": "121310-3eae",
-        "at": "2026-09-29T13:37:07.184Z",
-        "commit": "e086cb101806019afe126869b15e67c765c62333",
-        "ci": "fail",
-        "url": "https://github.com/LBJLincoln/deepseek-harness/actions/runs/36576432474",
-        "ciCommit": "74a8101c1d4b506871f1611b10f897bd3b922b2d"
-      },
-      {
-        "ticket": "T-0020",
-        "title": "Self-skip the subagent search-permission cwd test when the process runs as root",
-        "seat": "harness-core-subagent-steward",
-        "division": "harness-core",
-        "shift": "101309-c95c",
-        "at": "2026-09-29T11:06:39.783Z",
-        "commit": "b157e090863512134630d246d52d7c7167fde50a",
-        "ci": "pass",
-        "url": "https://github.com/LBJLincoln/deepseek-harness/actions/runs/36567474943",
-        "ciCommit": "c16c37768f44497cac3e237ac5530d619ff65f94",
-        "recordedBy": "supervisor"
       }
     ],
     "ci": {
@@ -926,10 +917,10 @@
       "disks": [
         {
           "mount": "/",
-          "usedPct": 72.2
+          "usedPct": 81.4
         }
       ],
-      "memoryAvailablePct": 91.7,
+      "memoryAvailablePct": 83.5,
       "swapUsedPct": 0
     }
   },
@@ -952,8 +943,8 @@
       "id": "harness-core-agent-loop-steward",
       "name": "Agent Loop Steward",
       "division": "harness-core",
-      "occupied": false,
-      "activeToday": false
+      "occupied": true,
+      "activeToday": true
     },
     {
       "id": "harness-core-agent-tool-presentation-steward",
@@ -1792,8 +1783,8 @@
       "id": "knowledge-dsh-archive-agent-notes-skill-keeper",
       "name": "Dsh Archive Agent Notes Skill Keeper",
       "division": "knowledge",
-      "occupied": false,
-      "activeToday": false
+      "occupied": true,
+      "activeToday": true
     },
     {
       "id": "knowledge-dsh-code-review-skill-keeper",
@@ -2682,188 +2673,554 @@
       "kind": "cycle-step",
       "label": "20261221T021300Z publish",
       "startedAt": "2026-12-21T02:48:03.000Z",
+      "endedAt": "2026-12-21T02:48:52.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T021300Z:record",
+      "kind": "cycle-step",
+      "label": "20261221T021300Z record",
+      "startedAt": "2026-12-21T02:48:52.000Z",
+      "endedAt": "2026-12-21T02:48:53.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T021300Z:push",
+      "kind": "cycle-step",
+      "label": "20261221T021300Z push",
+      "startedAt": "2026-12-21T02:48:53.000Z",
+      "endedAt": "2026-12-21T02:48:55.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T031300Z:pull",
+      "kind": "cycle-step",
+      "label": "20261221T031300Z pull",
+      "startedAt": "2026-12-21T03:13:00.000Z",
+      "endedAt": "2026-12-21T03:13:01.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T031300Z:intake",
+      "kind": "cycle-step",
+      "label": "20261221T031300Z intake",
+      "startedAt": "2026-12-21T03:13:01.000Z",
+      "endedAt": "2026-12-21T03:13:02.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T031300Z:intake-push",
+      "kind": "cycle-step",
+      "label": "20261221T031300Z intake-push",
+      "startedAt": "2026-12-21T03:13:02.000Z",
+      "endedAt": "2026-12-21T03:13:05.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T031300Z:shift",
+      "kind": "cycle-step",
+      "label": "20261221T031300Z shift",
+      "startedAt": "2026-12-21T03:13:05.000Z",
+      "endedAt": "2026-12-21T03:53:01.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "session:program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f-t-0004",
+      "kind": "department",
+      "label": "T-0004 · Agent Loop Steward",
+      "seat": "harness-core-agent-loop-steward",
+      "division": "harness-core",
+      "startedAt": "2026-12-21T03:14:25.545Z",
+      "endedAt": "2026-12-21T03:25:46.451Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "session:program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f-t-0030",
+      "kind": "department",
+      "label": "T-0030 · Dsh Archive Agent Notes Skill Keeper",
+      "seat": "knowledge-dsh-archive-agent-notes-skill-keeper",
+      "division": "knowledge",
+      "startedAt": "2026-12-21T03:25:46.473Z",
+      "endedAt": "2026-12-21T03:35:17.581Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "session:program-c6985eddc3381a4171f9d2e1d866de65af4a0708b3537927793bbcb6b358c41f-@integration",
+      "kind": "department",
+      "label": "integration",
+      "startedAt": "2026-12-21T03:35:21.095Z",
+      "endedAt": "2026-12-21T03:41:01.150Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "session:review-t-0004-dfe62d0a",
+      "kind": "reviewer",
+      "label": "review of T-0004",
+      "startedAt": "2026-12-21T03:41:01.267Z",
+      "endedAt": "2026-12-21T03:41:11.926Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "session:review-t-0030-f9f82712",
+      "kind": "reviewer",
+      "label": "review of T-0030",
+      "startedAt": "2026-12-21T03:41:11.947Z",
+      "endedAt": "2026-12-21T03:41:20.336Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T031300Z:pull-after-shift",
+      "kind": "cycle-step",
+      "label": "20261221T031300Z pull-after-shift",
+      "startedAt": "2026-12-21T03:53:01.000Z",
+      "endedAt": "2026-12-21T03:53:02.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T031300Z:functions",
+      "kind": "cycle-step",
+      "label": "20261221T031300Z functions",
+      "startedAt": "2026-12-21T03:53:02.000Z",
+      "endedAt": "2026-12-21T03:55:12.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:360",
+      "kind": "function-gate",
+      "label": "verify-agent-note-classification · Agent Note Classification Verifier",
+      "seat": "verification-verify-agent-note-classification",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:04.790Z",
+      "endedAt": "2026-12-21T03:53:05.790Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:361",
+      "kind": "function-gate",
+      "label": "verify-agent-note-format · Agent Note Format Verifier",
+      "seat": "verification-verify-agent-note-format",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:05.789Z",
+      "endedAt": "2026-12-21T03:53:06.689Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:362",
+      "kind": "function-gate",
+      "label": "verify-archived-agent-notes · Archived Agent Notes Verifier",
+      "seat": "verification-verify-archived-agent-notes",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:06.707Z",
+      "endedAt": "2026-12-21T03:53:07.607Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:363",
+      "kind": "function-gate",
+      "label": "verify-client-domain-graph · Client Domain Graph Verifier",
+      "seat": "verification-verify-client-domain-graph",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:07.655Z",
+      "endedAt": "2026-12-21T03:53:08.455Z",
+      "outcome": "failed"
+    },
+    {
+      "id": "ledger:364",
+      "kind": "function-gate",
+      "label": "verify-config-source-ownership · Config Source Ownership Verifier",
+      "seat": "verification-verify-config-source-ownership",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:08.458Z",
+      "endedAt": "2026-12-21T03:53:09.258Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:365",
+      "kind": "function-gate",
+      "label": "verify-cordis-config · Cordis Config Verifier",
+      "seat": "verification-verify-cordis-config",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:09.296Z",
+      "endedAt": "2026-12-21T03:53:12.696Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:366",
+      "kind": "function-gate",
+      "label": "verify-doc-budgets · Doc Budgets Verifier",
+      "seat": "verification-verify-doc-budgets",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:12.652Z",
+      "endedAt": "2026-12-21T03:53:13.452Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:367",
+      "kind": "function-gate",
+      "label": "verify-doc-refs · Doc Refs Verifier",
+      "seat": "verification-verify-doc-refs",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:13.449Z",
+      "endedAt": "2026-12-21T03:53:15.149Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:368",
+      "kind": "function-gate",
+      "label": "verify-doc-site-fragments · Doc Site Fragments Verifier",
+      "seat": "verification-verify-doc-site-fragments",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:53:15.165Z",
+      "endedAt": "2026-12-21T03:54:04.065Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:369",
+      "kind": "function-gate",
+      "label": "verify-dsh-package-licenses · Dsh Package Licenses Verifier",
+      "seat": "verification-verify-dsh-package-licenses",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:54:04.042Z",
+      "endedAt": "2026-12-21T03:54:04.942Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:370",
+      "kind": "function-gate",
+      "label": "verify-export-jsdoc · Export Jsdoc Verifier",
+      "seat": "verification-verify-export-jsdoc",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:54:04.964Z",
+      "endedAt": "2026-12-21T03:54:13.464Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:371",
+      "kind": "function-gate",
+      "label": "verify-md-links · Md Links Verifier",
+      "seat": "verification-verify-md-links",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:54:13.488Z",
+      "endedAt": "2026-12-21T03:54:32.688Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:372",
+      "kind": "function-gate",
+      "label": "verify-md-wrap · Md Wrap Verifier",
+      "seat": "verification-verify-md-wrap",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:54:32.715Z",
+      "endedAt": "2026-12-21T03:54:44.315Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:373",
+      "kind": "function-gate",
+      "label": "verify-mermaid · Mermaid Verifier",
+      "seat": "verification-verify-mermaid",
+      "division": "verification",
+      "startedAt": "2026-12-21T03:54:44.267Z",
+      "endedAt": "2026-12-21T03:55:02.167Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:374",
+      "kind": "function-gate",
+      "label": "session-stats · Session Stats Observer",
+      "seat": "observatory-session-stats-observer",
+      "division": "observatory",
+      "startedAt": "2026-12-21T03:55:06.755Z",
+      "endedAt": "2026-12-21T03:55:12.855Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "ledger:375",
+      "kind": "function-gate",
+      "label": "scoreboard · Usage Scorekeeper",
+      "seat": "curation-data-scorekeeper",
+      "division": "curation-data",
+      "startedAt": "2026-12-21T03:55:06.770Z",
+      "endedAt": "2026-12-21T03:55:12.870Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T031300Z:roster",
+      "kind": "cycle-step",
+      "label": "20261221T031300Z roster",
+      "startedAt": "2026-12-21T03:55:12.000Z",
+      "endedAt": "2026-12-21T03:55:17.000Z",
+      "outcome": "ok"
+    },
+    {
+      "id": "cycle:cycle-20261221T031300Z:publish",
+      "kind": "cycle-step",
+      "label": "20261221T031300Z publish",
+      "startedAt": "2026-12-21T03:55:17.000Z",
       "outcome": "running"
     }
   ],
   "activity": [
     {
-      "ts": 1797821187671,
-      "seq": 340,
+      "ts": 1797825166684,
+      "seq": 358,
       "sessionId": "ledger",
-      "agentId": "program-departments-goal-coordinator",
+      "agentId": "harness-core-agent-loop-steward",
       "kind": "merge",
-      "label": "T-0043 shipped"
+      "label": "T-0004 shipped"
     },
     {
-      "ts": 1797821187671,
-      "seq": 341,
+      "ts": 1797825166684,
+      "seq": 359,
       "sessionId": "ledger",
-      "agentId": "harness-core-agent-steward",
-      "kind": "refusal",
-      "label": "T-0002 rejected"
+      "agentId": "knowledge-dsh-archive-agent-notes-skill-keeper",
+      "kind": "merge",
+      "label": "T-0030 shipped"
     },
     {
-      "ts": 1797821198000,
+      "ts": 1797825181000,
       "seq": 4,
-      "sessionId": "cycle:cycle-20261221T021300Z",
+      "sessionId": "cycle:cycle-20261221T031300Z",
       "kind": "step",
       "label": "shift exit=0"
     },
     {
-      "ts": 1797821199000,
+      "ts": 1797825182000,
       "seq": 5,
-      "sessionId": "cycle:cycle-20261221T021300Z",
+      "sessionId": "cycle:cycle-20261221T031300Z",
       "kind": "step",
       "label": "pull-after-shift exit=0"
     },
     {
-      "ts": 1797821201557,
-      "seq": 342,
+      "ts": 1797825185790,
+      "seq": 360,
       "sessionId": "ledger",
       "agentId": "verification-verify-agent-note-classification",
       "kind": "certificate",
       "label": "verify-agent-note-classification pass"
     },
     {
-      "ts": 1797821202159,
-      "seq": 343,
+      "ts": 1797825186689,
+      "seq": 361,
       "sessionId": "ledger",
       "agentId": "verification-verify-agent-note-format",
       "kind": "certificate",
       "label": "verify-agent-note-format pass"
     },
     {
-      "ts": 1797821202728,
-      "seq": 344,
+      "ts": 1797825187607,
+      "seq": 362,
       "sessionId": "ledger",
       "agentId": "verification-verify-archived-agent-notes",
       "kind": "certificate",
       "label": "verify-archived-agent-notes pass"
     },
     {
-      "ts": 1797821203304,
-      "seq": 345,
+      "ts": 1797825188455,
+      "seq": 363,
       "sessionId": "ledger",
       "agentId": "verification-verify-client-domain-graph",
       "kind": "refusal",
       "label": "verify-client-domain-graph fail"
     },
     {
-      "ts": 1797821203849,
-      "seq": 346,
+      "ts": 1797825189258,
+      "seq": 364,
       "sessionId": "ledger",
       "agentId": "verification-verify-config-source-ownership",
       "kind": "certificate",
       "label": "verify-config-source-ownership pass"
     },
     {
-      "ts": 1797821206000,
-      "seq": 347,
+      "ts": 1797825192696,
+      "seq": 365,
       "sessionId": "ledger",
       "agentId": "verification-verify-cordis-config",
       "kind": "certificate",
       "label": "verify-cordis-config pass"
     },
     {
-      "ts": 1797821206500,
-      "seq": 348,
+      "ts": 1797825193452,
+      "seq": 366,
       "sessionId": "ledger",
       "agentId": "verification-verify-doc-budgets",
       "kind": "certificate",
       "label": "verify-doc-budgets pass"
     },
     {
-      "ts": 1797821207521,
-      "seq": 349,
+      "ts": 1797825195149,
+      "seq": 367,
       "sessionId": "ledger",
       "agentId": "verification-verify-doc-refs",
       "kind": "certificate",
       "label": "verify-doc-refs pass"
     },
     {
-      "ts": 1797821238589,
-      "seq": 350,
+      "ts": 1797825244065,
+      "seq": 368,
       "sessionId": "ledger",
       "agentId": "verification-verify-doc-site-fragments",
       "kind": "certificate",
       "label": "verify-doc-site-fragments pass"
     },
     {
-      "ts": 1797821239162,
-      "seq": 351,
+      "ts": 1797825244942,
+      "seq": 369,
       "sessionId": "ledger",
       "agentId": "verification-verify-dsh-package-licenses",
       "kind": "certificate",
       "label": "verify-dsh-package-licenses pass"
     },
     {
-      "ts": 1797821243915,
-      "seq": 352,
+      "ts": 1797825253464,
+      "seq": 370,
       "sessionId": "ledger",
       "agentId": "verification-verify-export-jsdoc",
       "kind": "certificate",
       "label": "verify-export-jsdoc pass"
     },
     {
-      "ts": 1797821254619,
-      "seq": 353,
+      "ts": 1797825272688,
+      "seq": 371,
       "sessionId": "ledger",
       "agentId": "verification-verify-md-links",
       "kind": "certificate",
       "label": "verify-md-links pass"
     },
     {
-      "ts": 1797821261730,
-      "seq": 354,
+      "ts": 1797825284315,
+      "seq": 372,
       "sessionId": "ledger",
       "agentId": "verification-verify-md-wrap",
       "kind": "certificate",
       "label": "verify-md-wrap pass"
     },
     {
-      "ts": 1797821272124,
-      "seq": 355,
+      "ts": 1797825302167,
+      "seq": 373,
       "sessionId": "ledger",
       "agentId": "verification-verify-mermaid",
       "kind": "certificate",
       "label": "verify-mermaid pass"
     },
     {
-      "ts": 1797821280989,
-      "seq": 356,
+      "ts": 1797825312000,
+      "seq": 6,
+      "sessionId": "cycle:cycle-20261221T031300Z",
+      "kind": "step",
+      "label": "functions exit=0"
+    },
+    {
+      "ts": 1797825312855,
+      "seq": 374,
       "sessionId": "ledger",
       "agentId": "observatory-session-stats-observer",
       "kind": "certificate",
       "label": "session-stats pass"
     },
     {
-      "ts": 1797821280999,
-      "seq": 357,
+      "ts": 1797825312870,
+      "seq": 375,
       "sessionId": "ledger",
       "agentId": "curation-data-scorekeeper",
       "kind": "certificate",
       "label": "scoreboard pass"
     },
     {
-      "ts": 1797821281000,
-      "seq": 6,
-      "sessionId": "cycle:cycle-20261221T021300Z",
-      "kind": "step",
-      "label": "functions exit=0"
-    },
-    {
-      "ts": 1797821283000,
+      "ts": 1797825317000,
       "seq": 7,
-      "sessionId": "cycle:cycle-20261221T021300Z",
+      "sessionId": "cycle:cycle-20261221T031300Z",
       "kind": "step",
       "label": "roster exit=0"
     }
   ],
   "cycles": [
     {
+      "cycle": "cycle-20261221T031300Z",
+      "startedAt": "2026-12-21T03:13:00.000Z",
+      "outcome": "running",
+      "source": "log",
+      "steps": [
+        {
+          "name": "pull",
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T03:13:01.000Z",
+          "seconds": 1
+        },
+        {
+          "name": "intake",
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T03:13:02.000Z",
+          "seconds": 1
+        },
+        {
+          "name": "intake-push",
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T03:13:05.000Z",
+          "seconds": 3
+        },
+        {
+          "name": "shift",
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T03:53:01.000Z",
+          "seconds": 2396
+        },
+        {
+          "name": "pull-after-shift",
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T03:53:02.000Z",
+          "seconds": 1
+        },
+        {
+          "name": "functions",
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T03:55:12.000Z",
+          "seconds": 130
+        },
+        {
+          "name": "roster",
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T03:55:17.000Z",
+          "seconds": 5
+        },
+        {
+          "name": "publish",
+          "state": "running",
+          "at": "2026-12-21T03:55:17.000Z",
+          "seconds": 12
+        },
+        {
+          "name": "record",
+          "state": "pending"
+        },
+        {
+          "name": "push",
+          "state": "pending"
+        }
+      ],
+      "shift": "031306-58c3",
+      "tickets": {
+        "shipped": 2,
+        "rejected": 0,
+        "halted": 0
+      },
+      "evidence": {
+        "label": "cycle-20261221T031300Z"
+      }
+    },
+    {
       "cycle": "cycle-20261221T021300Z",
       "startedAt": "2026-12-21T02:13:00.000Z",
-      "outcome": "running",
+      "endedAt": "2026-12-21T02:48:53.051Z",
+      "outcome": "clean",
+      "exit": 0,
       "source": "log",
       "steps": [
         {
@@ -2917,17 +3274,24 @@
         },
         {
           "name": "publish",
-          "state": "running",
-          "at": "2026-12-21T02:48:03.000Z",
-          "seconds": 8
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T02:48:52.000Z",
+          "seconds": 49
         },
         {
           "name": "record",
-          "state": "pending"
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T02:48:53.000Z",
+          "seconds": 1
         },
         {
           "name": "push",
-          "state": "pending"
+          "state": "ok",
+          "exit": 0,
+          "at": "2026-12-21T02:48:55.000Z",
+          "seconds": 2
         }
       ],
       "shift": "021507-2d1a",
@@ -2936,8 +3300,14 @@
         "rejected": 1,
         "halted": 0
       },
+      "functions": {
+        "pass": 16,
+        "fail": 1,
+        "error": 0
+      },
       "evidence": {
-        "label": "cycle-20261221T021300Z"
+        "label": "cycle-20261221T021300Z",
+        "url": "https://github.com/LBJLincoln/deepseek-harness/blob/claude/coding-agent-harness-u9l4gt/data/enterprise/cycles/cycle-20261221T021300Z.json"
       }
     },
     {
@@ -3037,35 +3407,34 @@
     }
   ],
   "shift": {
-    "shift": "021507-2d1a",
+    "shift": "031306-58c3",
     "state": "ended",
-    "startedAt": "2026-12-21T02:15:08.422Z",
-    "endedAt": "2026-12-21T02:46:27.671Z",
+    "startedAt": "2026-12-21T03:13:06.795Z",
+    "endedAt": "2026-12-21T03:52:46.684Z",
     "source": "record",
     "tickets": [
       {
-        "title": "Block a goal whose rounds keep compacting without tool or assistant progress",
-        "seat": "program-departments-goal-coordinator",
-        "division": "program-departments",
-        "ticket": "T-0043",
+        "title": "Stop exporting DEFAULT_MAX_PARALLEL_TOOL_CALLS from the agent-loop package root",
+        "seat": "harness-core-agent-loop-steward",
+        "division": "harness-core",
+        "ticket": "T-0004",
         "stage": "shipped",
-        "since": "2026-12-21T02:46:27.671Z",
-        "commit": "ec3b465417e6a0e444154e108bffd650653a8e31"
+        "since": "2026-12-21T03:52:46.684Z",
+        "commit": "8a15f0aaadabc055e69225409c6aefc617d4a3a6"
       },
       {
-        "title": "Drop the consumer-less agentCarrier root export from dsh-agent",
-        "seat": "harness-core-agent-steward",
-        "division": "harness-core",
-        "ticket": "T-0002",
-        "stage": "rejected",
-        "reached": "integration",
-        "since": "2026-12-21T02:46:27.671Z",
-        "reason": "reject: The root export removal itself is correct. `agentCarrier` is gone from `index.ts`, and `agentEvents`, `assembleContextFor`, `emitAgentEvent` and the ty…"
+        "title": "Name the archive verifier's focused test in the archive-agent-notes skill",
+        "seat": "knowledge-dsh-archive-agent-notes-skill-keeper",
+        "division": "knowledge",
+        "ticket": "T-0030",
+        "stage": "shipped",
+        "since": "2026-12-21T03:52:46.684Z",
+        "commit": "8c13c85b1d3394995c6a24fb00080b09987ab9cf"
       }
     ],
     "evidence": {
-      "label": "data/enterprise/shifts/2026-12-21-021507-2d1a/result.json",
-      "url": "https://github.com/LBJLincoln/deepseek-harness/blob/claude/coding-agent-harness-u9l4gt/data/enterprise/shifts/2026-12-21-021507-2d1a/result.json"
+      "label": "data/enterprise/shifts/2026-12-21-031306-58c3/result.json",
+      "url": "https://github.com/LBJLincoln/deepseek-harness/blob/claude/coding-agent-harness-u9l4gt/data/enterprise/shifts/2026-12-21-031306-58c3/result.json"
     }
   }
 }
