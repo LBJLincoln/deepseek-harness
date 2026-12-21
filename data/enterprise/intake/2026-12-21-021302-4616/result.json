@@ -1,0 +1,70 @@
+{
+  "type": "intake",
+  "id": "021302-4616",
+  "shift": "021302-4616",
+  "at": "2026-12-21T02:13:02.017Z",
+  "target": {
+    "commit": "a2c6e72d646dba4422aed40d3fa6fc6bff1ec9a2"
+  },
+  "outcome": "ran",
+  "open": 29,
+  "minOpen": 8,
+  "maxRequests": 2,
+  "maxTickets": 3,
+  "composition": "examples/headless-agent/tests/fixtures/enterprise-intake/overlays/claude-code.cordis.yml",
+  "program": {
+    "programId": "program-09f8538d2c45bad4413908358621262ab5889d6e0ebbf220c360b9db1d535955",
+    "outcome": "released",
+    "mergedRevision": "58ee57bfd1c9dc3c0aa75ac0c0059fad2d593b17"
+  },
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 021302-4616"
+      },
+      "artefactSha256": "84ee7d3edd8436bfe77faf42e868b774e358fb6c47e563619e0c7ca05c8476fc"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-intake",
+        "decidedBy": "the enterprise intake, run 021302-4616"
+      },
+      "artefactSha256": "84ee7d3edd8436bfe77faf42e868b774e358fb6c47e563619e0c7ca05c8476fc"
+    }
+  ],
+  "requests": [
+    {
+      "path": "data/enterprise/requests/2026-12-21-compaction-livelock-guard.md",
+      "title": "Stop compaction livelocks from burning tokens",
+      "result": "admitted",
+      "ticket": "T-0043",
+      "department": {
+        "key": "request-2026-12-21-compaction-livelock-guard",
+        "seat": "program-departments-goal-coordinator",
+        "status": "merged",
+        "ran": true,
+        "outcome": "pass",
+        "tokens": 599889,
+        "seconds": 100,
+        "refused": []
+      }
+    }
+  ],
+  "coordinators": [],
+  "admitted": [
+    "T-0043"
+  ],
+  "sessions": [
+    "program-09f8538d2c45bad4413908358621262ab5889d6e0ebbf220c360b9db1d535955",
+    "program-09f8538d2c45bad4413908358621262ab5889d6e0ebbf220c360b9db1d535955-request-2026-12-21-compaction-livelock-guard",
+    "program-09f8538d2c45bad4413908358621262ab5889d6e0ebbf220c360b9db1d535955-~0040integration"
+  ],
+  "masked": {
+    "email": 4
+  }
+}

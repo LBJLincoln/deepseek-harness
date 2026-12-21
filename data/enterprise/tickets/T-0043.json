@@ -1,0 +1,25 @@
+{
+  "id": "T-0043",
+  "title": "Block a goal whose rounds keep compacting without tool or assistant progress",
+  "division": "program-departments",
+  "seat": "program-departments-goal-coordinator",
+  "kind": "feature",
+  "source": {
+    "path": "data/enterprise/requests/2026-12-21-compaction-livelock-guard.md",
+    "anchor": "# Stop compaction livelocks from burning tokens"
+  },
+  "task": "Problem: the owner asks (data/enterprise/requests/2026-12-21-compaction-livelock-guard.md:3-9) for a guard that stops a session which keeps compacting without progress, after arXiv 2612.29384 reproduced token-burning compaction loops in other harnesses; nobody knows whether this harness is affected. The loop-hygiene family in packages/guard (packages/guard/README.md:7-11) has no roster seat, so the first verifiable step is placed in the goal group, where unattended continuation can burn tokens round after round: packages/goal/goal-round-driver/src/index.ts:162-171 reserves the next round at the idle checkpoint and blocks the goal only on the round cap (code 'round-limit'), and nothing there looks at compaction. The README states the driver has no tunable configuration (packages/goal/goal-round-driver/README.md:20) and that token and resource policy is independent (README.md:63). Compaction is recorded as session events 'compaction/start' and 'compaction/end' (packages/core/session/src/known-event-types.ts:34-37); progress is an 'assistant/message' or 'tool/result' event (same file, lines 26 and 87).\n\nRequired behaviour: add a new module packages/goal/goal-round-driver/src/compaction-livelock.ts exporting a pure `consecutiveIdleCompactions(events: readonly SessionEvent[]): number` (walk the log backwards from the newest event; count 'compaction/end' events until the first 'assistant/message' or 'tool/result'; other event types are ignored) and a constant `MAX_IDLE_COMPACTIONS` (default 5). In drive() in src/index.ts, immediately before the round cap check, when the count over agent.session.events is >= MAX_IDLE_COMPACTIONS, call ctx.goals.block(agent, goalRef(goal), { code: 'compaction-livelock', message: <readable sentence naming the count and the limit> }) and return, so no further round is queued and no further request is sent. Tests go in the new file packages/goal/goal-round-driver/tests/compaction-livelock.spec.ts, built on the ScriptedAdapter harness of tests/goal-round-driver.spec.ts:18-139: (1) a scripted controller that drives repeated compaction (append 'compaction/start'/'compaction/end' pairs to the session between rounds, with no tool result or assistant progress between them) and shows the goal ends 'blocked' with code 'compaction-livelock' and that no request is dispatched after the block; (2) a long session of many rounds with a compaction every few rounds, each followed by assistant or tool progress, that is never blocked and reaches its normal outcome; (3) unit cases for consecutiveIdleCompactions (empty log, reset by tool/result, reset by assistant/message, count at the boundary). Keep 100% per-file coverage of src/. Document the guard, its default limit and the 'compaction-livelock' block code in packages/goal/goal-round-driver/README.md (replace the 'no tunable configuration' sentence accurately; add a Known Limitations bullet), update README.zh.md in the same change and re-record the pair with `pnpm run verify-translation-pairing --write packages/goal/goal-round-driver/README.md`, then run `pnpm run doc-sync`.\n\nLeft for later (state it in the README bullet): making the limit configurable (needs a schemastery Config and a package.json dependency, which touches the lockfile outside this scope), stopping sessions that run no goal (plain turns, subagents), and a packages/guard plugin owning the family-level guard. Do not touch packages/compaction, packages/guard, packages/core/*, the lockfile, or other packages' package.json; do not add an Agent Note (the request is the decision record); do not add a session event type.",
+  "scope": [
+    "packages/goal/goal-round-driver/"
+  ],
+  "acceptance": [
+    { "id": "livelock-spec", "run": "test -f packages/goal/goal-round-driver/tests/compaction-livelock.spec.ts && pnpm exec vitest run packages/goal/goal-round-driver/tests/compaction-livelock.spec.ts" },
+    { "id": "driver-blocks-livelock", "run": "grep -q 'compaction-livelock' packages/goal/goal-round-driver/src/index.ts" },
+    { "id": "readme-documents-guard", "run": "grep -q 'compaction-livelock' packages/goal/goal-round-driver/README.md" },
+    { "id": "coverage", "run": "pnpm exec vitest run packages/goal/goal-round-driver/ --coverage --coverage.include='packages/goal/goal-round-driver/src/**/*.ts'" },
+    { "id": "typecheck", "run": "pnpm run typecheck" },
+    { "id": "doc-sync", "run": "pnpm run doc-sync" }
+  ],
+  "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
+  "priority": 0
+}
