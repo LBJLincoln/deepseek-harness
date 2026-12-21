@@ -1,28 +1,28 @@
 {
-  "asOf": "2026-12-21T07:46:18.672Z",
+  "asOf": "2026-12-21T08:46:51.806Z",
   "window": {
-    "since": "2026-12-20T07:46:18.672Z",
-    "until": "2026-12-21T07:46:18.672Z"
+    "since": "2026-12-20T08:46:51.806Z",
+    "until": "2026-12-21T08:46:51.806Z"
   },
   "counts": {
     "defined": 147,
-    "occupied": 73,
-    "active": 31,
+    "occupied": 75,
+    "active": 33,
     "work": {
       "occupied": {
-        "model": 44,
+        "model": 46,
         "check": 22,
         "halted": 7
       },
       "active": {
-        "model": 13,
+        "model": 15,
         "check": 16,
         "halted": 2
       }
     }
   },
   "outcomes": {
-    "shipped": 11,
+    "shipped": 13,
     "notShipped": 1,
     "haltedBeforeModel": 2,
     "programs": [
@@ -33,9 +33,9 @@
       }
     ],
     "checks": {
-      "runs": 112,
-      "pass": 105,
-      "fail": 7,
+      "runs": 128,
+      "pass": 120,
+      "fail": 8,
       "error": 0
     }
   },
@@ -44,10 +44,10 @@
       "id": "harness-core",
       "name": "Harness Core",
       "defined": 24,
-      "occupied": 16,
-      "active": 6,
+      "occupied": 17,
+      "active": 7,
       "work": {
-        "model": 5,
+        "model": 6,
         "check": 0,
         "halted": 1
       }
@@ -92,10 +92,10 @@
       "id": "curation-data",
       "name": "Curation & Data",
       "defined": 8,
-      "occupied": 4,
-      "active": 2,
+      "occupied": 5,
+      "active": 3,
       "work": {
-        "model": 1,
+        "model": 2,
         "check": 1,
         "halted": 0
       }
@@ -164,20 +164,6 @@
   "tickets": {
     "queued": [
       {
-        "ticket": "T-0018",
-        "seat": "harness-core-subagent-fork-in-process-steward",
-        "division": "harness-core",
-        "status": "queued",
-        "title": "Pin that a fork child's seed is a one-time snapshot of the parent"
-      },
-      {
-        "ticket": "T-0032",
-        "seat": "curation-data-testing-curator",
-        "division": "curation-data",
-        "status": "queued",
-        "title": "Point the web GUI e2e-lane note at the bundles the web scaffold boots today"
-      },
-      {
         "ticket": "T-0033",
         "seat": "curation-data-simplification-curator",
         "division": "curation-data",
@@ -228,6 +214,42 @@
       }
     ],
     "shipped": [
+      {
+        "ticket": "T-0018",
+        "seat": "harness-core-subagent-fork-in-process-steward",
+        "division": "harness-core",
+        "status": "shipped",
+        "at": "2026-12-21T08:45:05.415Z",
+        "shift": "081305-4d92",
+        "commit": "923f2fd31b42ebc1430f71411153dc8a786cb688",
+        "reason": "approved and assembled",
+        "review": {
+          "verdict": "approve",
+          "sessionId": "review-t-0018-a2b3addc"
+        },
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
+      {
+        "ticket": "T-0032",
+        "seat": "curation-data-testing-curator",
+        "division": "curation-data",
+        "status": "shipped",
+        "at": "2026-12-21T08:45:05.415Z",
+        "shift": "081305-4d92",
+        "commit": "a95830f6f4b3a805856738950f3aa0d585494867",
+        "reason": "approved and assembled",
+        "review": {
+          "verdict": "approve",
+          "sessionId": "review-t-0032-1029b106"
+        },
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
       {
         "ticket": "T-0047",
         "seat": "program-departments-client-coordinator",
@@ -468,6 +490,262 @@
     ]
   },
   "functions": [
+    {
+      "type": "function",
+      "at": "2026-12-21T08:46:48.894Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "curation-data-scorekeeper",
+      "division": "curation-data",
+      "function": "scoreboard",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/scoreboard.json"
+      },
+      "seconds": 3.9
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:46:48.884Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "observatory-session-stats-observer",
+      "division": "observatory",
+      "function": "session-stats",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/telemetry.json"
+      },
+      "seconds": 3.8
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:46:40.096Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-mermaid",
+      "division": "verification",
+      "function": "verify-mermaid",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-mermaid.log"
+      },
+      "seconds": 12.2
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:46:27.906Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-md-wrap",
+      "division": "verification",
+      "function": "verify-md-wrap",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-md-wrap.log"
+      },
+      "seconds": 10.3
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:46:17.618Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-md-links",
+      "division": "verification",
+      "function": "verify-md-links",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-md-links.log"
+      },
+      "seconds": 13
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:46:04.663Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-export-jsdoc",
+      "division": "verification",
+      "function": "verify-export-jsdoc",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-export-jsdoc.log"
+      },
+      "seconds": 5.2
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:59.429Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-dsh-package-licenses",
+      "division": "verification",
+      "function": "verify-dsh-package-licenses",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-dsh-package-licenses.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:58.843Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-doc-site-fragments",
+      "division": "verification",
+      "function": "verify-doc-site-fragments",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-doc-site-fragments.log"
+      },
+      "seconds": 34.4
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:24.442Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-doc-refs",
+      "division": "verification",
+      "function": "verify-doc-refs",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-doc-refs.log"
+      },
+      "seconds": 0.9
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:23.520Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-doc-budgets",
+      "division": "verification",
+      "function": "verify-doc-budgets",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-doc-budgets.log"
+      },
+      "seconds": 0.5
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:23.008Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-cordis-config",
+      "division": "verification",
+      "function": "verify-cordis-config",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-cordis-config.log"
+      },
+      "seconds": 2.4
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:20.579Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-config-source-ownership",
+      "division": "verification",
+      "function": "verify-config-source-ownership",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-config-source-ownership.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:20.008Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-client-domain-graph",
+      "division": "verification",
+      "function": "verify-client-domain-graph",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "fail",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-client-domain-graph.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:19.402Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-archived-agent-notes",
+      "division": "verification",
+      "function": "verify-archived-agent-notes",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-archived-agent-notes.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:18.815Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-agent-note-format",
+      "division": "verification",
+      "function": "verify-agent-note-format",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-agent-note-format.log"
+      },
+      "seconds": 0.6
+    },
+    {
+      "type": "function",
+      "at": "2026-12-21T08:45:18.197Z",
+      "shift": "cycle-20261221T081300Z",
+      "seat": "verification-verify-agent-note-classification",
+      "division": "verification",
+      "function": "verify-agent-note-classification",
+      "target": {
+        "commit": "014b184965200bc93d054d905a76346ef5fb03dd"
+      },
+      "outcome": "pass",
+      "evidence": {
+        "path": "data/enterprise/functions/cycle-20261221T081300Z/verification-verify-agent-note-classification.log"
+      },
+      "seconds": 0.6
+    },
     {
       "type": "function",
       "at": "2026-12-21T07:46:15.315Z",
@@ -2359,6 +2637,28 @@
   ],
   "shipped": [
     {
+      "commit": "923f2fd31b42ebc1430f71411153dc8a786cb688",
+      "at": "2026-12-21T08:45:05.415Z",
+      "tickets": [
+        "T-0018"
+      ],
+      "seats": [
+        "harness-core-subagent-fork-in-process-steward"
+      ],
+      "verdicts": []
+    },
+    {
+      "commit": "a95830f6f4b3a805856738950f3aa0d585494867",
+      "at": "2026-12-21T08:45:05.415Z",
+      "tickets": [
+        "T-0032"
+      ],
+      "seats": [
+        "curation-data-testing-curator"
+      ],
+      "verdicts": []
+    },
+    {
       "commit": "7dfd29fc1caf16d2657812bcaa99257ee2211022",
       "at": "2026-12-21T07:44:22.667Z",
       "tickets": [
@@ -2445,36 +2745,40 @@
         "knowledge-dsh-archive-agent-notes-skill-keeper"
       ],
       "verdicts": []
-    },
-    {
-      "commit": "ec3b465417e6a0e444154e108bffd650653a8e31",
-      "at": "2026-12-21T02:46:27.671Z",
-      "tickets": [
-        "T-0043"
-      ],
-      "seats": [
-        "program-departments-goal-coordinator"
-      ],
-      "verdicts": []
-    },
-    {
-      "commit": "35b39deecc4880984649deb8065c8e73ca4cf1b6",
-      "at": "2026-12-21T01:42:48.353Z",
-      "tickets": [
-        "T-0042"
-      ],
-      "seats": [
-        "curation-data-fixture-curator"
-      ],
-      "verdicts": []
     }
   ],
   "reviews": {
-    "approved": 26,
+    "approved": 28,
     "rejected": 2,
-    "reviewerRecorded": 20,
+    "reviewerRecorded": 22,
     "overturned": 1,
     "reviews": [
+      {
+        "ticket": "T-0018",
+        "seat": "harness-core-subagent-fork-in-process-steward",
+        "division": "harness-core",
+        "shift": "081305-4d92",
+        "at": "2026-12-21T08:45:05.415Z",
+        "verdict": "approve",
+        "sessionId": "review-t-0018-a2b3addc",
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
+      {
+        "ticket": "T-0032",
+        "seat": "curation-data-testing-curator",
+        "division": "curation-data",
+        "shift": "081305-4d92",
+        "at": "2026-12-21T08:45:05.415Z",
+        "verdict": "approve",
+        "sessionId": "review-t-0032-1029b106",
+        "reviewer": {
+          "route": "claude-code",
+          "model": "sonnet"
+        }
+      },
       {
         "ticket": "T-0047",
         "seat": "program-departments-client-coordinator",
@@ -2811,9 +3115,9 @@
     ]
   },
   "ledger": {
-    "lines": 451,
-    "tickets": 44,
-    "functions": 407,
+    "lines": 469,
+    "tickets": 46,
+    "functions": 423,
     "skipped": 0
   }
 }
