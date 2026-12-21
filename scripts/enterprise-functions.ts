@@ -201,7 +201,35 @@ export interface FunctionsReport {
   lines: FunctionLine[]
   vacant: VacantSeat[]
   /** The Branch CI run the judges read, when one was found. */
-  ciRun?: { id: number; commit: string; url: string }
+  ciRun?: ReadCiRun
+}
+
+/**
+ * The Branch CI run the judges read and how it relates to the commit asked
+ * for: its own run (`exact`), a later run whose head contains it (`later`), or
+ * the branch's newest run with a verdict, on a commit that does not contain it
+ * (`branch`), whose verdict says nothing about the commit asked for.
+ */
+export interface ReadCiRun {
+  id: number
+  commit: string
+  url: string
+  basis: 'exact' | 'later' | 'branch'
+  /** Judge seats whose verdict from this run the ledger already held, so the run added no line for them. */
+  recorded: readonly string[]
+}
+
+/**
+ * The summary line's account of the run the judges read.
+ * @param run - the run read.
+ * @param commit - the commit the functions ran on.
+ * @returns the clause, opening with a semicolon.
+ */
+export function ciRunClause(run: ReadCiRun, commit: string): string {
+  const read = `; Branch CI run ${run.id} on ${run.commit.slice(0, 10)}`
+  if (run.basis === 'exact') return read
+  if (run.basis === 'later') return `${read}, which contains ${commit.slice(0, 10)}`
+  return `${read}, the branch's newest run with a verdict, which does not contain ${commit.slice(0, 10)}: no Branch CI run has judged this commit`
 }
 
 /**
@@ -226,10 +254,12 @@ export function proxyHint(): string {
  * @param failure - the API failure, when the read failed.
  * @returns the reason.
  */
-function judgingVacancy(branch: string, ciRun: FunctionsReport['ciRun'], failure: string | undefined): string {
+function judgingVacancy(branch: string, seat: string, ciRun: FunctionsReport['ciRun'], failure: string | undefined): string {
   if (failure !== undefined) return `Branch CI could not be read: ${failure}${proxyHint()}`
   if (ciRun === undefined) return `no Branch CI run on ${branch} has rendered a verdict`
-  return 'the run read shows no lane or gate group for this mode'
+  if (!ciRun.recorded.includes(seat)) return 'the run read shows no lane or gate group for this mode'
+  const covers = ciRun.basis === 'branch' ? `; no Branch CI run on ${branch} since it has judged a commit containing this one` : ''
+  return `the ledger already holds this mode's verdict from Branch CI run ${ciRun.id} on ${ciRun.commit.slice(0, 10)}${covers}`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -568,9 +598,14 @@ async function runJudging(options: FunctionsOptions, existing: readonly LedgerLi
   const recorded = new Set(existing.flatMap(line =>
     line.type === 'function' && 'url' in line.evidence ? [`${line.seat} ${line.evidence.url}`] : []))
   const lines: FunctionLine[] = []
+  const held = new Set<string>()
   const place = (mode: string, outcome: FunctionOutcome, job: CiJob): void => {
     const seat = judges.get(mode)
-    if (seat === undefined || recorded.has(`${seat.id} ${job.html_url}`)) return
+    if (seat === undefined) return
+    if (recorded.has(`${seat.id} ${job.html_url}`)) {
+      held.add(seat.id)
+      return
+    }
     recorded.add(`${seat.id} ${job.html_url}`)
     lines.push({
       type: 'function',
@@ -596,7 +631,7 @@ async function runJudging(options: FunctionsOptions, existing: readonly LedgerLi
       if (verdict !== undefined) place(mode, verdict, job)
     }
   }
-  return { lines, ciRun: { id: run.id, commit: run.head_sha, url: run.html_url } }
+  return { lines, ciRun: { id: run.id, commit: run.head_sha, url: run.html_url, basis, recorded: [...held].sort() } }
 }
 
 /**
@@ -959,7 +994,7 @@ export async function runFunctions(options: FunctionsOptions): Promise<Functions
     .map(agent => ({
       seat: agent.id,
       division: agent.division,
-      reason: VACANT_REASONS[agent.id] ?? (agent.division === 'judging' ? judgingVacancy(options.branch, ciRun, judgingFailure) : 'its function produced no line'),
+      reason: VACANT_REASONS[agent.id] ?? (agent.division === 'judging' ? judgingVacancy(options.branch, agent.id, ciRun, judgingFailure) : 'its function produced no line'),
     }))
   return ciRun === undefined ? { lines: produced, vacant } : { lines: produced, vacant, ciRun }
 }
@@ -1051,5 +1086,5 @@ if (isMain) {
     console.log(`enterprise-functions: ${line.outcome.padEnd(5)} ${line.seat} ${line.function} on ${line.target.commit.slice(0, 10)} (${line.seconds}s) -> ${'path' in line.evidence ? line.evidence.path : line.evidence.url}`)
   }
   for (const vacant of report.vacant) console.log(`enterprise-functions: vacant ${vacant.seat}: ${vacant.reason}`)
-  console.log(`enterprise-functions: ${report.lines.length} function lines appended to ${LEDGER_PATH}, ${report.vacant.length} seats vacant${report.ciRun === undefined ? '' : `; Branch CI run ${report.ciRun.id} on ${report.ciRun.commit.slice(0, 10)}`}`)
+  console.log(`enterprise-functions: ${report.lines.length} function lines appended to ${LEDGER_PATH}, ${report.vacant.length} seats vacant${report.ciRun === undefined ? '' : ciRunClause(report.ciRun, head)}`)
 }

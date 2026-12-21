@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import {
   CI_REPOSITORY,
+  ciRunClause,
   defaultShift,
   VERIFIER_COMMANDS,
   foldSessionStats,
@@ -230,7 +231,7 @@ describe('runFunctions', () => {
     const requests: string[] = []
     const opts = options({ github: recordedGithub(COMMIT, requests), divisions: new Set(['judging']) })
     const report = await runFunctions(opts)
-    expect(report.ciRun).toEqual({ id: RUN_ID, commit: COMMIT, url: `https://github.com/${CI_REPOSITORY}/actions/runs/${RUN_ID}` })
+    expect(report.ciRun).toEqual({ id: RUN_ID, commit: COMMIT, url: `https://github.com/${CI_REPOSITORY}/actions/runs/${RUN_ID}`, basis: 'exact', recorded: [] })
     const verdicts = Object.fromEntries(report.lines.map(line => [line.seat, line.outcome]))
     expect(verdicts).toEqual({
       'judging-ci-static': 'pass',
@@ -264,6 +265,7 @@ describe('runFunctions', () => {
     const opts = options({ github: recordedGithub(OLDER), divisions: new Set(['judging']) })
     const report = await runFunctions(opts)
     expect(report.ciRun?.commit).toBe(OLDER)
+    expect(report.ciRun?.basis).toBe('branch')
     expect(report.lines.length).toBeGreaterThan(0)
     for (const line of report.lines) expect(line.target).toEqual({ commit: OLDER, requested: COMMIT })
   })
@@ -299,7 +301,7 @@ describe('runFunctions', () => {
       text: recorded.text,
     }
     const report = await runFunctions(options({ github, divisions: new Set(['judging']) }))
-    expect(report.ciRun).toEqual({ id: RUN_ID, commit: later, url: `https://github.com/${CI_REPOSITORY}/actions/runs/${RUN_ID}` })
+    expect(report.ciRun).toEqual({ id: RUN_ID, commit: later, url: `https://github.com/${CI_REPOSITORY}/actions/runs/${RUN_ID}`, basis: 'later', recorded: [] })
     expect(report.lines).toHaveLength(6)
     for (const line of report.lines) expect(line.target).toEqual({ commit: COMMIT, via: later })
     expect(requests.filter(path => path.includes('/compare/')).map(path => path.split('...')[1])).toEqual([newest, later, OLDER])
@@ -364,6 +366,29 @@ describe('runFunctions', () => {
     expect(second.lines).toEqual([])
     expect(second.vacant).toHaveLength(11)
     expect(readLedger(opts.ledgerFile).lines).toEqual(first.lines)
+    expect(second.ciRun?.recorded).toEqual(first.lines.map(line => line.seat).sort())
+    expect(second.vacant.find(seat => seat.seat === 'judging-ci-static')?.reason).toBe(`the ledger already holds this mode's verdict from Branch CI run ${RUN_ID} on ${COMMIT.slice(0, 10)}`)
+    expect(second.vacant.find(seat => seat.seat === 'judging-ci-windows-blocking')?.reason).not.toContain('already holds')
+  })
+
+  it('says, when the run read is on an older commit, that its verdict is already recorded and no run has judged the commit since', async () => {
+    const opts = options({ github: recordedGithub(OLDER), divisions: new Set(['judging']) })
+    await runFunctions(opts)
+    const again = await runFunctions(opts)
+    expect(again.lines).toEqual([])
+    expect(again.vacant.find(seat => seat.seat === 'judging-ci-static')?.reason).toBe(
+      `the ledger already holds this mode's verdict from Branch CI run ${RUN_ID} on ${OLDER.slice(0, 10)}; no Branch CI run on claude/coding-agent-harness-u9l4gt since it has judged a commit containing this one`,
+    )
+  })
+
+  it('states in the summary how the run read relates to the commit the functions ran on', () => {
+    const run = { id: 7, commit: 'b'.repeat(40), url: 'u', recorded: [] }
+    const commit = 'a'.repeat(40)
+    expect(ciRunClause({ ...run, basis: 'exact' }, commit)).toBe('; Branch CI run 7 on bbbbbbbbbb')
+    expect(ciRunClause({ ...run, basis: 'later' }, commit)).toBe('; Branch CI run 7 on bbbbbbbbbb, which contains aaaaaaaaaa')
+    expect(ciRunClause({ ...run, basis: 'branch' }, commit)).toBe(
+      '; Branch CI run 7 on bbbbbbbbbb, the branch\'s newest run with a verdict, which does not contain aaaaaaaaaa: no Branch CI run has judged this commit',
+    )
   })
 
   it('folds the session-stats unit and the scorekeeper over the records and publishes both snapshots', async () => {
