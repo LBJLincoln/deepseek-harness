@@ -7,7 +7,7 @@
 /** Wall-clock limit for one run of `src/cli.js`, in milliseconds. */
 export const TIME_LIMIT_MS = 10_000
 /** The summed cost of the routes must be at most this fraction of the summed incumbent cost. */
-export const RATIO = 0.92
+export const RATIO = 0.9
 /** Instances drawn from one seed. */
 export const INSTANCE_COUNT = 5
 /** Environment variable that replays a recorded seed. */

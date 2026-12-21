@@ -1,7 +1,8 @@
 /**
  * Admission of the optimization family under `environments-optimization/`:
  * `admit.mjs` admits `capacitated-routes` (its stub fails the visible suite,
- * its reference passes it), the reference passes the suite on each of 20 fixed
+ * its reference, savings construction followed by in-route 2-opt
+ * (`two-opt`), passes it), the reference passes the suite on each of 20 fixed
  * seeds, each known-bad control under `reference/controls/` fails the suite on
  * a fixed seed for its own reason, and two runs that name no seed report
  * different seeds. Each workspace is a temporary copy of the task directory
@@ -95,7 +96,7 @@ describe('environments-optimization admission', () => {
     const controls: ReadonlyArray<readonly [string, string]> = [
       ['leaves-out', 'customer(s) are in no route'],
       ['one-route', 'over capacity'],
-      ['incumbent', 'exceeds 0.92'],
+      ['incumbent', 'exceeds 0.9'],
     ]
     it.each(controls)('fails the suite with %s: %s', (control, reason) => {
       const run = runSuite(workspace({ control }), CONTROL_SEED)
