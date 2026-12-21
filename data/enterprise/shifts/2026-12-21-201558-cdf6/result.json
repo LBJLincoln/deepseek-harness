@@ -1,0 +1,229 @@
+{
+  "type": "result",
+  "shift": "201558-cdf6",
+  "startedAt": "2026-12-21T20:15:58.870Z",
+  "base": "1b453e2d7292f7ce65412d3e50dca73ce16ffdee",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f",
+  "report": {
+    "programId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f",
+    "sessionId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f",
+    "outcome": "released",
+    "mergedRevision": "95e5c2047c24e757c797aeb4a466a2c726874229",
+    "goals": [
+      {
+        "key": "t-0057",
+        "status": "merged",
+        "sessionId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f-t-0057",
+        "revision": "b4e620c7bff90045a139c3b3dba86ad4b85708f9",
+        "tree": "c59e66cbf6da8d123a4a822c3218b95e50e8878e"
+      },
+      {
+        "key": "t-0058",
+        "status": "merged",
+        "sessionId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f-t-0058",
+        "revision": "d6716daeb821ae78e5270fcbe7bce0fc0b125547",
+        "tree": "64ca4f441b8436fc45242283e1da35943e84b58b"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 201558-cdf6"
+      },
+      "artefactSha256": "7568f113dc4c020193fa4af6d8e86a41a8826afaa3bea5787645912967d05a73"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 201558-cdf6"
+      },
+      "artefactSha256": "7568f113dc4c020193fa4af6d8e86a41a8826afaa3bea5787645912967d05a73"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T21:29:36.246Z",
+      "shift": "201558-cdf6",
+      "ticket": "T-0057",
+      "seat": "harness-core-agent-loop-steward",
+      "division": "harness-core",
+      "programId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f-t-0057"
+      },
+      "checks": [
+        {
+          "id": "livelock-spec",
+          "ok": true
+        },
+        {
+          "id": "livelock-module",
+          "ok": true
+        },
+        {
+          "id": "readme-documented",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0057-c40c8493"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0057-c40c8493",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "5f548b93dce174101eca32d895e25da9de4ed775"
+      },
+      "reason": "approved and assembled",
+      "tokens": 696662,
+      "seconds": 1267,
+      "rationale": "**What the diff does against the ticket**\n- `src/compaction-livelock.ts` adds the pure counter `consecutiveIdleCompactions` and the constant `MAX_IDLE_COMPACTIONS = 5`. Both have JSDoc.\n  - The counter walks the log from the tail, stops at the newest `assistant/message` or `tool/result`, counts `compaction/end`, and ignores other events. With no progress event it counts every compaction.\n  - It compares event types as plain strings. It imports only the `SessionEvent` type from the session package, not goal-round-driver or the compaction package.\n- The guard in `Agent.preStep` runs before `inbox.claim` and before `agent/pre-step` is dispatched, so no model request can follow for that step. The error message names the agent id, the count and the limit, and says the session compacted that many times without a tool result or assistant message.\n- A session whose compactions are each followed by an assistant message or tool result resets the count and is never stopped.\n- The tests cover what the ticket lists.\n  - Unit cases cover the empty log, ignored events, no progress event, and both reset events.\n  - The scripted-controller test appends 5 compaction brackets and asserts that exactly one `agent/error` is emitted with the exact message and that `adapter.requests` is empty.\n  - A 4-compaction case still runs.\n  - A 15-turn session with periodic compactions, including 4 in a row on turn six, is not stopped.\n- Both READMEs gain one paragraph, the Chinese one matching the English, and `README.i18n.yaml` is re-recorded. The `compaction-livelock` grep passes, and translation pairing reports all 1112 pairs consistent.\n- All checks passed: livelock-spec, livelock-module, readme-documented, coverage (100% statements, branches, functions and lines), typecheck, doc-sync and the engine gates.\n- The diff touches nothing under `packages/goal/`, `packages/guard/`, `package.json` files, the lockfile or any Config.\n\n**Deviations I weighed**\n1. The ticket says to call `this.throwError`…"
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T21:29:36.246Z",
+      "shift": "201558-cdf6",
+      "ticket": "T-0058",
+      "seat": "curation-data-fixture-curator",
+      "division": "curation-data",
+      "programId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-8620db98d72f50ba7844ce85bb9239155b038ecbaacfdc4f4a3e882b2844a43f-t-0058"
+      },
+      "checks": [
+        {
+          "id": "two-opt-module",
+          "ok": true
+        },
+        {
+          "id": "cli-uses-two-opt",
+          "ok": true
+        },
+        {
+          "id": "calibrate-uses-two-opt",
+          "ok": true
+        },
+        {
+          "id": "admit-spec",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0058-27510147"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0058-27510147",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "a3d6159fe2e2ecea75d37d072510518e5b16a6e5"
+      },
+      "reason": "approved and assembled",
+      "tokens": 741177,
+      "seconds": 1621,
+      "rationale": "**What the diff does against the ticket**\n- `reference/src/two-opt.js` is new and exports a pure `improve(instance, routes)`. I traced the index arithmetic and found no error:\n  - The path is `[depot, ...route, depot]`, and the loops cover segments `i..j` with `1 ≤ i < j ≤ len-2`.\n  - The saving formula `d(i-1,i) + d(j,j+1) - d(i-1,j) - d(i,j+1)` is the standard 2-opt delta.\n  - `ids.splice(i-1, …)` stays aligned with the path, offset by one for the depot.\n  - A reversal needs a saving above 1e-9, which rules out float-noise cycling.\n  - Routes keep their customer sets, so feasibility is preserved. Empty routes pass through unchanged, and the input is not mutated.\n- `reference/src/cli.js` now prints `improve(instance, solve(instance))`, and `calibrate.mjs` calibrates the same pipeline. Both match the ticket and both contain the `two-opt` string the acceptance checks look for.\n- `RATIO` goes from 0.92 to 0.9 in `test/instances.js` and in the `task.json` prompt, so the two agree. That is not above the old value and not above 0.97, which is what the ticket permits.\n- `optimization-admit.spec.ts` changes only its header comment and the incumbent control's expected reason, `exceeds 0.9`. It keeps the 20-seed check, the stub failing and the controls failing, and it now contains `two-opt`.\n- Every change is under the ticket's scope paths, and nothing touches `environments/`, plans, registrars or overlays.\n\n**Checks**\n- All checks passed. The admit spec ran 26 tests, which cover the stub failing, the reference passing on the 20 fixed seeds, and each control failing for its own reason. The incumbent control fails on `exceeds 0.9`.\n- The coverage run shows 0/0 because it only includes `src/**/*.ts`, which this change doesn't touch. That is not a problem with the change.\n- `doc-sync` passed, including translation pairing.\n\n**Caveats, which don't change the verdict**\n- The calibration output over the default seed range is not in the record, so the margin below 0.9 can't be con…"
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 22
+}
