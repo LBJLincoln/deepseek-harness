@@ -491,15 +491,60 @@ describe('official spawn projection', () => {
     const spec = claudeSpawnSpec(sdkSpawnOptions({
       command,
       args: ['--output-format', 'stream-json'],
-    }), 7, 'win32')
+    }), 7, String.raw`C:\Windows\System32\cmd.exe`, 'win32')
 
     expect(spec.argv).toEqual([
-      'cmd.exe', '/d', '/v:off', '/s', '/c', '%DSH_CLAUDE_CODE_EXECUTABLE%',
+      String.raw`C:\Windows\System32\cmd.exe`, '/d', '/v:off', '/s', '/c', '%DSH_CLAUDE_CODE_EXECUTABLE%',
       '--output-format', 'stream-json',
     ])
     expect(spec.env).toEqual(expect.objectContaining({
       DSH_CLAUDE_CODE_EXECUTABLE: `"${command}"`,
     }))
+  })
+
+  it('refuses a Windows batch shim without an absolute cmd.exe', () => {
+    expect(() => claudeSpawnSpec(
+      sdkSpawnOptions({ command: String.raw`C:\Claude\claude.cmd` }),
+      7,
+      undefined,
+      'win32',
+    )).toThrow('needs the absolute path of cmd.exe')
+  })
+
+  it('resolves cmd.exe to an absolute path on win32 and carries it to the spawn', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SubagentRuntime)
+    await ctx.plugin(LocalSubprocessRuntime)
+    const child = fakeChild()
+    const spawn = vi.spyOn(ctx.subprocess, 'spawn')
+      .mockImplementation(() => child.handle)
+    const cmd = String.raw`C:\Windows\System32\cmd.exe`
+    const resolveExecutable = vi.spyOn(ctx.subprocess, 'resolveExecutable')
+      .mockImplementation(async name => name === 'cmd.exe' ? cmd : String.raw`C:\npm\claude.cmd`)
+    queryMock.mockImplementation(({ options }) => {
+      options.spawnClaudeCodeProcess!(sdkSpawnOptions({
+        command: options.pathToClaudeCodeExecutable!,
+        cwd: options.cwd!,
+        env: options.env!,
+        signal: options.abortController!.signal,
+      }))
+      return queryFrom([success()], undefined, vi.fn())
+    })
+    await ctx.plugin(claudeCode, { env: { ANTHROPIC_API_KEY: 'fake-key' } })
+    const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    try {
+      const run = await ctx.subagents.start('claude-code', request())
+      expect(resolveExecutable).toHaveBeenCalledWith(
+        'cmd.exe',
+        expect.objectContaining({ ANTHROPIC_API_KEY: 'fake-key' }),
+        expect.any(AbortSignal),
+      )
+      expect(spawn.mock.calls[0]?.[0].argv[0]).toBe(cmd)
+      await run.dispose()
+    } finally {
+      platform.mockRestore()
+    }
+    await ctx.fiber.dispose()
   })
 
   it('projects streams, exit facts, listeners, and idempotent tree termination', async () => {

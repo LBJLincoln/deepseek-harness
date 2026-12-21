@@ -57,6 +57,12 @@ export interface ClaudeCodeRunSpec {
   readonly cwd: string
   /** Exact native Claude Code executable resolved from the host PATH. */
   readonly executable: string
+  /**
+   * Absolute `cmd.exe` resolved from the host PATH, present on win32. It is the
+   * first argv element of a `.cmd`/`.bat` shim spawn, so the shell is never
+   * looked up by bare name in the workspace.
+   */
+  readonly cmdExecutable?: string
   /** Explicit deployment/test environment layered after shared scrubbing. */
   readonly env: Record<string, string>
   /** Subprocess termination grace passed to the shared process-tree owner. */
@@ -241,7 +247,7 @@ export function claudeQueryOptions(
     persistSession: false,
     disallowedTools: ['AskUserQuestion'],
     spawnClaudeCodeProcess: (options: SpawnOptions) => {
-      const child = spec.spawn(claudeSpawnSpec(options, spec.disposeGraceMs))
+      const child = spec.spawn(claudeSpawnSpec(options, spec.disposeGraceMs, spec.cmdExecutable))
       capture(child)
       return new ManagedClaudeCodeProcess(child)
     },

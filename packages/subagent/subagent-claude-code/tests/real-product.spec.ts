@@ -8,7 +8,7 @@ import {
 } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import type {
@@ -269,8 +269,11 @@ describe('real Claude Agent SDK 0.3.220 and its distributed Claude Code 2.1.220 
     )
     expect(initMessage?.claude_code_version).toBe('2.1.220')
     if (process.platform === 'win32') {
-      expect(harness.spawnSpecs[0]?.argv.slice(0, 6)).toEqual([
-        'cmd.exe', '/d', '/v:off', '/s', '/c', '%DSH_CLAUDE_CODE_EXECUTABLE%',
+      const argv = harness.spawnSpecs[0]!.argv
+      expect(isAbsolute(argv[0]!)).toBe(true)
+      expect(basename(argv[0]!).toLowerCase()).toBe('cmd.exe')
+      expect(argv.slice(1, 6)).toEqual([
+        '/d', '/v:off', '/s', '/c', '%DSH_CLAUDE_CODE_EXECUTABLE%',
       ])
       const batchExecutable = harness.spawnSpecs[0]?.env?.DSH_CLAUDE_CODE_EXECUTABLE
       expect(batchExecutable?.startsWith('"')).toBe(true)

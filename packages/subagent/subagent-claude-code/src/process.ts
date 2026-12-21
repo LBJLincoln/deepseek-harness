@@ -43,14 +43,18 @@ export function sdkEnvironmentOverlay(
  * Translate one official SDK spawn request to the shared process owner.
  * @param options - command, arguments, workspace, environment, and forwarded signal from the SDK.
  * @param graceMs - process-tree termination grace.
+ * @param cmdExecutable - absolute path of `cmd.exe`, required for a Windows batch shim; never searched for by name.
  * @param platform - host platform selecting the Windows batch-shim boundary.
  * @returns the fully explicit shared subprocess request.
  * @remarks The batch-shim path quotes only the resolved executable. The pinned SDK
  * supplies fixed flag arguments without cmd metacharacters; cmd reparses that tail.
+ * The shell is spawned by absolute path because a bare name is searched in the
+ * spawn cwd, the delegating workspace, before `PATH` on Windows.
  */
 export function claudeSpawnSpec(
   options: SpawnOptions,
   graceMs: number,
+  cmdExecutable?: string,
   platform: NodeJS.Platform = process.platform,
 ): SubprocessSpawnSpec {
   if (options.cwd === undefined || options.cwd.length === 0) {
@@ -58,9 +62,12 @@ export function claudeSpawnSpec(
   }
   const extension = extname(options.command).toLowerCase()
   const batchShim = platform === 'win32' && (extension === '.cmd' || extension === '.bat')
+  if (batchShim && cmdExecutable === undefined) {
+    throw new Error('subagent-claude-code: a Windows batch shim needs the absolute path of cmd.exe')
+  }
   const env = sdkEnvironmentOverlay(options.env)
   const argv = batchShim
-    ? ['cmd.exe', '/d', '/v:off', '/s', '/c', `%${WINDOWS_BATCH_EXECUTABLE_ENV}%`, ...options.args]
+    ? [cmdExecutable as string, '/d', '/v:off', '/s', '/c', `%${WINDOWS_BATCH_EXECUTABLE_ENV}%`, ...options.args]
     : [options.command, ...options.args]
   if (batchShim) env[WINDOWS_BATCH_EXECUTABLE_ENV] = `"${options.command}"`
   return {

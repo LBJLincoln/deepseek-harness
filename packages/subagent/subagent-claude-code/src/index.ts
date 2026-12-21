@@ -114,6 +114,9 @@ class ClaudeCodeProvider implements SubagentProvider {
       this.config.env,
       request.signal,
     )
+    const cmdExecutable = process.platform === 'win32'
+      ? await this.ctx.subprocess.resolveExecutable('cmd.exe', this.config.env, request.signal)
+      : undefined
     const bridge = request.harnessTools === undefined
       ? undefined
       : await openBridgedRun({ ctx: this.ctx, request, provider: this.name })
@@ -124,6 +127,7 @@ class ClaudeCodeProvider implements SubagentProvider {
         parentCwd,
       ),
       executable,
+      ...cmdExecutable === undefined ? {} : { cmdExecutable },
       env: this.config.env,
       disposeGraceMs: this.config.disposeGraceMs,
       spawn: spawnSpec => this.ctx.subprocess.spawn(spawnSpec),
