@@ -11,8 +11,10 @@ import type { GoalMessageSource, GoalRef, GoalView } from '@deepseek-ai/dsh-goal
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, MessageId, MessageSource } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionEvent, UserMessage } from '@deepseek-ai/dsh-session'
+import { consecutiveIdleCompactions, MAX_IDLE_COMPACTIONS } from './compaction-livelock.ts'
 import { renderGoalRoundPrompt } from './prompt.ts'
 
+export { consecutiveIdleCompactions, MAX_IDLE_COMPACTIONS } from './compaction-livelock.ts'
 export { renderGoalRoundPrompt } from './prompt.ts'
 
 export const name = 'goal-round-driver'
@@ -163,6 +165,14 @@ export function apply(ctx: Context): void {
 
     const goal = currentGoal(state)
     if (goal === undefined || goal.phase !== 'active' || goal.activation !== 'armed') return
+    const idleCompactions = consecutiveIdleCompactions(agent.session.events)
+    if (idleCompactions >= MAX_IDLE_COMPACTIONS) {
+      ctx.goals.block(agent, goalRef(goal), {
+        code: 'compaction-livelock',
+        message: `Session compacted ${idleCompactions} times in a row without a tool result or assistant message; the limit is ${MAX_IDLE_COMPACTIONS}.`,
+      })
+      return
+    }
     if (goal.roundsStarted >= goal.maxGoalRounds) {
       ctx.goals.block(agent, goalRef(goal), {
         code: 'round-limit',

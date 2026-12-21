@@ -17,7 +17,7 @@
   name: '@deepseek-ai/dsh-goal-round-driver'
 ```
 
-该插件没有可调配置。`maxGoalRounds` 属于目标定义，面向模型的阻塞阈值则属于 [`dsh-tool-goal`](../tool-goal/README.md)；在驱动器中重复任一数值都可能产生分歧策略。
+该插件没有 `Config`。`maxGoalRounds` 属于目标定义，面向模型的阻塞阈值则属于 [`dsh-tool-goal`](../tool-goal/README.md)；在驱动器中重复任一数值都可能产生分歧策略。驱动器自有的唯一限制 `MAX_IDLE_COMPACTIONS`（5）是固定常量；参见下文“压缩活锁守卫”。
 
 ## Round 约定
 
@@ -30,6 +30,10 @@
 ## Idle 检查点
 
 整个 agent 进入 idle 时，持久 goal phase 和 revision 具有权威性。phase 为 active、已启用续行且仍有容量的 goal 会预留下一 Round；完成、暂停、阻塞和编辑都会阻止续行。驱动器不会通过关联 goal 消息与 `turn/end` 来对前一段活动分类，因此提供方错误和 token 上限不属于提示词级 goal 结果。
+
+## 压缩活锁守卫
+
+在每个 idle 检查点、Round 上限检查之前，驱动器用 `consecutiveIdleCompactions` 统计会话日志末尾连续的 `compaction/end` 事件数。统计从最新事件向前，直到遇到第一个 `assistant/message` 或 `tool/result` 为止；其他事件类型被忽略。计数达到 `MAX_IDLE_COMPACTIONS`（默认 5）时，驱动器以代码 `compaction-livelock` 阻塞该 goal，消息写明计数与限制，然后返回：不再排入 Round，也不再发送请求。每次压缩之后都有助手或工具进展的会话不会被阻塞。
 
 ## 生命周期与持久性
 
@@ -62,3 +66,4 @@
 - **已接受队列的卸载竞态**：Cordis 插件卸载是异步的。已经被 agent inbox 接受的 goal 提示词可以在卸载开始前启动并消耗其 Round；teardown 随后会取消请求、停用 goal 的续行并等待完全停稳。不会再启动后续 Round。
 - **只有 Round 上限，不是资源预算**：token、货币、时间与提供方配额策略保持独立。对应的会话事件不会归属于 goal 消息，也不会映射为 goal 阻塞代码。
 - **异常情况不自动重试**：暂时性的提供方与持久化失败需要之后由用户授权 resume，而不会采用隐式重试策略。
+- **压缩守卫仅限 goal 且为固定值**：限制是常量而非配置，因为可配置的限制需要 schemastery `Config` 与 `package.json` 依赖。不运行 goal 的会话（普通轮次、子 agent）不在覆盖范围内。由 `packages/guard` 插件承载、覆盖整个 loop-hygiene 家族的守卫暂缓。
