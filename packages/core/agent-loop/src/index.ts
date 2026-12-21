@@ -184,8 +184,6 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-export { DEFAULT_MAX_PARALLEL_TOOL_CALLS }
-
 /**
  * One launcher-selected session identity for a configured agent. `resume`
  * distinguishes rehydrating existing persisted history from creating the
