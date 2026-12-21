@@ -127,7 +127,7 @@ describe('bench git boundary environment', () => {
 
   it('refuses a configuration without an identity', async () => {
     await boundary.dispose()
-    await expect(ctx.plugin(GitBoundary, {})).rejects.toThrow()
+    await expect(ctx.plugin(GitBoundary, {} as unknown as GitBoundary.Config)).rejects.toThrow()
   })
 })
 
