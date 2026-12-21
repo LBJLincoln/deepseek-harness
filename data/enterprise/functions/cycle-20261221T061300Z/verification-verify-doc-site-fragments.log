@@ -1,0 +1,25 @@
+# pnpm run docs:build:mpa on 45cb027fda13780958f34051bf8bd158f488de3f at 2026-12-21T06:34:54.513Z: pass (32.7s)
+$ pnpm --filter @deepseek-ai/website exec vitepress build . --mpa && pnpm run verify-doc-site-fragments
+native/landlock-run/packages/linux-arm64 | [WARN] Unsupported platform: wanted: {"cpu":["arm64"],"os":["linux"],"libc":["any"]} (current: {"os":"linux","cpu":"x64","libc":"glibc"})
+▲ [WARNING] Unrecognized target environment "es2024" [tsconfig.json]
+
+    ../../../../tsconfig.base.json:6:14:
+      6 │     "target": "es2024",
+        ╵               ~~~~~~~~
+
+▲ [WARNING] Unrecognized target environment "es2024" [tsconfig.json]
+
+    ../tsconfig.base.json:6:14:
+      6 │     "target": "es2024",
+        ╵               ~~~~~~~~
+
+
+  vitepress v1.6.4
+
+- building client + server bundles...
+✓ building client + server bundles...
+- rendering pages...
+✓ rendering pages...
+build complete in 19.14s.
+$ tsx scripts/verify-doc-site-fragments.ts
+verify-doc-site-fragments: 2624 internal fragment reference(s) resolve.
