@@ -62,11 +62,13 @@
 - id: fs-read-barrier
   name: '@deepseek-ai/dsh-fs-read-barrier'
 
-# The filesystem tools resolve paths against the cell session's cwd, which the
-# runner sets to the cell workspace; the policy loads first so writes and edits
+# The file tools resolve paths against the cell session's cwd, which the runner
+# sets to the cell workspace, and the backend fences write and edit to that
+# workspace under the sandbox policy above: a path outside it is refused with
+# the sandbox denial. The observation policy loads next so writes and edits
 # require an observed file.
-- id: fs-local
-  name: '@deepseek-ai/dsh-fs-local'
+- id: fs-sandbox
+  name: '@deepseek-ai/dsh-fs-sandbox'
 
 - id: fs-observation-policy
   name: '@deepseek-ai/dsh-fs-observation-policy'
