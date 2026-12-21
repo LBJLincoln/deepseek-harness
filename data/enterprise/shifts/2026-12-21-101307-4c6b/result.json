@@ -1,0 +1,225 @@
+{
+  "type": "result",
+  "shift": "101307-4c6b",
+  "startedAt": "2026-12-21T10:13:08.840Z",
+  "base": "4572a0976bd6a48042d5275e3dcfdf76b97a8c35",
+  "remote": "https://github.com/LBJLincoln/deepseek-harness",
+  "branch": "claude/coding-agent-harness-u9l4gt",
+  "implementer": "route",
+  "model": "Claude Code sonnet",
+  "programId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34",
+  "report": {
+    "programId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34",
+    "sessionId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34",
+    "outcome": "released",
+    "mergedRevision": "56b2e2a89cbdb10a927f64bea94d44d74abac9bc",
+    "goals": [
+      {
+        "key": "t-0034",
+        "status": "merged",
+        "sessionId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34-t-0034",
+        "revision": "6e9761d4e599524a0004879f028f6add51433ccd",
+        "tree": "6eae3685df5a158c6fa9e108e0e71e032977d5de"
+      },
+      {
+        "key": "t-0035",
+        "status": "merged",
+        "sessionId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34-t-0035",
+        "revision": "6e00042be26fe2457c6b012ad57ca326bb682eea",
+        "tree": "1a21aea0229e7eb7f266b733e446eca61a70566c"
+      }
+    ]
+  },
+  "halt": null,
+  "decisions": [
+    {
+      "transition": "spec-freeze",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 101307-4c6b"
+      },
+      "artefactSha256": "987f6bebe77f9df5573ee08bcc7e6555d025320c3a120356c174392d4a751d0a"
+    },
+    {
+      "transition": "release",
+      "principal": {
+        "kind": "machine",
+        "id": "daliesk-enterprise-shift",
+        "decidedBy": "the enterprise-shift engine, shift 101307-4c6b"
+      },
+      "artefactSha256": "987f6bebe77f9df5573ee08bcc7e6555d025320c3a120356c174392d4a751d0a"
+    }
+  ],
+  "tickets": [
+    {
+      "type": "ticket",
+      "at": "2026-12-21T11:13:13.562Z",
+      "shift": "101307-4c6b",
+      "ticket": "T-0034",
+      "seat": "program-departments-client-coordinator",
+      "division": "program-departments",
+      "programId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34-t-0034"
+      },
+      "checks": [
+        {
+          "id": "missing-rows-added",
+          "ok": true
+        },
+        {
+          "id": "zh-rows-added",
+          "ok": true
+        },
+        {
+          "id": "permission-label-fixed",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0034-1b1541e1"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0034-1b1541e1",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "995cfbff8ee74d6cd2d7b817ca10550d82b80b8b"
+      },
+      "reason": "approved and assembled",
+      "tokens": 231853,
+      "seconds": 580,
+      "rationale": "- **Scope:** The diff touches only `packages/client/README.md`, `packages/client/README.zh.md` and `packages/client/README.i18n.yaml`, all inside the ticket's scope. No child READMEs were changed.\n- **Missing rows:** Both READMEs gain exactly the four rows the ticket names: `ui-deliverables`, `ui-directory-picker-browse`, `ui-directory-picker-native` and `ui-message-feedback`. Each has a one-clause purpose.\n- **Placement:** The two picker rows sit directly after `ui-workspace/`. The feedback row sits after `ui-conversation/`. The deliverables row sits after `ui-trajectory/`. This matches the ticket's placement instructions.\n- **Existing rows:** The only existing line changed is the label fix. Row order and purpose text are otherwise untouched.\n- **Label fix:** `ui-permission/` is corrected to `ui-permission-presets/` in both languages. The link target was already right and stays as it was.\n- **Chinese mirror:** Every English change is reproduced in README.zh.md with the same row positions and translated purpose clauses.\n- **Translation record:** The hashes in `README.i18n.yaml` are updated for both files. The `verify-translation-pairing` gate reports all 1109 pairs consistent.\n- **Checks:**\n  - The ticket's acceptance checks (missing-rows-added, zh-rows-added, permission-label-fixed, coverage, typecheck, doc-sync) all passed.\n  - The engine gates (committed, scope, whitespace, lint, documentation) also passed.\n  - The coverage run shows 100% for `ui-message-feedback`, as the ticket predicted.\n  - doc-sync ran all 29 gates with none failing.\n- **Not verifiable:** I could not read the child READMEs, so I cannot confirm each purpose clause is lifted from its opening paragraph. The clauses are plausible and specific to each package, and the markdown, links and package-README gates passed."
+    },
+    {
+      "type": "ticket",
+      "at": "2026-12-21T11:13:13.562Z",
+      "shift": "101307-4c6b",
+      "ticket": "T-0035",
+      "seat": "governance-vendoring-policy-standard-author",
+      "division": "governance",
+      "programId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34",
+      "implementer": "route",
+      "model": "Claude Code sonnet",
+      "department": {
+        "outcome": "certified",
+        "sessionId": "program-85360c3b1d80fa77963e24aa52b30c29f0c432c31c16a57b304a3b517acd6a34-t-0035"
+      },
+      "checks": [
+        {
+          "id": "stale-claim-gone",
+          "ok": true
+        },
+        {
+          "id": "column-renamed",
+          "ok": true
+        },
+        {
+          "id": "release-sequence-linked",
+          "ok": true
+        },
+        {
+          "id": "coverage",
+          "ok": true
+        },
+        {
+          "id": "typecheck",
+          "ok": true
+        },
+        {
+          "id": "doc-sync",
+          "ok": true
+        },
+        {
+          "id": "engine-committed",
+          "ok": true
+        },
+        {
+          "id": "engine-scope",
+          "ok": true
+        },
+        {
+          "id": "engine-whitespace",
+          "ok": true
+        },
+        {
+          "id": "engine-lint",
+          "ok": true
+        },
+        {
+          "id": "engine-documentation",
+          "ok": true
+        }
+      ],
+      "review": {
+        "verdict": "approve",
+        "sessionId": "review-t-0035-6a35d45c"
+      },
+      "reviewer": {
+        "sessionId": "review-t-0035-6a35d45c",
+        "route": "claude-code",
+        "model": "sonnet",
+        "verdict": "approve"
+      },
+      "integration": {
+        "outcome": "merged"
+      },
+      "shipped": {
+        "commit": "4b18f20fb07ddb34734f3975cf255663f4893cf0"
+      },
+      "reason": "approved and assembled",
+      "tokens": 183816,
+      "seconds": 866,
+      "rationale": "- **Sentence at line 5:** The rewrite says directory names and dependency ranges are unchanged. It says the table's `Upstream version` column records the upstream version at the pinned commit. It says each vendored `package.json` carries its own `@deepseek-ai` release version, owned by `pnpm run release:vendor` and different from the upstream version. It links the release-sequences note, and the relative path `../.agents/notes/implemented/process/2026-08-10-npm-release-sequences.md` resolves correctly from `vendor/`. The stale phrase \"upstream version numbers are deliberately unchanged\" is gone.\n- **Table header:** `Version` is now `Upstream version`. All table rows are untouched.\n- **Sync step 4:** It now reads \"Update the upstream version and commit hash in the manifest table\". The added clause, \"leave each `package.json` version to `pnpm run release:vendor`\", repeats what the ticket's problem statement says and stays inside step 4.\n- **Scope:** Only `vendor/README.md` changed. Nothing under `vendor/*/`, no new Agent Note, and no other section touched.\n- **Checks:** All three grep acceptance checks pass. Typecheck and doc-sync pass, including markdown links, markdown wrap, translation pairing and doc refs. The app-boot coverage run passes with 106 tests and 100% coverage. The engine checks (committed, scope, whitespace, lint, documentation) also pass."
+    }
+  ],
+  "held": [
+    {
+      "ticket": "T-0002",
+      "reason": "held for human triage: review review-t-0002-b279adef rejected it in shift 021507-2d1a (reviewer sonnet on claude-code); the engine does not review a rejected ticket again"
+    }
+  ],
+  "redacted": 13
+}
