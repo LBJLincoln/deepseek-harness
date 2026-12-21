@@ -35,12 +35,6 @@ function validateConfig(config: Config): void {
   throw new Error(`llm-retry: unknown key "${key}"`)
 }
 
-/** Non-serializable hooks used to make timing policy deterministic in tests. */
-export interface RetryInternals {
-  /** Random sample in the inclusive zero-to-one range used for jitter. */
-  random?: () => number
-}
-
 type DownstreamOutcome =
   | { readonly type: 'decision'; readonly decision: RequestErrorAction }
   | { readonly type: 'error'; readonly error: unknown }
@@ -55,10 +49,10 @@ async function settleDownstream(
   }
 }
 
-function localDelay(config: ResolvedRetryPolicy, retry: number, random: () => number): number {
+function localDelay(config: ResolvedRetryPolicy, retry: number): number {
   const exponent = Math.min(retry - 1, 1024)
   const exponential = Math.min(config.initialDelayMs * 2 ** exponent, config.maxDelayMs)
-  const jitter = 1 - config.jitterRatio + 2 * config.jitterRatio * random()
+  const jitter = 1 - config.jitterRatio + 2 * config.jitterRatio * Math.random()
   return Math.min(exponential * jitter, config.maxDelayMs)
 }
 
@@ -94,11 +88,9 @@ function cancellableDelay(delayMs: number, signal: AbortSignal): Promise<boolean
  * Install provider-routed normal or unbounded request recovery.
  * @param ctx - plugin context that owns the listener and active waits.
  * @param config - empty executor config; provider registrations own policy.
- * @param internals - non-serializable deterministic hooks for tests.
  */
-export function apply(ctx: Context, config: Config = {}, internals: RetryInternals = {}): void {
+export function apply(ctx: Context, config: Config = {}): void {
   validateConfig(config)
-  const random = internals.random ?? Math.random
   const lifetime = new AbortController()
   const active = new Set<Promise<RequestErrorAction>>()
 
@@ -196,12 +188,12 @@ export function apply(ctx: Context, config: Config = {}, internals: RetryInterna
       && failure.providerRetryAfterMs > 0) {
       if (failure.providerRetryAfterMs > policy.maxDelayMs) {
         if (policy.mode === 'normal') return next()
-        delayMs = localDelay(policy, retry, random)
+        delayMs = localDelay(policy, retry)
       } else {
         delayMs = failure.providerRetryAfterMs
       }
     } else {
-      delayMs = localDelay(policy, retry, random)
+      delayMs = localDelay(policy, retry)
     }
 
     return backoff(agent, turn, step, failure, provider, policy, policyKey, retry, retryId, delayMs, signal)

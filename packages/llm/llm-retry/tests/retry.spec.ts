@@ -102,7 +102,6 @@ async function harness(
   adapter: ScriptedAdapter,
   policies: Readonly<Record<string, RetryPolicyConfig | undefined>> = { mock: normalConfig() },
   beforeRetry?: (ctx: Context) => void,
-  internals: retry.RetryInternals = {},
 ): Promise<{ ctx: Context; retryFiber: Fiber; disposeAdapter: () => void }> {
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
@@ -113,7 +112,7 @@ async function harness(
   beforeRetry?.(ctx)
   adapter.configureRetryPolicies(policies)
   const retryFiber = await ctx.plugin(Object.assign((inner: Context) => {
-    retry.apply(inner, {}, internals)
+    retry.apply(inner, {})
   }, { inject: retry.inject }))
   await ctx.plugin(AgentLoop, { agents: [] })
   const disposeAdapter = ctx.llm.registerAdapter(['mock', 'other'], adapter)
@@ -167,6 +166,7 @@ function waitForRetry(ctx: Context, agent: Agent, retryNumber: number): Promise<
 let context: Context | undefined
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   await context?.fiber.dispose()
   context = undefined
@@ -175,13 +175,14 @@ afterEach(async () => {
 describe('provider-routed retry policy', () => {
   it('records the scheduled delay before retrying the request', async () => {
     vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const adapter = new ScriptedAdapter([
       new LlmError('busy', 'RATE_LIMIT', { status: 429 }),
       textResponse('done'),
     ])
     ;({ ctx: context } = await harness(adapter, {
       mock: normalConfig({ retryableCodes: ['SERVER', 'RATE_LIMIT'] }),
-    }, undefined, { random: () => 0.5 }))
+    }))
     const agent = context.agentLoop.create(SessionId('retry-success'), {
       provider: 'mock',
       model: 'mock',
@@ -311,6 +312,7 @@ describe('provider-routed retry policy', () => {
   it('applies bounded exponential jitter and stops after the configured budget', async () => {
     vi.useFakeTimers()
     const samples = [0, 1]
+    vi.spyOn(Math, 'random').mockImplementation(() => samples.shift() ?? 0.5)
     const adapter = new ScriptedAdapter([
       new LlmError('busy one', 'SERVER'),
       new LlmError('busy two', 'SERVER'),
@@ -318,9 +320,7 @@ describe('provider-routed retry policy', () => {
     ])
     ;({ ctx: context } = await harness(adapter, { mock: normalConfig({
       backoff: { jitterRatio: 0.1 },
-    }) }, undefined, {
-      random: () => samples.shift() ?? 0.5,
-    }))
+    }) }))
     const agent = context.agentLoop.create(SessionId('retry-exhausted'), { provider: 'mock', model: 'mock' })
     const first = waitForRetry(context, agent, 1)
 
@@ -345,13 +345,14 @@ describe('provider-routed retry policy', () => {
 
   it('accepts the zero-delay lower jitter bound', async () => {
     vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     const adapter = new ScriptedAdapter([
       new LlmError('busy', 'SERVER'),
       textResponse('done'),
     ])
     ;({ ctx: context } = await harness(adapter, { mock: normalConfig({
       backoff: { initialDelayMs: 1, maxDelayMs: 1, jitterRatio: 1 },
-    }) }, undefined, { random: () => 0 }))
+    }) }))
     const agent = context.agentLoop.create(SessionId('retry-zero-delay'), { provider: 'mock', model: 'mock' })
     const scheduled = waitForRetry(context, agent, 1)
 
@@ -397,6 +398,7 @@ describe('provider-routed retry policy', () => {
 
   it('uses local jittered backoff when always mode receives an over-cap Retry-After', async () => {
     vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(1)
     const adapter = new ScriptedAdapter([
       new LlmError('wait too long', 'AUTH', { providerRetryAfterMs: 10 }),
       textResponse('done'),
@@ -405,7 +407,7 @@ describe('provider-routed retry policy', () => {
       initialDelayMs: 2,
       maxDelayMs: 4,
       jitterRatio: 0.5,
-    }) }, undefined, { random: () => 1 }))
+    }) }))
     const agent = context.agentLoop.create(SessionId('retry-always-over-cap'), {
       provider: 'mock',
       model: 'mock',
@@ -653,6 +655,7 @@ describe('provider-routed retry policy', () => {
 
   it('keeps always mode unbounded while preserving cancellable jittered backoff', async () => {
     vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(1)
     const adapter = new ScriptedAdapter([
       new LlmError('auth one', 'AUTH'),
       new LlmError('auth two', 'AUTH'),
@@ -664,7 +667,7 @@ describe('provider-routed retry policy', () => {
       initialDelayMs: 1,
       maxDelayMs: 4,
       jitterRatio: 0.1,
-    }) }, undefined, { random: () => 1 }))
+    }) }))
     const agent = context.agentLoop.create(SessionId('retry-always-unbounded'), {
       provider: 'mock',
       model: 'mock',
