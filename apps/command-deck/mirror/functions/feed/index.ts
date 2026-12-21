@@ -2,7 +2,8 @@
  * Daliesk command-deck mirror: the public read side of the feed.
  *
  * Serves the read side of the feed contract the deck reads — `GET /roster`, `GET /runs`,
- * `GET /programs`, `GET /safety/:id`, `GET /ops`, and the Server-Sent Events
+ * `GET /programs`, `GET /safety/:id`, `GET /ops`, `GET /enterprise` (the goals, their
+ * boards and scores, which only the public company page reads), and the Server-Sent Events
  * streams `GET /runs/:id/events` and `GET /ops/events` — from the rows the
  * `ingest` function stores. It serves reads only: every other method answers
  * 405, so nothing reachable without the ingest token can start work on the
@@ -127,7 +128,7 @@ Deno.serve(async (req: Request) => {
   const url = new URL(req.url)
   const route = routeOf(url)
   try {
-    if (req.method === 'GET' && (route === '/roster' || route === '/runs' || route === '/programs' || route === '/ops')) {
+    if (req.method === 'GET' && (route === '/roster' || route === '/runs' || route === '/programs' || route === '/ops' || route === '/enterprise')) {
       const body = await snapshot(route)
       return body === undefined ? json(503, { error: 'the mirror has not received this snapshot yet' }) : json(200, body)
     }
