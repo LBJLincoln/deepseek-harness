@@ -40,8 +40,13 @@ export type {
  * process implicitly). One heuristic for every in-repo spawner; a
  * deliberately supplied entry survives because explicit env layers merge
  * after the scrub.
+ *
+ * Git's environment-supplied configuration is dropped as one set:
+ * `GIT_CONFIG_VALUE_<n>` can carry a credential (an `http.extraHeader`
+ * authorization), every `GIT_CONFIG_KEY_<n>` already matches `KEY`, and git
+ * refuses to start when `GIT_CONFIG_COUNT` names a pair the child lacks.
  */
-export const SENSITIVE_ENV_PATTERN = /KEY|PASSWORD|SECRET|TOKEN/i
+export const SENSITIVE_ENV_PATTERN = /KEY|PASSWORD|SECRET|TOKEN|^GIT_CONFIG_(?:COUNT|VALUE_\d+)$/i
 
 /**
  * The ambient parent environment minus credential-shaped names and minus all

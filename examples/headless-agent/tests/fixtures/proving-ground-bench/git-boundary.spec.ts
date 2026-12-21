@@ -91,6 +91,23 @@ describe('bench git boundary', () => {
     expect(result.stdout.text.trim()).toBe(await realpath(cell))
   })
 
+  it('names the cell when the parent environment supplies git configuration', async () => {
+    const names = ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0']
+    const ambient = new Map(names.map(name => [name, process.env[name]]))
+    Object.assign(process.env, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'credential.interactive', GIT_CONFIG_VALUE_0: 'false' })
+    try {
+      const result = await sh('git init -q && git rev-parse --show-toplevel')
+      expect(result.stderr.text).toBe('')
+      expect(result.exitCode).toBe(0)
+      expect(result.stdout.text.trim()).toBe(await realpath(cell))
+    } finally {
+      for (const [name, value] of ambient) {
+        if (value === undefined) Reflect.deleteProperty(process.env, name)
+        else process.env[name] = value
+      }
+    }
+  })
+
   it('restores the previous value on dispose', async () => {
     await remount('/already/there')
     await boundary.dispose()
