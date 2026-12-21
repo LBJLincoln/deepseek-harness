@@ -1,0 +1,24 @@
+{
+  "id": "T-0044",
+  "title": "Move ui-workspace rows domain into top-level client files so WorkspaceBrowser stops importing a domain directly",
+  "division": "program-departments",
+  "seat": "program-departments-client-coordinator",
+  "kind": "fix",
+  "source": {
+    "path": "data/enterprise/requests/2026-12-21-fix-client-domain-graph.md",
+    "anchor": "# Make the client domain-graph check pass again"
+  },
+  "task": "Problem: `pnpm run verify-client-domain-graph` fails with 27 violations (data/enterprise/functions/cycle-20261221T011300Z/verification-verify-client-domain-graph.log). This ticket is the first step and clears only the ui-workspace one: packages/client/ui-workspace/src/client/WorkspaceBrowser.tsx:24 imports './rows/Rows.tsx', and scripts/verify-client-domain-graph.ts:55-79 flags a top-level non-assembly file importing a domain directory (only apply.ts/index.ts/index.tsx may assemble). Required: move packages/client/ui-workspace/src/client/rows/Rows.tsx and rows/Rows.module.css (git mv) to packages/client/ui-workspace/src/client/ as Rows.tsx and Rows.module.css, remove the empty rows/ directory, and update the imports that referenced the old path: WorkspaceBrowser.tsx:24, packages/client/ui-workspace/tests/rows.client.spec.tsx:7-8 and tests/browser-styles.client.spec.ts:11 (rowsCss path). Rows.tsx:19 imports './Rows.module.css' and stays valid. Top-level files may import each other, so no behaviour change. Rules: keep the verifier script untouched and do not weaken it; no behaviour, markup or CSS changes; keep the existing coverage exemptions in vitest.config.ts as they are. Left for later (do not touch): the remaining violations in runtime, ui-conversation (contract/sessions/input/queue/skeleton/service.ts) and ui-input-trigger (controller.ts, slots.ts import ../core/..., a different layout where core/ sits beside client/, which likely needs a separate look at the verifier's '..' resolution at scripts/verify-client-domain-graph.ts:60-66), so the full check still fails after this ticket.",
+  "scope": [
+    "packages/client/ui-workspace/"
+  ],
+  "acceptance": [
+    { "id": "rows-moved-to-top-level", "run": "test -f packages/client/ui-workspace/src/client/Rows.tsx && test -f packages/client/ui-workspace/src/client/Rows.module.css && ! test -e packages/client/ui-workspace/src/client/rows" },
+    { "id": "browser-no-rows-domain-import", "run": "! grep -q \"rows/Rows.tsx\" packages/client/ui-workspace/src/client/WorkspaceBrowser.tsx" },
+    { "id": "rows-spec-uses-new-path", "run": "! grep -q \"client/rows/\" packages/client/ui-workspace/tests/rows.client.spec.tsx && test -f packages/client/ui-workspace/src/client/Rows.tsx && pnpm exec vitest run packages/client/ui-workspace/tests/rows.client.spec.tsx packages/client/ui-workspace/tests/browser-styles.client.spec.ts" },
+    { "id": "ui-workspace-coverage", "run": "pnpm exec vitest run packages/client/ui-workspace/ --coverage --coverage.include='packages/client/ui-workspace/src/**/*.ts'" },
+    { "id": "typecheck", "run": "pnpm run typecheck" }
+  ],
+  "budget": { "maxTotalTokens": 8000000, "maxWallMs": 2700000 },
+  "priority": 0
+}
