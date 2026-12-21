@@ -23,6 +23,8 @@ const FAKE_GITHUB_PAT = `github_pat_${'11ABCDEFG0'.repeat(3)}_${'x9'.repeat(29)}
 const FAKE_HF = `hf_${'Ab1'.repeat(12)}`
 const FAKE_E2B = `e2b_${'0123456789abcdef'.repeat(2)}abcdef01`
 const FAKE_FRONTIEROR = `fo_${'aB3'.repeat(10)}_${'xY9'.repeat(4)}`
+const FAKE_GOOGLE_AUTH = `AQ.${'Ab8_'.repeat(10)}-x9`
+const FAKE_GOOGLE_API = `AIza${'Ab8-_'.repeat(7)}`
 const FAKE_AWS_ID = `AKIA${'Q'.repeat(16)}`
 const FAKE_AWS_SECRET = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYFAKEKEY012'
 const FAKE_BEARER = `abcdef${'0123456789'.repeat(3)}`
@@ -41,7 +43,7 @@ function mask(text: string): { text: string; counts: Record<string, number> } {
 describe('shared secret and personal-data patterns', () => {
   it('splits the patterns into credential and personal kinds', () => {
     expect([...PERSONAL_PATTERN_NAMES]).toEqual(['email'])
-    expect([...CREDENTIAL_PATTERN_NAMES]).toEqual(expect.arrayContaining(['github-token', 'huggingface-token', 'e2b-key', 'frontieror-key', 'aws-secret-key', 'bearer-token']))
+    expect([...CREDENTIAL_PATTERN_NAMES]).toEqual(expect.arrayContaining(['github-token', 'huggingface-token', 'e2b-key', 'frontieror-key', 'google-api-key', 'aws-secret-key', 'bearer-token']))
     expect(CREDENTIAL_PATTERN_NAMES.size + PERSONAL_PATTERN_NAMES.size).toBe(SECRET_PATTERN_NAMES.size)
   })
 
@@ -50,6 +52,8 @@ describe('shared secret and personal-data patterns', () => {
     ['huggingface-token', `HF_TOKEN=${FAKE_HF}`, FAKE_HF],
     ['e2b-key', `E2B_API_KEY=${FAKE_E2B}`, FAKE_E2B],
     ['frontieror-key', `For frontieror : ${FAKE_FRONTIEROR}`, FAKE_FRONTIEROR],
+    ['google-api-key', JSON.stringify({ text: `a Google api key\n${FAKE_GOOGLE_AUTH}` }), FAKE_GOOGLE_AUTH],
+    ['google-api-key', `GEMINI_API_KEY=${FAKE_GOOGLE_API}`, FAKE_GOOGLE_API],
     ['bearer-token', `curl -H "Authorization: Bearer ${FAKE_BEARER}"`, `Bearer ${FAKE_BEARER}`],
     ['bearer-token', `authorization: bearer ${FAKE_BEARER}`, `bearer ${FAKE_BEARER}`],
     ['aws-secret-key', `${FAKE_AWS_ID},${FAKE_AWS_SECRET}`, FAKE_AWS_SECRET],
