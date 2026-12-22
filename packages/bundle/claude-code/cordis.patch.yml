@@ -1,8 +1,8 @@
 # The dsh-claude-code bundle patch: the one-shot task mode of dsh-headless
 # served by the operator's own Claude Code installation, so the profile needs
 # no API key. It applies after dsh-base and dsh-headless and touches exactly
-# three rows: the default model selection, the coding persona, and the new
-# provider route below.
+# four rows: the default model selection, the coding persona, the compaction
+# policy, and the new provider route below.
 #
 # The keyed adapters stay mounted. llm-deepseek resolves its credential per
 # request and keeps its route registered and its catalog browsable without
@@ -27,10 +27,33 @@
     persona: >-
       You are a coding agent powered by the Claude Code {{model}} model. Your working directory is {{cwd}}.
 
+# Where a conversation is cut is a choice about money and quality; the window
+# below is a fact about the model. On this route the installation keeps the
+# conversation in a cache that costs a twentieth of fresh input to read and
+# twice as much to write, and any change of it makes everything after it be
+# written again. So nothing is trimmed on the way: one cut, late and deep, with
+# a summary that is read from the same cache. The numbers come from replaying
+# recorded sessions with the model's prices (Agent Note
+# 2026-12-22-claude-code-route-cache).
+- id: compaction-basic
+  config:
+    thresholdTokens: 400000
+    retainTokens: 20000
+    pruneUnderPressure: false
+    summaryInput: conversation
+    modelPolicies:
+      # This model's prices are five times as high for prompts above 100,000 tokens.
+      - provider: claude-code
+        model: haiku
+        thresholdTokens: 90000
+        retainTokens: 10000
+
 - insert:
     # One route over the three product models the installation accepts.
     # `productModel` is what the installation is asked to run; the entry id is
-    # what a request, a preset, or the default selection above names.
+    # what a request, a preset, or the default selection above names. The windows
+    # are the ones the installation reports for these models; the route replaces
+    # them by what it reports with an answer.
     - id: llm-claude-code
       name: '@deepseek-ai/dsh-llm-claude-code'
       config:
@@ -39,14 +62,14 @@
           - id: opus
             name: Claude Code opus
             productModel: opus
-            contextWindow: 200000
+            contextWindow: 1000000
           - id: sonnet
             name: Claude Code sonnet
             productModel: sonnet
-            contextWindow: 200000
+            contextWindow: 1000000
           - id: haiku
             name: Claude Code haiku
             productModel: haiku
-            contextWindow: 200000
+            contextWindow: 1000000
         effort: medium
         queryTimeoutMs: 300000

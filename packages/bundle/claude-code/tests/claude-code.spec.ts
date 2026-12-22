@@ -76,9 +76,9 @@ describe('the shipped claude-code profile (real bundle layers)', () => {
     expect(route?.config).toEqual({
       provider: 'claude-code',
       models: [
-        { id: 'opus', name: 'Claude Code opus', productModel: 'opus', contextWindow: 200000 },
-        { id: 'sonnet', name: 'Claude Code sonnet', productModel: 'sonnet', contextWindow: 200000 },
-        { id: 'haiku', name: 'Claude Code haiku', productModel: 'haiku', contextWindow: 200000 },
+        { id: 'opus', name: 'Claude Code opus', productModel: 'opus', contextWindow: 1000000 },
+        { id: 'sonnet', name: 'Claude Code sonnet', productModel: 'sonnet', contextWindow: 1000000 },
+        { id: 'haiku', name: 'Claude Code haiku', productModel: 'haiku', contextWindow: 1000000 },
       ],
       effort: 'medium',
       queryTimeoutMs: 300000,
@@ -88,6 +88,15 @@ describe('the shipped claude-code profile (real bundle layers)', () => {
 
     // An id-targeted patch replaces the whole config: both fields are restated.
     expect(rows.get('agent-default-model')?.config).toEqual({ provider: 'claude-code', model: 'sonnet' })
+
+    // The conversation is cut once, late and deep, and never trimmed on the way.
+    expect(rows.get('compaction-basic')?.config).toEqual({
+      thresholdTokens: 400000,
+      retainTokens: 20000,
+      pruneUnderPressure: false,
+      summaryInput: 'conversation',
+      modelPolicies: [{ provider: 'claude-code', model: 'haiku', thresholdTokens: 90000, retainTokens: 10000 }],
+    })
 
     // The one-shot surface is unchanged: this layer adds a route, not a mode.
     expect(rows.get('headless-runner')?.name).toBe('@deepseek-ai/dsh-headless')
@@ -125,9 +134,9 @@ describe('the shipped claude-code profile (real bundle layers)', () => {
       { schema: entryListSchema },
     )
     if (!Array.isArray(patches)) throw new TypeError('the claude-code patch must parse to a patch list')
-    // The README names these three rows as the layer's whole reach.
+    // The README names these four rows as the layer's whole reach.
     expect(patches.map(patch => (patch as { id?: string; insert?: { id?: string }[] }).id
       ?? (patch as { insert?: { id?: string }[] }).insert?.map(row => row.id)))
-      .toEqual(['agent-default-model', 'system-prompt', ['llm-claude-code']])
+      .toEqual(['agent-default-model', 'system-prompt', 'compaction-basic', ['llm-claude-code']])
   })
 })
