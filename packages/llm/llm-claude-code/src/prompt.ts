@@ -25,7 +25,10 @@ export type PictureStore = Pick<AttachmentStore, 'readImage'>
 export const PICTURE_READ_CODE = 'ATTACHMENT_READ_FAILED'
 
 /** One content block of the user message a query sends. */
-type UserBlock = Exclude<SDKUserMessage['message']['content'], string>[number]
+export type UserBlock = Exclude<SDKUserMessage['message']['content'], string>[number]
+
+/** What a rendered prompt sends: its text, or the blocks of one user message when it holds pictures. */
+export type PromptContent = string | readonly UserBlock[]
 
 /** Read one picture, or fail the request with a code. */
 async function readPicture(
@@ -59,20 +62,20 @@ async function readPicture(
 }
 
 /**
- * Prepare what one query sends.
+ * Read the pictures of a rendered prompt into the content one query sends.
  * @param prompt - the rendered prompt.
  * @param store - the durable store that holds the conversation's pictures, when the composition mounts one.
  * @param signal - the caller's cancellation, which also stops the reads.
- * @returns the string itself for a prompt without pictures, or else a stream of one user message.
+ * @returns the string itself for a prompt without pictures, or else the blocks of one user message.
  * @throws {LlmError} `UNSUPPORTED_CONTENT` for a prompt with pictures and no store, the store's
  *   `ATTACHMENT_*` code (`ATTACHMENT_NOT_FOUND` for a missing object) for a picture it cannot
  *   read, and `ABORTED` for a caller that stopped the request meanwhile.
  */
-export async function queryPrompt(
+export async function promptContent(
   prompt: RenderedPrompt,
   store: PictureStore | undefined,
   signal?: AbortSignal,
-): Promise<QueryPrompt> {
+): Promise<PromptContent> {
   if (typeof prompt === 'string') return prompt
   if (store === undefined) {
     throw new LlmError(
@@ -84,10 +87,20 @@ export async function queryPrompt(
   for (const part of prompt) {
     content.push(part.type === 'text' ? { type: 'text', text: part.text } : await readPicture(part.attachment, store, signal))
   }
+  return content
+}
+
+/**
+ * Hand content to the SDK in the form its `query` takes.
+ * @param content - what the query sends.
+ * @returns the string itself, or a stream of one user message with the blocks.
+ */
+export function queryPrompt(content: PromptContent): QueryPrompt {
+  if (typeof content === 'string') return content
   const message: SDKUserMessage = {
     type: 'user',
     session_id: '',
-    message: { role: 'user', content },
+    message: { role: 'user', content: [...content] },
     parent_tool_use_id: null,
   }
   return (async function* () { yield await Promise.resolve(message) })()

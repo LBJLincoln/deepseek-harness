@@ -21,7 +21,8 @@
  *
  * When a model declines a request and the installation answers with another
  * one, the route records the change in the session log and asks that model for
- * the rest of the session.
+ * the rest of the session. The context window the installation reports for the
+ * model that answers replaces the configured one.
  *
  * ```yaml
  * - id: llm-claude-code
@@ -32,7 +33,7 @@
  *       # No productModel: the installation runs whatever it is configured to.
  *       - id: default
  *         name: Claude Code default
- *         contextWindow: 200000
+ *         contextWindow: 1000000
  * ```
  *
  * @module @deepseek-ai/dsh-llm-claude-code
@@ -78,8 +79,8 @@ export type { TranscriptRelease } from './continuity.ts'
 export { reportedModelSwitch, switchedModel } from './model-switch.ts'
 export type { ReportedModelSwitch } from './model-switch.ts'
 export { claudeSpawnSpec, ManagedClaudeCodeProcess, sdkEnvironmentOverlay } from './process.ts'
-export { PICTURE_READ_CODE, queryPrompt } from './prompt.ts'
-export type { PictureStore, QueryPrompt } from './prompt.ts'
+export { PICTURE_READ_CODE, promptContent, queryPrompt } from './prompt.ts'
+export type { PictureStore, PromptContent, QueryPrompt, UserBlock } from './prompt.ts'
 export { TAG_BASE, renderConversation, tagNamespace } from './render.ts'
 export {
   answerChunks,
@@ -94,6 +95,7 @@ export {
   standingMessages,
   TRANSPORT_CODE,
 } from './response.ts'
+export { answerBlocks, LOOKBACK_BLOCKS, prefixStages } from './stages.ts'
 export {
   harnessToolName,
   MCP_SERVER_NAME,
@@ -103,6 +105,7 @@ export {
   toolOffer,
 } from './tools.ts'
 export type * from './types.ts'
+export { ReportedWindows, reportedWindow } from './window.ts'
 
 export const name = 'llm-claude-code'
 export const inject = ['llm', 'subprocess', 'sessions']
@@ -153,6 +156,7 @@ export function apply(ctx: Context, config: Config): void {
     cwd: sessionId => queryDirectory(ctx.sessions, sessionId),
     log: sessionId => sessionId === undefined ? undefined : ctx.sessions.get(sessionId),
     attachments: () => ctx.get('attachments'),
+    notice: (text) => { ctx.logger.info(text) },
   })
   ctx.llm.registerAdapter([options.provider], adapter)
   // Unloading the route releases every product session it created, so a

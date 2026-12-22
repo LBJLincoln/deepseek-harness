@@ -54,6 +54,7 @@ function record(options: GenerateOptions, held: number, productSessionId = 'p1')
     cwd: WORKSPACE,
     heldMessages: held,
     digest: conversationDigest(options, renderConversation(options), held),
+    answerBlocks: 3,
   }
 }
 
@@ -268,6 +269,31 @@ describe('planContinuity', () => {
 
     expect(plan).toMatchObject({ kind: 'resumed', productSessionId: 'p1', cwd: WORKSPACE })
     expect(plan.rendered.prompt).toBe('<dsh-user>\nnext 0\n</dsh-user>\n')
+  })
+
+  it('reads the conversation\'s product session for an auxiliary request that continues it, without keeping the turn', () => {
+    const { instance, released } = table()
+    const conversation = sessioned({ messages: history(1) })
+    instance.set('sess-1\u0000', record(conversation, 1))
+    const auxiliary = sessioned({ messages: history(1), purpose: 'compaction' })
+    const plan = planContinuity('per-session', auxiliary, renderConversation(auxiliary), WORKSPACE, instance)
+
+    expect(plan).toMatchObject({ kind: 'resumed', productSessionId: 'p1', kept: false, answerBlocks: 3 })
+    expect(plan.rendered.prompt).toBe('<dsh-user>\nnext 0\n</dsh-user>\n')
+    expect(released).toEqual([])
+  })
+
+  it('runs an auxiliary request with messages of its own in a session of its own, which it can continue itself', () => {
+    const { instance, released } = table()
+    const conversation = sessioned({ messages: history(1) })
+    instance.set('sess-1\u0000', record(conversation, 1))
+    const own = sessioned({ system: 'another prompt', messages: history(1), purpose: 'compaction' })
+    expect(planContinuity('per-session', own, renderConversation(own), WORKSPACE, instance)).toMatchObject({ kind: 'fresh', fallback: 'no-record' })
+
+    instance.set('sess-1\u0000compaction', record(own, 1, 'p2'))
+    expect(planContinuity('per-session', own, renderConversation(own), WORKSPACE, instance))
+      .toMatchObject({ kind: 'resumed', productSessionId: 'p2', kept: true })
+    expect(released).toEqual([])
   })
 
   it('retires the record and its transcript when the prefix no longer matches', () => {

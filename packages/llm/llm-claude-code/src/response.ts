@@ -63,6 +63,13 @@ const REFUSAL_STOP_REASON = 'refusal'
 /** HTTP status the API answers a request it refused for its rate with. */
 const TOO_MANY_REQUESTS = 429
 
+/**
+ * The words for a conversation beyond the model's window: the product refuses
+ * one itself before it asks the API, and the API opens its own refusal with
+ * the same ones. Neither names the context, which the seam's classifier asks for.
+ */
+const PROMPT_TOO_LONG = /\bprompt is too long\b/i
+
 function malformed(detail: string): LlmError {
   return new LlmError(`llm-claude-code: ${detail}`, MALFORMED_RESPONSE_CODE)
 }
@@ -288,7 +295,9 @@ export function resultFailure(
     .join(' ')
   const text = `llm-claude-code: the query failed: ${detail}`
   if (message.stop_reason === REFUSAL_STOP_REASON) return new LlmError(text, REFUSAL_CODE)
-  if (isContextWindowExceededError(detail)) return new LlmError(text, CONTEXT_WINDOW_EXCEEDED_CODE)
+  if (isContextWindowExceededError(detail) || PROMPT_TOO_LONG.test(detail)) {
+    return new LlmError(text, CONTEXT_WINDOW_EXCEEDED_CODE)
+  }
   if (isUsageLimitRefusal(rateLimit, detail)) return usageLimitFailure(text, detail, rateLimit, now, apiStatus(message))
   switch (message.subtype) {
     case 'success': {

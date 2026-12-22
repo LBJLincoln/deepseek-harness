@@ -32,10 +32,12 @@ const PART_SEPARATOR = '\u0000'
  * An auxiliary call is a conversation of its own: a compaction or session-title
  * request carries the harness session it belongs to but not its messages, so
  * the purpose joins the key rather than sharing the conversation's session.
+ * One that does carry them reads the conversation's product session instead
+ * ({@link planContinuity}).
  * @param options - the harness request.
  * @returns the key, or `undefined` for a request that carries no session identity.
  */
-export function continuityKey(options: GenerateOptions): string | undefined {
+export function continuityKey(options: Pick<GenerateOptions, 'sessionId' | 'purpose'>): string | undefined {
   if (options.sessionId === undefined) return undefined
   return `${String(options.sessionId)}${PART_SEPARATOR}${options.purpose ?? ''}`
 }
@@ -185,6 +187,12 @@ export class ProductSessionTable {
  * resumes when a record still describes this request's own conversation, and
  * otherwise sends the whole conversation to a new product session and names
  * why in the plan.
+ *
+ * An auxiliary request that continues the conversation itself, as a summary
+ * request over all of it does, resumes the conversation's own product session,
+ * so the installation reads the conversation from its cache instead of writing
+ * it a second time. The turn is not kept, which leaves that session as the
+ * conversation's next step expects it.
  * @param mode - the route's configured continuity.
  * @param options - the harness request.
  * @param rendering - that request rendered under its chosen tag prefix.
@@ -215,20 +223,27 @@ export function planContinuity(
       rendered: whole,
     }
   }
-  if (key === undefined) return fresh('no-session-id')
-  const record = table.get(key)
-  if (record === undefined) return fresh('no-record')
-  const refusal = resumeRefusal(options, rendering, cwd, record)
-  if (refusal !== undefined) return fresh(refusal)
-  return {
+  const resumed = (record: ProductSessionRecord, kept: boolean): ContinuityPlan => ({
     kind: 'resumed',
     productSessionId: record.productSessionId,
     cwd: record.cwd,
+    kept,
+    answerBlocks: record.answerBlocks,
     rendered: {
       systemPrompt: rendering.systemPrompt,
       // The product session holds the prompt for `heldMessages` messages and
       // its own answer at that index; this step sends everything after it.
       prompt: rendering.continuation(record.heldMessages + 1),
     },
+  })
+  if (key === undefined) return fresh('no-session-id')
+  if (options.purpose !== undefined) {
+    // The conversation's own key is this one without the purpose.
+    const held = table.get(key.slice(0, -options.purpose.length))
+    if (held !== undefined && resumeRefusal(options, rendering, cwd, held) === undefined) return resumed(held, false)
   }
+  const record = table.get(key)
+  if (record === undefined) return fresh('no-record')
+  const refusal = resumeRefusal(options, rendering, cwd, record)
+  return refusal === undefined ? resumed(record, true) : fresh(refusal)
 }

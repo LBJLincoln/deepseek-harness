@@ -7,7 +7,7 @@
 
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
-import type { ResolvedRetryPolicy } from '@deepseek-ai/dsh-llm'
+import type { ResolvedRetryPolicy, TokenUsage } from '@deepseek-ai/dsh-llm'
 
 /**
  * One model the operator's installation can run, declared by the operator
@@ -26,7 +26,10 @@ export interface ClaudeCodeModel {
   name?: string
   /** User-facing distinction from otherwise similar entries. */
   description?: string
-  /** Maximum combined request and response context, when the operator knows it. */
+  /**
+   * Maximum combined request and response context, when the operator knows it.
+   * It counts until the installation reports the window of the model that answers.
+   */
   contextWindow?: number
 }
 
@@ -110,6 +113,8 @@ export interface ProductSessionRecord {
   readonly heldMessages: number
   /** Digest of everything the route sent for those messages. */
   readonly digest: string
+  /** Content blocks the product's answer to them put behind that prompt, the results of its calls included. */
+  readonly answerBlocks: number
 }
 
 /** Why a request could not resume the product session recorded for it. */
@@ -135,6 +140,12 @@ export interface ClaudeCodeReplayState {
   readonly fallback?: ContinuityFallback
   /** Model that wrote the answer, as the installation names it. */
   readonly answeredBy?: string
+  /**
+   * Usage of each query that stored the beginning of this step's message
+   * first, in order; absent for a step that needed none. The message's own
+   * usage does not contain it, because that one measures the conversation.
+   */
+  readonly prefixUsage?: readonly TokenUsage[]
 }
 
 /** How one request reaches the installation, decided before the query starts. */
@@ -160,6 +171,13 @@ export type ContinuityPlan =
     readonly productSessionId: string
     /** Directory the product session was created in, where the resuming query runs. */
     readonly cwd: string
+    /**
+     * Whether the product session keeps this turn. An auxiliary request that
+     * continues the conversation reads it and leaves it as it is.
+     */
+    readonly kept: boolean
+    /** Content blocks of the last answer, which lie between the stored conversation and this turn. */
+    readonly answerBlocks: number
     /** The rendered system prompt and continuation prompt. */
     readonly rendered: RenderedRequest
   }

@@ -259,6 +259,10 @@ describe('resultFailure', () => {
     expect(resultFailure(errorResult('error_during_execution', [
       'prompt is too long for the model context window',
     ]))).toMatchObject({ code: 'CONTEXT_WINDOW_EXCEEDED' })
+    // The product's own refusal, and the API's, which name no context.
+    for (const result of ['Prompt is too long', 'API Error: 400 prompt is too long: 208310 tokens > 200000 maximum']) {
+      expect(resultFailure(usageLimitResult({ result }))).toMatchObject({ code: 'CONTEXT_WINDOW_EXCEEDED' })
+    }
     expect(resultFailure(errorResult('error_during_execution', [
       'insufficient quota for this organization',
     ]))).toMatchObject({ code: 'QUOTA' })

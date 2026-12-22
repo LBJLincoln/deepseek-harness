@@ -15,6 +15,10 @@
  * installation states to the model and files the product session under, and
  * asks the model the installation last changed that session to, when it did.
  *
+ * A resumed step whose message has more blocks than the service looks back
+ * over is stored in stages first, by queries that end when the model begins to
+ * answer and leave no trace.
+ *
  * @module @deepseek-ai/dsh-llm-claude-code/adapter
  */
 
@@ -22,6 +26,7 @@ import {
   deleteSession,
   query as officialQuery,
   type Options,
+  type NonNullableUsage,
   type Query,
   type SDKAssistantMessage,
   type SDKMessage,
@@ -37,6 +42,7 @@ import type {
   LlmResolvedModelInfo,
   ResolvedRetryPolicy,
   StreamChunk,
+  TokenUsage,
 } from '@deepseek-ai/dsh-llm'
 import type { Session } from '@deepseek-ai/dsh-session'
 import {
@@ -53,17 +59,19 @@ import {
 } from './continuity.ts'
 import { reportedModelSwitch, switchedModel } from './model-switch.ts'
 import { claudeSpawnSpec, ManagedClaudeCodeProcess } from './process.ts'
-import { queryPrompt, type PictureStore, type QueryPrompt } from './prompt.ts'
+import { promptContent, queryPrompt, type PictureStore, type PromptContent } from './prompt.ts'
 import { renderConversation } from './render.ts'
 import {
   answerChunks,
   deliversAnswer,
   isUsageLimitRefusal,
+  mapUsage,
   parseAnswer,
   resultFailure,
   standingMessages,
   TRANSPORT_CODE,
 } from './response.ts'
+import { answerBlocks, prefixStages } from './stages.ts'
 import { MCP_SERVER_NAME, toolOffer } from './tools.ts'
 import type {
   ClaudeCodeModel,
@@ -73,6 +81,7 @@ import type {
   ResolvedClaudeCodeOptions,
   ToolOffer,
 } from './types.ts'
+import { ReportedWindows, reportedWindow } from './window.ts'
 
 /**
  * Turn bound for every query, where a turn is one assistant message.
@@ -103,6 +112,17 @@ export const PERMISSION_MODE = 'dontAsk'
  * route.
  */
 const VERBATIM_MESSAGES_ENV = { CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' } satisfies Options['env']
+
+/**
+ * Environment that keeps the installation from summarizing a product session
+ * on its own when it nears a limit of its choosing, which the operator's own
+ * settings can lower. The harness log says what the conversation holds, and
+ * the harness decides when it is cut; a product session that forgot part of it
+ * would answer from less than the log records. Fixed for that reason, and
+ * applied over the configured `env`. A conversation that has grown too long is
+ * refused instead, which the harness recovers from.
+ */
+const WHOLE_CONVERSATION_ENV = { DISABLE_AUTO_COMPACT: '1' } satisfies Options['env']
 
 /**
  * Settings that deny the installation every file read of its own, whichever
@@ -149,10 +169,26 @@ export interface ClaudeCodeAdapterDependencies {
   log: (sessionId: GenerateOptions['sessionId']) => SessionLog | undefined
   /** Store that holds the pictures of a conversation; `undefined` in a composition that mounts none. */
   attachments: () => PictureStore | undefined
+  /** Write one line for the operator to the process log. */
+  notice: (text: string) => void
 }
 
 /** What the route reads from and appends to a harness session. */
 export type SessionLog = Pick<Session, 'events' | 'append'>
+
+/** What one query left behind when it ended. */
+interface QueryOutcome {
+  /** The query's account of itself. */
+  readonly result: SDKResultMessage
+  /** Newest rate-limit state the installation published, when it published one. */
+  readonly rateLimit: SDKRateLimitInfo | undefined
+  /** The assistant messages the answer consists of. */
+  readonly assistants: readonly SDKAssistantMessage[]
+  /** Every assistant message published, which is what a kept product session holds. */
+  readonly published: readonly SDKAssistantMessage[]
+  /** Harness tool names the query offered. */
+  readonly offered: ReadonlySet<string>
+}
 
 /** Everything one query needs after the request has been resolved and rendered. */
 export interface ClaudeCodeQuerySpec {
@@ -181,14 +217,15 @@ export interface ClaudeCodeQuerySpec {
  * Session options for one query: which product session it runs in, and whether
  * the installation keeps that session on disk for a later step to resume.
  *
- * A resumed query names the session it continues; a query that a later step may
- * resume names the session it is creating so the route can address it again.
- * A query nothing will resume persists nothing, which is what leaves a
- * `per-query` route with no transcript to clean up.
+ * A resumed query names the session it continues, and adds its turn to it only
+ * when a later step has to find it there; a query that a later step may resume
+ * names the session it is creating so the route can address it again. A query
+ * nothing will resume persists nothing, which is what leaves a `per-query`
+ * route with no transcript to clean up.
  */
 function sessionOptions(plan: ContinuityPlan): Options {
   if (plan.kind === 'resumed') {
-    return { persistSession: true, resume: plan.productSessionId }
+    return { persistSession: plan.kept, resume: plan.productSessionId }
   }
   return plan.continuable
     ? { persistSession: true, sessionId: plan.productSessionId }
@@ -207,14 +244,20 @@ function sessionOptions(plan: ContinuityPlan): Options {
  * @param plan - the continuity this step ran under.
  * @param answeredBy - the model that wrote the answer, as the installation
  *   names it; `undefined` for a query that published no message.
+ * @param prefixUsage - usage of the queries that stored the beginning of this step's message.
  * @returns the adapter-private state for this step's finish chunk.
  */
-export function replayState(plan: ContinuityPlan, answeredBy: string | undefined): ClaudeCodeReplayState {
+export function replayState(
+  plan: ContinuityPlan,
+  answeredBy: string | undefined,
+  prefixUsage: readonly TokenUsage[] = [],
+): ClaudeCodeReplayState {
   return {
     continuity: plan.kind,
     productSessionId: plan.productSessionId,
     ...plan.kind === 'resumed' || plan.fallback === undefined ? {} : { fallback: plan.fallback },
     ...answeredBy === undefined ? {} : { answeredBy },
+    ...prefixUsage.length === 0 ? {} : { prefixUsage },
   }
 }
 
@@ -232,7 +275,7 @@ export function claudeQueryOptions(spec: ClaudeCodeQuerySpec): Options {
     abortController: spec.controller,
     cwd: spec.plan.cwd,
     pathToClaudeCodeExecutable: spec.executable,
-    env: { ...scrubbedParentEnv(), ...spec.options.env, ...VERBATIM_MESSAGES_ENV },
+    env: { ...scrubbedParentEnv(), ...spec.options.env, ...VERBATIM_MESSAGES_ENV, ...WHOLE_CONVERSATION_ENV },
     // The harness prompt is the prompt: a custom string replaces the product's
     // own preset instead of appending to it.
     systemPrompt: spec.plan.rendered.systemPrompt,
@@ -319,6 +362,7 @@ export async function disposeQuery(
  */
 export class ClaudeCodeAdapter extends LlmAdapter {
   private readonly sessions: ProductSessionTable
+  private readonly windows = new ReportedWindows()
 
   constructor(
     private readonly options: ResolvedClaudeCodeOptions,
@@ -393,6 +437,23 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     log.append('request/model-switch', { provider: options.provider, model: options.model, ...reported })
   }
 
+  /**
+   * Use the window the installation reports for the model that answered from
+   * here on. The agent loop resolves it anew for every step and logs a changed
+   * one in the session.
+   */
+  private learnWindow(options: GenerateOptions, outcome: QueryOutcome): void {
+    const model = outcome.published.at(-1)?.message.model
+    if (model === undefined) return
+    const window = reportedWindow(outcome.result, model)
+    const entry = this.entry(options.model)
+    if (window === undefined || !this.windows.learn(entry, model, window)) return
+    this.deps.notice(
+      `llm-claude-code: the installation reports a context window of ${window} tokens for ${model};`
+      + ` ${this.options.provider}/${entry.id} is configured with ${entry.contextWindow ?? 'none'} and uses the reported one from now on`,
+    )
+  }
+
   /** Describe one catalog entry for a selector. */
   private info(provider: string, model: ClaudeCodeModel): LlmModelInfo {
     return {
@@ -421,11 +482,10 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     // caller that only awaits the returned promise still sees the refusal.
     return Promise.resolve().then(() => {
       const entry = this.entry(model)
+      const contextWindow = this.windows.of(entry)
       return {
         ...this.info(provider, entry),
-        ...entry.contextWindow === undefined
-          ? {}
-          : { context: { contextWindow: entry.contextWindow } },
+        ...contextWindow === undefined ? {} : { context: { contextWindow } },
       }
     })
   }
@@ -436,8 +496,9 @@ export class ClaudeCodeAdapter extends LlmAdapter {
 
   /**
    * Resolve the directory one step runs in, plan its continuity, read the
-   * pictures it sends, run its query, and keep the route's record of the
-   * product session in step with what that query left behind.
+   * pictures it sends, store the beginning of a long message, run its query,
+   * and keep the route's record of the product session in step with what that
+   * query left behind.
    *
    * A picture that cannot be read fails the step before its query starts, so a
    * product session that holds the earlier messages stays resumable.
@@ -450,11 +511,17 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     const cwd = this.deps.cwd(options.sessionId)
     const rendering = renderConversation(options)
     const plan = planContinuity(this.options.sessionContinuity, options, rendering, cwd, this.sessions)
-    const prompt = await queryPrompt(plan.rendered.prompt, this.deps.attachments(), options.signal)
+    const content = await promptContent(plan.rendered.prompt, this.deps.attachments(), options.signal)
     const key = continuityKey(options)
     try {
-      const chunks = await this.runPlannedQuery(options, plan, prompt)
-      this.record(options, rendering, plan, key)
+      const prefixUsage = await this.storePrefix(options, plan, content)
+      const outcome = await this.converse(options, plan, content)
+      this.learnWindow(options, outcome)
+      if (!deliversAnswer(outcome.result, outcome.assistants)) throw resultFailure(outcome.result, outcome.rateLimit)
+      const { result, assistants } = outcome
+      const state = replayState(plan, assistants.at(-1)?.message.model, prefixUsage)
+      const chunks = answerChunks(parseAnswer(assistants, outcome.offered), result.usage, result.uuid, state)
+      this.record(options, rendering, plan, key, outcome)
       return chunks
     } catch (error: unknown) {
       if (key !== undefined) this.sessions.retire(key)
@@ -466,34 +533,77 @@ export class ClaudeCodeAdapter extends LlmAdapter {
   /**
    * Record what the product session holds now that this step's prompt reached
    * it, so the next step can resume it. A step no later step can resume — a
-   * `per-query` route, or a request with no session identity — records nothing.
+   * `per-query` route, a request with no session identity, or an auxiliary one
+   * that only read the conversation's session — records nothing.
    */
   private record(
     options: GenerateOptions,
     rendering: ConversationRendering,
     plan: ContinuityPlan,
     key: string | undefined,
+    outcome: QueryOutcome,
   ): void {
-    if (key === undefined || (plan.kind === 'fresh' && !plan.continuable)) return
+    if (key === undefined || !(plan.kind === 'fresh' ? plan.continuable : plan.kept)) return
     const heldMessages = options.messages.length
     this.sessions.set(key, {
       productSessionId: plan.productSessionId,
       cwd: plan.cwd,
       heldMessages,
       digest: conversationDigest(options, rendering, heldMessages),
+      answerBlocks: answerBlocks(outcome.published),
     })
   }
 
   /**
-   * Run one planned query to completion and map its result onto the seam.
-   * Cancellation, idle expiry, and every product failure become a coded
-   * `LlmError`, which the seam turns into the stream's terminal finish.
+   * Store the beginning of a resumed step's message when the whole of it lies
+   * beyond the service's lookback, so that the step's own query finds the
+   * conversation in the cache instead of writing it again. A stage that fails
+   * costs money, not the step: the step's own query meets a lasting failure
+   * itself and reports it.
+   * @returns what each stage used, in order; empty for a message within reach.
    */
-  private async runPlannedQuery(
+  private async storePrefix(
     options: GenerateOptions,
     plan: ContinuityPlan,
-    prompt: QueryPrompt,
-  ): Promise<StreamChunk[]> {
+    content: PromptContent,
+  ): Promise<readonly TokenUsage[]> {
+    if (plan.kind === 'fresh' || typeof content === 'string') return []
+    // A query that is not kept gets no line per picture.
+    const lines = plan.kept ? content.filter(block => block.type === 'image').length : 0
+    const stored: TokenUsage[] = []
+    for (const end of prefixStages(content, plan.answerBlocks, lines)) {
+      try {
+        await this.converse(options, { ...plan, kept: false }, content.slice(0, end), (message, stop) => {
+          // The stored part can be read as soon as the answer begins; the answer itself is not wanted.
+          if (message.type !== 'stream_event' || message.event.type !== 'message_start') return
+          stored.push(mapUsage(message.event.message.usage as NonNullableUsage))
+          stop()
+        })
+      } catch (error: unknown) {
+        if (options.signal?.aborted === true) throw error
+        break
+      }
+    }
+    return stored
+  }
+
+  /**
+   * Run one planned query to its end. Cancellation, idle expiry, and every
+   * failure without a result become a coded `LlmError`, which the seam turns
+   * into the stream's terminal finish; a result that carries no answer is the
+   * caller's to judge.
+   * @param options - the harness request.
+   * @param plan - the product session the query runs in.
+   * @param content - what the query sends.
+   * @param observe - sees every message as it arrives, with a function that ends the answer early.
+   * @returns the result and the messages around it.
+   */
+  private async converse(
+    options: GenerateOptions,
+    plan: ContinuityPlan,
+    content: PromptContent,
+    observe: (message: SDKMessage, stop: () => void) => void = () => {},
+  ): Promise<QueryOutcome> {
     const log = this.deps.log(options.sessionId)
     const model = this.entryInForce(options, log)
     const offer = toolOffer(options.tools ?? [])
@@ -517,9 +627,10 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     // a `rejected` one is the structured account of a usage-limit refusal.
     let rateLimit: SDKRateLimitInfo | undefined
     let assistants: readonly SDKAssistantMessage[] = []
+    const published: SDKAssistantMessage[] = []
     try {
-      query = officialQuery({
-        prompt,
+      const running = query = officialQuery({
+        prompt: queryPrompt(content),
         options: claudeQueryOptions({
           options: this.options,
           model,
@@ -531,15 +642,21 @@ export class ClaudeCodeAdapter extends LlmAdapter {
           capture: (captured) => { child = captured },
         }),
       })
-      const iterator = query[Symbol.asyncIterator]()
+      // An installation that can no longer be asked to stop is stopped with its process.
+      const stop = (): void => {
+        running.interrupt().catch(() => { controller.abort(new Error('llm-claude-code: the answer is not wanted')) })
+      }
+      const iterator = running[Symbol.asyncIterator]()
       while (true) {
         const next = await watchdog.next(iterator)
         if (next.done) break
         const message = next.value
         assistants = standingMessages(assistants, message)
+        if (message.type === 'assistant') published.push(message)
         if (message.type === 'result') result = message
         if (message.type === 'rate_limit_event') rateLimit = message.rate_limit_info
         this.recordModelSwitch(options, log, message)
+        observe(message, stop)
       }
     } catch (error: unknown) {
       const failure = this.queryFailure(error, options.signal, watchdog.signal, rateLimit)
@@ -558,9 +675,7 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     if (result === undefined) {
       throw new LlmError('llm-claude-code: the query ended without a result', 'STREAM_CLOSED')
     }
-    if (!deliversAnswer(result, assistants)) throw resultFailure(result, rateLimit)
-    const answer = parseAnswer(assistants, offer?.names ?? NO_OFFERED_TOOLS)
-    return answerChunks(answer, result.usage, result.uuid, replayState(plan, assistants.at(-1)?.message.model))
+    return { result, rateLimit, assistants, published, offered: offer?.names ?? NO_OFFERED_TOOLS }
   }
 
   /** Resolve the installation's CLI, naming the fix when the host has none. */

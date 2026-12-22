@@ -1,9 +1,9 @@
 /**
  * Drives the installed program over the mounted route against a local stand-in
  * for the model API, so what the program does with a declined request, with a
- * path or command named in message text, and with a picture is read from the
- * requests that reach the model. It costs nothing and touches no account: the program gets a
- * throwaway home and configuration directory with a fake sign-in file, and a
+ * path or command named in message text, with pictures, and with a conversation
+ * near its limit is read from the requests that reach the model. It costs
+ * nothing and touches no account: the program gets a throwaway home and configuration directory with a fake sign-in file, and a
  * key that is none. Skipped on a host without the program.
  */
 
@@ -40,8 +40,10 @@ interface Bench {
   readonly session: Session
   /** The durable store the route reads pictures from. */
   readonly attachments: AttachmentStore
-  /** Send one step of the session and return the models it asked and the answer. */
-  readonly step: (messages: Message[]) => Promise<{ asked: string[]; answer: BlockAssembler }>
+  /** Send one step of the session, or an auxiliary request of it, and return the models it asked and the answer. */
+  readonly step: (messages: Message[], purpose?: 'compaction') => Promise<{ asked: string[]; answer: BlockAssembler }>
+  /** The context window the seam resolves for the route's one model. */
+  readonly window: () => Promise<number | undefined>
 }
 
 const cleanups: (() => Promise<void>)[] = []
@@ -86,10 +88,12 @@ async function bench(script: StandInScript = {}): Promise<Bench> {
     model,
     session,
     attachments: ctx.attachments,
-    step: async (messages) => {
+    window: async () => (await ctx.llm.resolveModelInfo('claude-code', 'default')).context?.contextWindow,
+    step: async (messages, purpose) => {
       const before = model.requests.length
       const answer = new BlockAssembler()
-      for await (const chunk of ctx.llm.stream(request({ sessionId: session.id, messages, tools: [BASH_TOOL] }))) answer.push(chunk)
+      const asked = request({ sessionId: session.id, messages, tools: [BASH_TOOL], ...purpose === undefined ? {} : { purpose } })
+      for await (const chunk of ctx.llm.stream(asked)) answer.push(chunk)
       return { asked: model.requests.slice(before).map(one => one.model), answer }
     },
   }
@@ -255,6 +259,66 @@ describe.skipIf(!installed)('the installed program against a stand-in model', ()
     expect(linesAround(resumed ?? [], photo)).toEqual(['the file', '</dsh-tool-result>'])
     expect(resumed?.flatMap(block => block.source === undefined ? [] : [block.source.data])).toEqual([chart.toString('base64'), photo.toString('base64')])
     expect(session.events).toEqual([])
+  })
+
+  it('stores a step with many pictures in stages, and the conversation holds each of them once', async () => {
+    const { model, attachments, step } = await bench()
+    const drawn = Array.from({ length: 8 }, (_, index) => png(20 + index, 20))
+    const messages = [userTurn('start')]
+    messages.push(answered((await step(messages)).answer))
+    for (const [index, data] of drawn.entries()) {
+      const attachment = await attachments.saveImage({ data, mediaType: 'image/png' })
+      messages.push(createToolResultMessage({
+        callId: CallId(`call-${index}`),
+        isError: false,
+        content: [{ type: 'text', text: `the file ${index}` }, { type: 'image', attachment }],
+      }))
+    }
+    const { answer } = await step(messages)
+    messages.push(answered(answer), userTurn('go on'))
+    await step(messages)
+
+    const pictures = drawn.map(data => data.toString('base64'))
+    const shownIn = (blocks: readonly StandInBlock[]): string[] =>
+      blocks.flatMap(block => block.source === undefined ? [] : [block.source.data])
+    // The program's cache marker stands on the last block of each request and moves on with the next one.
+    const withoutMarker = ({ type, text, source }: StandInBlock): StandInBlock =>
+      ({ type, ...text === undefined ? {} : { text }, ...source === undefined ? {} : { source } })
+    const [first, stage, whole, next] = model.requests.map(one => one.shown.map(withoutMarker))
+    expect(model.requests).toHaveLength(4)
+    // The stage is the beginning of the message, block for block, and ends with a picture.
+    expect(stage).toEqual(whole?.slice(0, (first?.length ?? 0) + 16))
+    expect(stage?.at(-1)?.type).toBe('image')
+    for (const blocks of [stage, whole, next]) expect(shownIn(blocks ?? [])).toEqual(pictures)
+    expect(answer.replayState).toMatchObject({ continuity: 'resumed', prefixUsage: [{ inputTokens: 1 }] })
+  })
+
+  it('answers a request over the whole conversation from its product session, which forgets it again', async () => {
+    const { model, step } = await bench()
+    const messages = [userTurn('start')]
+    messages.push(answered((await step(messages)).answer))
+    const summary = await step([...messages, userTurn('condense the conversation above')], 'compaction')
+    messages.push(userTurn('go on'))
+    await step(messages)
+
+    const texts = model.requests.map(one => one.shown.map(block => block.text ?? '').join('\n'))
+    expect(summary.answer.replayState).toMatchObject({ continuity: 'resumed' })
+    expect(texts[1]).toContain('start')
+    expect(texts[1]).toContain('condense the conversation above')
+    expect(texts[2]).toContain('start')
+    expect(texts[2]).not.toContain('condense the conversation above')
+  })
+
+  it('reports its model\'s window, and refuses a conversation at that limit instead of summarizing it on its own', async () => {
+    const { model, step, window } = await bench({ promptTokens: 995_000 })
+    expect(await window()).toBeUndefined()
+    const messages = [userTurn('start')]
+    messages.push(answered((await step(messages)).answer), userTurn('go on'))
+    expect(await window()).toBe(1_000_000)
+    const { answer } = await step(messages)
+
+    expect(model.requests).toHaveLength(1)
+    expect(answer.finish).toMatchObject({ kind: 'error', failure: { code: 'CONTEXT_WINDOW_EXCEEDED' } })
   })
 
   it.each([

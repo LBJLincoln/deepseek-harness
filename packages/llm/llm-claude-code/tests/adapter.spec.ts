@@ -10,12 +10,12 @@
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Options, Query, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { Options, Query, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
 import { Context } from '@deepseek-ai/cordis'
 import { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { ImageAttachmentRef, StoredImageAttachment } from '@deepseek-ai/dsh-attachment'
 import type { InvariantInstaller } from '@deepseek-ai/dsh-invariants'
-import LlmRuntime, { BlockAssembler, createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
+import LlmRuntime, { BlockAssembler, CallId, createAssistantMessage, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmError, Message, StreamChunk } from '@deepseek-ai/dsh-llm'
 import SessionStore, { Session, SessionId } from '@deepseek-ai/dsh-session'
 import SubprocessRuntime from '@deepseek-ai/dsh-subprocess'
@@ -52,6 +52,7 @@ import {
   textBlock,
   toolConversation,
   toolUseBlock,
+  usage,
   usageLimitResult,
   USAGE_LIMIT_NOTICE,
   type FakeChild,
@@ -164,6 +165,7 @@ function deps(overrides: Partial<ClaudeCodeAdapterDependencies> = {}): ClaudeCod
     cwd: () => process.cwd(),
     log: () => undefined,
     attachments: () => undefined,
+    notice: () => {},
     ...overrides,
   }
 }
@@ -295,6 +297,13 @@ describe('one query per request', () => {
     expect(capturedOptions?.env?.['CLAUDE_CODE_DISABLE_ATTACHMENTS']).toBe('1')
     expect(capturedOptions?.settings).toEqual({ permissions: { deny: ['Read(//**)'] } })
     expect(capturedOptions?.extraArgs).toEqual({ 'disable-slash-commands': null })
+  })
+
+  it('keeps the installation from summarizing a product session on its own, whatever the operator configured', async () => {
+    script({ messages: [assistantMessage(textBlock('ok')), successResult()] })
+    await collect(adapter(routeConfig({ env: { DISABLE_AUTO_COMPACT: '0' } })).stream(request()))
+
+    expect(capturedOptions?.env?.['DISABLE_AUTO_COMPACT']).toBe('1')
   })
 
   it('omits the product model when the operator let the installation choose', async () => {
@@ -670,10 +679,36 @@ describe('session continuity', () => {
   it('separates an auxiliary call from the conversation it belongs to', async () => {
     const instance = adapter()
     const conversation = await step(instance, { messages: history(0) })
-    const auxiliary = await step(instance, { messages: history(1), purpose: 'compaction' })
+    const auxiliary = await step(instance, { system: 'Name the session.', messages: history(1), purpose: 'session-title' })
 
     expect(auxiliary.options).not.toHaveProperty('resume')
     expect(auxiliary.options.sessionId).not.toBe(conversation.options.sessionId)
+  })
+
+  it('reads the conversation\'s product session for an auxiliary request that continues it, and leaves it as it is', async () => {
+    const instance = adapter()
+    const first = await step(instance, { messages: history(0) })
+    const summary = await step(instance, { messages: history(1), purpose: 'compaction' })
+    const next = await step(instance, { messages: history(1) })
+
+    expect(summary.options).toMatchObject({ persistSession: false, resume: first.options.sessionId })
+    expect(summary.prompt).toBe('<dsh-user>\nnext 0\n</dsh-user>\n')
+    expect(summary.chunks.at(-1)).toMatchObject({ replayState: { continuity: 'resumed' } })
+    expect(next.options).toMatchObject({ persistSession: true, resume: first.options.sessionId })
+    expect(next.prompt).toBe('<dsh-user>\nnext 0\n</dsh-user>\n')
+    expect(deleteSessionMock).not.toHaveBeenCalled()
+  })
+
+  it('leaves the conversation resumable when the auxiliary request that read it fails', async () => {
+    const instance = adapter()
+    const first = await step(instance, { messages: history(0) })
+    script({ messages: [errorResult('error_during_execution')] })
+    const failed = request({ sessionId: SESSION, messages: history(1), purpose: 'compaction' })
+    expect(await failureOf(failed, instance)).toMatchObject({ code: 'PRODUCT_ERROR' })
+    const next = await step(instance, { messages: history(1) })
+
+    expect(next.options.resume).toBe(first.options.sessionId)
+    expect(deleteSessionMock).not.toHaveBeenCalled()
   })
 
   it('releases every product session it created when the route unloads', async () => {
@@ -766,6 +801,224 @@ describe('pictures in a session', () => {
 
     const next = await step(instance, [shown(chart), ...history(1).slice(1)])
     expect(next.finish).toMatchObject({ replayState: { continuity: 'resumed' } })
+  })
+})
+
+describe('a step with more pictures than the service looks back over', () => {
+  const SESSION = SessionId('sess-stages')
+  const pictures = Array.from({ length: 20 }, (_, index) => picture(`picture ${index}`))
+  const { store } = pictureStore(...pictures)
+
+  /** One query as it was asked: how many blocks it sent, and whether the product session kept it. */
+  interface Asked {
+    readonly blocks: number
+    readonly last: string
+    readonly kept: boolean | undefined
+    readonly resume: string | undefined
+  }
+
+  /** The start of an answer, after which the service can find what the request stored. */
+  const answerStart = (cacheWrite: number): SDKMessage => ({
+    type: 'stream_event',
+    event: { type: 'message_start', message: { usage: usage({ cache_creation_input_tokens: cacheWrite }) } },
+    parent_tool_use_id: null,
+    uuid: 'p1',
+    session_id: 's1',
+  } as unknown as SDKMessage)
+
+  const interrupts = vi.fn<() => Promise<undefined>>()
+
+  /** Play an installation that answers, and ends an answer early when it is interrupted. */
+  function play(stage: (asked: Asked) => Error | undefined = () => undefined): Asked[] {
+    const seen: Asked[] = []
+    queryMock.mockImplementation(({ prompt, options }) => {
+      let interrupted = false
+      const published = (async function* (): AsyncGenerator<SDKMessage> {
+        const content = typeof prompt === 'string' ? [{ type: 'text' }] : []
+        if (typeof prompt !== 'string') for await (const message of prompt) content.push(...message.message.content as { type: string }[])
+        const asked = { blocks: content.length, last: content.at(-1)?.type ?? '', kept: options.persistSession, resume: options.resume }
+        seen.push(asked)
+        const failure = stage(asked)
+        if (failure !== undefined) throw failure
+        yield answerStart(100 * seen.length)
+        if (options.abortController?.signal.aborted === true) throw new Error('the process is gone')
+        if (interrupted) {
+          yield errorResult('error_during_execution')
+          throw new Error('the answer was interrupted')
+        }
+        yield assistantMessage(toolUseBlock('mcp__dsh__bash', { command: 'ls' }), toolUseBlock('mcp__dsh__bash', { command: 'pwd' }))
+        yield errorResult('error_max_turns')
+      })()
+      return {
+        [Symbol.asyncIterator]: () => published,
+        close: () => {},
+        interrupt: () => {
+          interrupted = true
+          return interrupts()
+        },
+      } as unknown as Query
+    })
+    return seen
+  }
+
+  /** The conversation up to a step whose results show the first `count` pictures. */
+  function results(count: number): Message[] {
+    return [
+      ...history(1).slice(0, 2),
+      ...pictures.slice(0, count).map((one, index) => createToolResultMessage({
+        callId: CallId(`call-${index}`),
+        isError: false,
+        content: [{ type: 'text', text: `${index}.png` }, { type: 'image', attachment: one.ref }],
+      })),
+    ]
+  }
+
+  const route = (): ClaudeCodeAdapter => adapter(BASE_CONFIG, { attachments: () => store })
+  const ask = (instance: ClaudeCodeAdapter, overrides: Partial<GenerateOptions>): Promise<StreamChunk[]> =>
+    collect(instance.stream(request({ sessionId: SESSION, tools: [BASH_TOOL], ...overrides })))
+
+  beforeEach(() => { interrupts.mockReset().mockResolvedValue(undefined) })
+
+  it('stores the beginning first, in queries that are not kept and stop when the answer begins', async () => {
+    const asked = play()
+    const instance = route()
+    await ask(instance, { messages: history(0) })
+    const chunks = await ask(instance, { messages: results(20) })
+
+    const [first, ...step] = asked
+    expect(first).toMatchObject({ blocks: 1, kept: true })
+    // The answer before put its two calls and their results, two blocks, in front of the message.
+    expect(step.map(({ blocks, last, kept }) => ({ blocks, last, kept }))).toEqual([
+      { blocks: 18, last: 'image', kept: false },
+      { blocks: 38, last: 'image', kept: false },
+      { blocks: 40, last: 'image', kept: false },
+      { blocks: 41, last: 'text', kept: true },
+    ])
+    expect(new Set(step.map(one => one.resume)).size).toBe(1)
+    expect(interrupts).toHaveBeenCalledTimes(3)
+    const stored = (cacheWriteTokens: number): unknown => ({ inputTokens: 11, outputTokens: 7, cacheReadTokens: 3, cacheWriteTokens })
+    expect(chunks.at(-1)).toMatchObject({
+      replayState: { continuity: 'resumed', prefixUsage: [stored(200), stored(300), stored(400)] },
+    })
+    // The step's usage measures the conversation, so the stages stay out of it.
+    expect(chunks.find(chunk => chunk.type === 'usage')).toMatchObject({ usage: { cacheWriteTokens: 2 } })
+  })
+
+  it('sends a step within reach, and a first step whatever it shows, in one query', async () => {
+    const asked = play()
+    const instance = route()
+    await ask(instance, { messages: results(20).slice(2) })
+    await ask(instance, { messages: history(0), sessionId: SessionId('other') })
+    const chunks = await ask(instance, { messages: results(5), sessionId: SessionId('other') })
+
+    expect(asked.map(one => one.blocks)).toEqual([41, 1, 11])
+    expect(interrupts).not.toHaveBeenCalled()
+    expect(chunks.at(-1)).not.toMatchObject({ replayState: { prefixUsage: expect.anything() as unknown } })
+  })
+
+  it('stores a long message of an auxiliary request too, whose query gets no lines about its pictures', async () => {
+    const asked = play()
+    const instance = route()
+    await ask(instance, { messages: history(0) })
+    await ask(instance, { messages: results(9), purpose: 'compaction' })
+
+    expect(asked.map(one => [one.blocks, one.kept])).toEqual([[1, true], [18, false], [19, false]])
+  })
+
+  it('goes on with the step when a stage fails, and stops storing', async () => {
+    const asked = play(one => one.kept === false ? new Error('stage failure') : undefined)
+    const instance = route()
+    await ask(instance, { messages: history(0) })
+    const chunks = await ask(instance, { messages: results(20) })
+
+    expect(asked.map(one => one.blocks)).toEqual([1, 18, 41])
+    expect(chunks.at(-1)).toMatchObject({ reason: { kind: 'tool-calls' }, replayState: { continuity: 'resumed' } })
+  })
+
+  it('ends the process of an installation that can no longer be interrupted', async () => {
+    interrupts.mockRejectedValue(new Error('the input is closed'))
+    const asked = play()
+    const instance = route()
+    await ask(instance, { messages: history(0) })
+    const chunks = await ask(instance, { messages: results(8) })
+
+    expect(asked.map(one => one.blocks)).toEqual([1, 16, 17])
+    expect(chunks.at(-1)).toMatchObject({ replayState: { continuity: 'resumed' } })
+  })
+
+  it('ends the step when the caller cancels during a stage', async () => {
+    const controller = new AbortController()
+    const asked = play((one) => {
+      if (one.kept === false) controller.abort(new Error('stopped'))
+      return undefined
+    })
+    const instance = route()
+    await ask(instance, { messages: history(0) })
+
+    const cancelled = request({ sessionId: SESSION, tools: [BASH_TOOL], messages: results(8), signal: controller.signal })
+    expect(await failureOf(cancelled, instance)).toMatchObject({ code: 'ABORTED' })
+    expect(asked.map(one => one.blocks)).toEqual([1, 16])
+  })
+})
+
+describe('the context window of a model', () => {
+  /** The window the route resolves for its one model. */
+  const windowOf = async (instance: ClaudeCodeAdapter): Promise<number | undefined> =>
+    (await instance.resolveModel('claude-code', 'default')).context?.contextWindow
+
+  /** Answer one request as a model whose window the result reports. */
+  async function answered(instance: ClaudeCodeAdapter, model: string, contextWindow: number): Promise<void> {
+    script({
+      messages: [
+        attributedMessage({ uuid: 'a1', responseId: 'm1', model }, textBlock('ok')),
+        successResult({ modelUsage: { [model]: { contextWindow } } } as unknown as Partial<SDKResultMessage>),
+      ],
+    })
+    await collect(instance.stream(request()))
+  }
+
+  it('is the one the installation reports from the first answer on, which the log says once', async () => {
+    const notice = vi.fn<(text: string) => void>()
+    const instance = adapter(BASE_CONFIG, { notice })
+    expect(await windowOf(instance)).toBe(200_000)
+    await answered(instance, 'first-model', 1_000_000)
+    await answered(instance, 'first-model', 1_000_000)
+
+    expect(await windowOf(instance)).toBe(1_000_000)
+    expect(notice.mock.calls).toEqual([[
+      'llm-claude-code: the installation reports a context window of 1000000 tokens for first-model;'
+      + ' claude-code/default is configured with 200000 and uses the reported one from now on',
+    ]])
+  })
+
+  it('is the smallest one while several models answer for the entry, as after a declined request', async () => {
+    const instance = adapter()
+    await answered(instance, 'first-model', 1_000_000)
+    await answered(instance, 'second-model', 400_000)
+    await answered(instance, 'first-model', 1_000_000)
+
+    expect(await windowOf(instance)).toBe(400_000)
+  })
+
+  it('stays the configured one, without a word, when the report agrees with it or is missing', async () => {
+    const notice = vi.fn<(text: string) => void>()
+    const instance = adapter(BASE_CONFIG, { notice })
+    await answered(instance, 'first-model', 200_000)
+    script({ messages: [assistantMessage(textBlock('ok')), successResult()] })
+    await collect(instance.stream(request()))
+
+    expect(await windowOf(instance)).toBe(200_000)
+    expect(notice).not.toHaveBeenCalled()
+  })
+
+  it('becomes known for an entry whose window the operator left out', async () => {
+    const notice = vi.fn<(text: string) => void>()
+    const instance = adapter(routeConfig({ models: [{ id: 'default' }] }), { notice })
+    expect(await windowOf(instance)).toBeUndefined()
+    await answered(instance, 'first-model', 1_000_000)
+
+    expect(await windowOf(instance)).toBe(1_000_000)
+    expect(notice).toHaveBeenCalledWith(expect.stringContaining('is configured with none'))
   })
 })
 
@@ -1143,6 +1396,26 @@ describe('the plugin on a real context', () => {
 
     ScriptedStore.read = ref => pictureStore(chart).store.readImage(ref)
     expect(await finish()).toMatchObject({ reason: { kind: 'stop' } })
+
+    await dispose()
+  })
+
+  it('tells the seam and the process log the window the installation reports', async () => {
+    const { ctx, dispose } = await mounted()
+    const info = vi.spyOn(ctx.logger, 'info')
+    const window = async (): Promise<number | undefined> =>
+      (await ctx.llm.resolveModelInfo('claude-code', 'default')).context?.contextWindow
+    expect(await window()).toBe(200_000)
+
+    script({
+      messages: [
+        attributedMessage({ uuid: 'a1', responseId: 'm1', model: 'first-model' }, textBlock('ok')),
+        successResult({ modelUsage: { 'first-model': { contextWindow: 1_000_000 } } } as unknown as Partial<SDKResultMessage>),
+      ],
+    })
+    await collect(ctx.llm.stream(request()))
+    expect(await window()).toBe(1_000_000)
+    expect(info).toHaveBeenCalledWith(expect.stringContaining('a context window of 1000000 tokens for first-model'))
 
     await dispose()
   })

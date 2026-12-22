@@ -21,7 +21,7 @@
     models:                  # required; a request naming any other model fails with UNKNOWN_MODEL
       - id: default          # the id harness requests select
         name: Claude Code default
-        contextWindow: 200000 # optional; what the token meter and compaction threshold read
+        contextWindow: 1000000 # optional; counts until the installation reports one with an answer
       # productModel names what the installation is asked to run; omit it and
       # the installation runs whatever it is configured to run.
       - id: fast
@@ -41,7 +41,7 @@
 
 `provider` 必填且没有默认值：路由名是组合对“该安装在哪个缝键上作答”的声明，两个并列配置的安装必须能够各自命名。
 
-`models` 同样必填且没有默认值。harness 无法向安装查询其订阅所授权的模型，因此目录属于运维方配置。`ctx.llm.listModels(provider)` 返回这些条目，`ctx.llm.resolveModelInfo(provider, id)` 返回带 `contextWindow` 的精确条目；与目录仅供参考的带密钥适配器不同，请求指定未登记的模型会在任何查询开始之前以 `LlmError('UNKNOWN_MODEL')` 失败。每个条目都声明 `inputModalities: ['text', 'image']`，因此 [`read_image`](../../fs/tool-fs/README.md) 与附加的图片都可用于本路由。条目可选的 `productModel` 作为产品的 `model` 选项传给安装；省略它就不下发该选项，这正是希望由安装自身默认模型作答的部署所需的配置。
+`models` 同样必填且没有默认值。harness 无法向安装查询其订阅所授权的模型，因此目录属于运维方配置。`ctx.llm.listModels(provider)` 返回这些条目，`ctx.llm.resolveModelInfo(provider, id)` 返回带[上下文窗口](#the-context-window-of-a-model)的精确条目；与目录仅供参考的带密钥适配器不同，请求指定未登记的模型会在任何查询开始之前以 `LlmError('UNKNOWN_MODEL')` 失败。每个条目都声明 `inputModalities: ['text', 'image']`，因此 [`read_image`](../../fs/tool-fs/README.md) 与附加的图片都可用于本路由。条目可选的 `productModel` 作为产品的 `model` 选项传给安装；省略它就不下发该选项，这正是希望由安装自身默认模型作答的部署所需的配置。
 
 `effort` 与 `thinking` 对该路由上的每个请求原样传入查询。它们是路由级而非请求级的，因为该路由不发布任何推理档位：设置 `GenerateOptions.reasoningEffort` 的请求会在缝处以 `UNSUPPORTED_REASONING_EFFORT` 失败。
 
@@ -64,6 +64,8 @@
 
 消息文本以文本的形式抵达模型。产品会在收到的每条消息里寻找 `@` 提及，把路径替换为该文件的内容，把 agent 名替换为启动该 agent 的指令，并把 `/command` 形式的消息当作命令运行。这样，仅仅含有此类文本的工具结果或文件，就会让它打开 harness 从未读取的文件，运维方的登录凭据文件也不例外。因此每次查询都设置 `CLAUDE_CODE_DISABLE_ATTACHMENTS=1`，让提及保持原样；同时禁止产品自行读取任何文件（`permissions.deny: ['Read(//**)']`），并传入 `--disable-slash-commands`。三者都不可配置，其中的环境变量覆盖 `env` 中的同名项。位于本路由与安装之间的程序必须把这三项全部传递下去。
 
+安装所持有的会话与日志所记录的一致，不会更少。它自己会在产品会话接近某个上限时对其做摘要，而运维方的环境变量可以调低这个上限；那样模型作答所依据的内容就会少于 harness 日志所说的展示内容。因此每次查询都设置 `DISABLE_AUTO_COMPACT=1`，同样覆盖 `env`。超出模型窗口的会话则会被拒绝，本路由将其报告为 `CONTEXT_WINDOW_EXCEEDED`，由[压缩](../../compaction/compaction-basic/README.md)负责恢复。
+
 查询运行在发起请求的 harness 会话的工作目录里：`session.header.cwd`，即会话创建时的 `meta.cwd`，插件通过请求的 `sessionId` 从会话存储读取它（插件在 `llm` 与 `subprocess` 之外还注入 `sessions`）。安装自己的外壳会把该目录作为工作目录告诉模型，因此在自己 worktree 里的项目部门被告知的就是那个 worktree，而查询创建的产品会话也归档在该目录之下。不指名任何会话的请求——手工构造的一次性请求——以及未记录目录的会话，在 harness 进程自己的目录里运行。指名了存储所不持有的会话的请求，在任何查询之前就以 `UNKNOWN_SESSION` 失败：缝从存活的会话盖上会话身份，因此未知的 id 是调用方的错误，而不是一个没有目录的会话。
 
 查询的轮次上限是一条助手消息，这正是“一次 `generate()` 等于一次模型响应”的保证。发起工具调用的回复会触及该上限——产品作答、运行所提供的调用，就再没有剩余轮次——SDK 将其报告为携带该回复的 `error_max_turns`。对本路由而言，这是发起工具调用的答案的正常终止，而非失败。
@@ -74,9 +76,31 @@
 
 只有当产品会话所持有的正是 harness 日志所持有的那段会话时，resume 才是正确的，而路由逐步证明这一点。它随每个产品会话记录：该会话创建于哪个目录、被发送过请求中的多少条消息，以及对为这些消息所发送的一切取的 SHA-256 摘要——system prompt、所提供的工具定义、模型 id，以及这些消息的带框元素和其中图片的引用。引用的 id 由图片的字节得出，因此同一位置换成另一张图片会改变摘要。下一步从自己的请求重算该摘要，并且只有在其查询运行在记录所指的目录里、请求已超出该记录、把产品的答案作为紧随其后的那条消息携带、不携带产品未曾写下的更多助手消息，且摘要相符时才 resume。移动了的目录、压缩、被插入的消息、变更的 system prompt 或工具集，以及回退的重试，各自都会让其中一项不成立，于是以新的产品会话跑一次全新查询。不带 `sessionId` 的请求——手工构造的一次性请求——没有可续的会话，始终是全新的。
 
-一步走了哪条路径记录在答案上：finish chunk 以适配器 replay state 的形式携带 `{ continuity, productSessionId, fallback?, answeredBy }`，缝将其原样记入 `assistant/chunk`，并在组装后的 `assistant/message` 上再记一次。`fallback` 说明 `per-session` 路由为何仍跑了全新查询——`no-session-id`、`no-record`、`cwd-changed`、`history-rewound`、`answer-missing` 或 `prefix-changed`。`answeredBy` 是写下该答案的模型，用的是安装对它的称呼；消息自身的 `model` 则是目录 id。
+带有自身用途的请求（压缩或会话标题）有自己的产品会话。如果它接续的就是会话本身，它会用会话的记录通过同样的检查，然后 resume 会话的产品会话，但不把自己这一轮加进去（`persistSession: false`）：安装从缓存读取会话，下一步看到的产品会话仍是上一步留下的样子。当 [`dsh-compaction-basic`](../../compaction/compaction-basic/README.md) 以 `summaryInput: conversation` 运行时，摘要请求就是如此；如果只携带被替换的范围，它会把该范围再次写入缓存。
+
+一步走了哪条路径记录在答案上：finish chunk 以适配器 replay state 的形式携带 `{ continuity, productSessionId, fallback?, answeredBy, prefixUsage? }`，缝将其原样记入 `assistant/chunk`，并在组装后的 `assistant/message` 上再记一次。`fallback` 说明 `per-session` 路由为何仍跑了全新查询——`no-session-id`、`no-record`、`cwd-changed`、`history-rewound`、`answer-missing` 或 `prefix-changed`。`answeredBy` 是写下该答案的模型，用的是安装对它的称呼；消息自身的 `model` 则是目录 id。`prefixUsage` 列出[含有许多图片的一步](#a-step-with-many-pictures)在自身查询之前的各次查询所用的量。
 
 resume 需要 `persistSession: true`，因此安装会在运维方自己的配置目录下写入该产品会话的转录，按查询运行的目录归档。路由在某条记录离开表时，从该记录所指的目录删除它所创建的对应转录：不匹配后被替换、超出 `resumableSessionLimit` 被驱逐、某一步未交付答案后被丢弃，或插件卸载时被释放。路由未曾创建的转录绝不触碰，而存储拒绝删除时只会留下一个文件，不会让该步骤失败。
+
+<a id="a-step-with-many-pictures"></a>
+
+## 含有许多图片的一步
+
+服务把每个请求存储到一个标记为止，安装把该标记设在最后一个内容块上；服务从下一个请求的标记向前查找已存储的部分，[最多查找 20 个块](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)。一张图片占三个块：图片本身、它后面的文本，以及安装为它添加的一行。因此含有六张图片的一步就可能使会话超出查找范围，于是整个会话被重新写入。在该服务上的测量结果：新增 17 到 20 个块的 40 个请求全部找到了会话；一步含 8 张图片时，10 个请求中只有 3 个找到。
+
+路由统计自已存储部分以来的块数（包括上一个答案的块），并分阶段存储超出范围的消息：一次查询以该消息开头的若干块 resume 产品会话，截止到范围之内的一张图片，并在模型开始作答时立即中断。它不被保留，因此会话不包含它。下一阶段能找到这一部分，该步骤自身的查询也能找到，而后者照常发送整条消息。八张图片需要一次这样的查询，二十张需要三次。每次都从缓存读取会话，并为模型停止之前写下的少量 token 付费。分阶段之后，8 张与 20 张图片的 10 个请求都全部找到了会话。
+
+失败的阶段会被略过，步骤继续进行；调用方的取消会同时结束两者。不含图片的消息只有一个块，从不需要分阶段。
+
+<a id="the-context-window-of-a-model"></a>
+
+## 模型的上下文窗口
+
+每个结果都写明作答模型的上下文窗口。从第一个答案起，路由对该目录条目使用这个数字，取代所配置的 `contextWindow`；二者不同时，对每个模型在进程日志中说明一次。agent loop 在每一步解析窗口，并把变化后的窗口作为 [`request/context`](../../../docs/subsystems/session.md) 记入会话，上下文计量显示的就是它。
+
+当某个模型[拒绝了请求](#a-model-that-declines)、由另一个模型接续该会话时，一个条目就有多个作答模型。缝在询问条目的窗口时不指名会话，因此对所有会话都以所报告的最小窗口为准：本可容纳更多的会话会比其窗口所要求的更早被压缩，而没有会话会超出自己的窗口。
+
+窗口说明能放下多少。会话在多少 token 时被压缩，是关于成本与质量的选择，由 `dsh-compaction-basic` 的 `thresholdTokens` 决定。
 
 ## 超出模型 API 限制的图片
 
@@ -88,6 +112,8 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 - 当模型 API 仍然拒绝某张图片时，它在图片的位置放上一条说明，再问一次。
 
 以上是对该程序所发请求的观察，不是所固定的 SDK 的承诺。`tests/stand-in-model.e2e.ts` 针对已安装的程序，在全新查询与 resume 的查询中重复验证第一、第二和最后一条。
+
+<a id="a-model-that-declines"></a>
 
 ## 模型拒绝请求时
 
@@ -105,7 +131,7 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 ## 错误
 
-目录未声明的模型为 `UNKNOWN_MODEL`，指名了会话存储所不持有的 harness 会话的请求为 `UNKNOWN_SESSION`，组合中没有附件存储时的图片，或嵌套在另一个工具结果之内的工具结果中的图片，为 `UNSUPPORTED_CONTENT`；存储无法读取的图片沿用存储自己的 `ATTACHMENT_*` code，对象缺失时为 `ATTACHMENT_NOT_FOUND`。以上都发生在任何查询之前。默认重试策略不会重复其中任何一种，持有先前消息的产品会话仍可 resume。主机在 subprocess 缝的 PATH 上没有 `claude` 时为 `MISSING_EXECUTABLE`。空闲到期与调用方取消分别为 `TIMEOUT` 与 `ABORTED`。回复不可用为 `MALFORMED_RESPONSE` 与 `EMPTY_RESPONSE`，查询结束却未发布结果为 `STREAM_CLOSED`。stop reason 为 `refusal` 的结果为 `REFUSAL`：模型拒绝了请求，且没有其他模型接手，无论它此前写过什么；消息中带有产品的说明，默认重试策略不会重复它。其他不携带答案的结果依据它上报的全部 code、terminal reason、stop reason 与消息分类：先经缝的共享分类器给出 `CONTEXT_WINDOW_EXCEEDED`，再判断安装的用量限制，然后按结果子类型给出——没有工具调用却触及轮次上限为 `MAX_TURNS`，预算上限为 `QUOTA`，结构化输出重试耗尽为 `MALFORMED_RESPONSE`，执行期间失败为 `PRODUCT_ERROR`，而产品自己标记为失败的成功结果携带的是产品自身请求的 API 失败：其 `api_error_status` 为 429 时为 `RATE_LIMIT`，否则为 `TRANSPORT`，二者都值得重试，且在产品上报了该状态时都把它作为失败的 `status` 携带。SDK 以抛出而非发布结果的方式报告的失败成为 `TRANSPORT`，其消息中带有渲染后的 cause 链；结果发布之后的抛出会被丢弃，因为结果才是该次查询对自身的交代——除非是 harness 停止了该查询，此时 `TIMEOUT` 与 `ABORTED` 优先于产品已发布的任何内容。
+目录未声明的模型为 `UNKNOWN_MODEL`，指名了会话存储所不持有的 harness 会话的请求为 `UNKNOWN_SESSION`，组合中没有附件存储时的图片，或嵌套在另一个工具结果之内的工具结果中的图片，为 `UNSUPPORTED_CONTENT`；存储无法读取的图片沿用存储自己的 `ATTACHMENT_*` code，对象缺失时为 `ATTACHMENT_NOT_FOUND`。以上都发生在任何查询之前。默认重试策略不会重复其中任何一种，持有先前消息的产品会话仍可 resume。主机在 subprocess 缝的 PATH 上没有 `claude` 时为 `MISSING_EXECUTABLE`。空闲到期与调用方取消分别为 `TIMEOUT` 与 `ABORTED`。回复不可用为 `MALFORMED_RESPONSE` 与 `EMPTY_RESPONSE`，查询结束却未发布结果为 `STREAM_CLOSED`。stop reason 为 `refusal` 的结果为 `REFUSAL`：模型拒绝了请求，且没有其他模型接手，无论它此前写过什么；消息中带有产品的说明，默认重试策略不会重复它。其他不携带答案的结果依据它上报的全部 code、terminal reason、stop reason 与消息分类：先经缝的共享分类器，以及按安装自己的措辞“Prompt is too long”，给出 `CONTEXT_WINDOW_EXCEEDED`，再判断安装的用量限制，然后按结果子类型给出——没有工具调用却触及轮次上限为 `MAX_TURNS`，预算上限为 `QUOTA`，结构化输出重试耗尽为 `MALFORMED_RESPONSE`，执行期间失败为 `PRODUCT_ERROR`，而产品自己标记为失败的成功结果携带的是产品自身请求的 API 失败：其 `api_error_status` 为 429 时为 `RATE_LIMIT`，否则为 `TRANSPORT`，二者都值得重试，且在产品上报了该状态时都把它作为失败的 `status` 携带。SDK 以抛出而非发布结果的方式报告的失败成为 `TRANSPORT`，其消息中带有渲染后的 cause 链；结果发布之后的抛出会被丢弃，因为结果才是该次查询对自身的交代——除非是 harness 停止了该查询，此时 `TIMEOUT` 与 `ABORTED` 优先于产品已发布的任何内容。
 
 ### 安装的用量限制
 
@@ -131,7 +157,7 @@ Answer the last turn of the conversation below. Elements tagged `<{ns}-…>` are
 
 #### KV Cache effect
 
-在 `per-session` 下，会话是安装可以读回的稳定前缀：一次十步的探针会话报出 69,212 缓存读取 token 对 14,606 写入，而每步发送整段会话时是写入 114,439、读取为零。每一个开启新产品会话的步骤——一段会话的第一步，以及 `continuity` 记录所指明的每一次回退——都会重新写入自己的整段前缀；会话刚换到的模型所作的第一次答案也是如此，仅此一次，因为每个模型各有自己的缓存。在 `per-query` 下，没有任何一步复用前缀。两种模式下，产品上报的缓存读写都原样透传到缝的用量中。
+在 `per-session` 下，会话是安装可以读回的稳定前缀，含有许多图片的一步以及压缩整个会话的请求也是如此：一次十步的探针会话报出 69,212 缓存读取 token 对 14,606 写入，而每步发送整段会话时是写入 114,439、读取为零。每一个开启新产品会话的步骤——一段会话的第一步，以及 `continuity` 记录所指明的每一次回退——都会重新写入自己的整段前缀；会话刚换到的模型所作的第一次答案也是如此，仅此一次，因为每个模型各有自己的缓存。在 `per-query` 下，没有任何一步复用前缀。两种模式下，产品上报的缓存读写都原样透传到缝的用量中。
 
 ### 回复
 
@@ -152,6 +178,9 @@ Answer the last turn of the conversation below. Elements tagged `<{ns}-…>` are
 - **每一步仍要付一次全新的进程启动** —— resume 复用的是会话，不是进程。一次在同样十步上持有单个流式查询的探针量到相同的缓存读取占比，进程启动只有一次而非十次、墙钟少约 26%，但被持有的查询会在创建时冻结 system prompt、挂载的工具与模型，而 `GenerateOptions` 是按请求携带它们的（[Agent Note](../../../.agents/notes/proposed/architecture/2026-09-08-claude-code-route-session-continuity.md)）。
 - **harness 进程遗弃的产品会话会比它活得更久** —— 路由在记录离开表时删除它所创建的转录，但在两步之间被杀死的进程会为每段存活会话在运维方的配置目录里留下一份转录。路由不会为孤儿去扫那个目录，因为它没有创建过的转录可能是运维方自己的工作。
 - **产品会为收到的每张图片保留一份副本** —— 在产品会话被持久化期间，该程序把其中的图片写到临时目录的 `claude-<uid>/` 之下。删除转录不会删除它们，路由也不会删除，因为它们的位置由该程序自行决定。在 `env` 中设置 `CLAUDE_CODE_TMPDIR`，可以把它们移到由运维方清理的目录。
+- **一步含有超过 20 张图片时可能失去已缓存的会话** —— 仅安装在图片之后添加的那些行就已超出服务的查找范围，无论先存储什么。超过 20 个块时，服务在部分请求中仍能找到已存储的部分，因此这样的一步有时要付出一次重写，并非每次都如此。
+- **阶段的用量在该步骤的 replay state 上，不在其用量中** —— 步骤的用量度量的是会话，token meter 把它读作会话的大小，因此对所有答案的用量求和不包含各阶段。对于 150,000 token 的会话，一个阶段的花费大约相当于多一个没有输出的步骤。
+- **所报告的窗口随进程一起被遗忘** —— 恢复长会话的 harness 在第一个答案之前按所配置的数字决定是否压缩，因此配置必须写入正确的数字。
 - **被模型 API 拒绝的图片会让之后的每一步多付出一次被拒绝的请求** —— 该程序每次都先带着图片询问，而答案以它的一条图片已被移除的提示开头。
 - **不会发现模型不接受图像输入** —— 每个目录条目都声明支持图片。若安装的 `env` 指向这样的模型，它仍会收到图片。
 - **被 resume 的会话携带 harness 日志所没有的排队调用文本** —— 产品把所提供服务器的固定回答记作上一次调用的工具结果，因此被 resume 的模型会在 harness 真正的结果之前读到它。它是插入在日志的工具调用所决定位置上的常量，而非自由文本，但它确实是一段由本包重建、而非从日志读出的模型可见字符串。

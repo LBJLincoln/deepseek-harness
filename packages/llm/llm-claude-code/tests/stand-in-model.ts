@@ -18,6 +18,8 @@ export interface StandInScript {
   readonly overloaded?: readonly string[]
   /** Answer HTTP 400 to a request that holds a picture, as the API does for one beyond its limits. */
   readonly refusesPictures?: boolean
+  /** Prompt tokens every answer reports to have read from the cache, by which the program judges how full a conversation is. */
+  readonly promptTokens?: number
 }
 
 /** One content block of a request, as far as the tests read it. */
@@ -85,7 +87,7 @@ function callEvents(index: number, id: string, name: string): readonly StandInEv
 
 /** The event stream of one answer: a line of text, or a declined response with the output the script gives it. */
 function answerEvents(script: StandInScript, model: string, number: number): readonly StandInEvent[] {
-  const usage = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+  const usage = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: script.promptTokens ?? 0, cache_creation_input_tokens: 0 }
   const declined = script.declines?.includes(model) === true
   const output = !declined
     ? textEvents(0, `answer ${number}`)
@@ -111,7 +113,8 @@ function answerEvents(script: StandInScript, model: string, number: number): rea
 
 /**
  * Start a stand-in on a free local port.
- * @param script - which models decline, after which output, which are overloaded, and whether pictures are refused.
+ * @param script - which models decline, after which output, which are overloaded, whether pictures are refused, and
+ *   how long the conversation is said to be.
  * @returns the running stand-in.
  */
 export async function startStandInModel(script: StandInScript = {}): Promise<StandInModel> {
