@@ -45,7 +45,9 @@ export function continuityKey(options: GenerateOptions): string | undefined {
  *
  * The system prompt, the offered tool definitions, and the selected model join
  * the messages because all three reach the model and all three are fixed for
- * the product session once its first query has run.
+ * the product session once its first query has run. A picture joins through its
+ * attachment reference, whose id is derived from the picture's bytes, so
+ * another picture at the same place moves the digest without a read of either.
  * @param options - the harness request.
  * @param rendering - that request rendered under its chosen tag prefix.
  * @param count - messages the product session holds the prompt for.
@@ -57,8 +59,10 @@ export function conversationDigest(
   count: number,
 ): string {
   const tools = (options.tools ?? []).map(tool => JSON.stringify(tool)).join(PART_SEPARATOR)
+  const prefix = rendering.prefix(count)
+  const held = typeof prefix === 'string' ? prefix : JSON.stringify(prefix)
   return createHash('sha256')
-    .update([rendering.systemPrompt, tools, options.model, rendering.prefix(count)].join(PART_SEPARATOR))
+    .update([rendering.systemPrompt, tools, options.model, held].join(PART_SEPARATOR))
     .digest('hex')
 }
 

@@ -12,6 +12,8 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Options, Query, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { Context } from '@deepseek-ai/cordis'
+import { AttachmentStore } from '@deepseek-ai/dsh-attachment'
+import type { ImageAttachmentRef, StoredImageAttachment } from '@deepseek-ai/dsh-attachment'
 import type { InvariantInstaller } from '@deepseek-ai/dsh-invariants'
 import LlmRuntime, { BlockAssembler, createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmError, Message, StreamChunk } from '@deepseek-ai/dsh-llm'
@@ -28,6 +30,7 @@ import { ClaudeCodeAdapter, claudeQueryOptions, disposeQuery } from '../src/adap
 import { resolveAdapterOptions } from '../src/config.ts'
 import type { Config } from '../src/config.ts'
 import type { ClaudeCodeAdapterDependencies } from '../src/adapter.ts'
+import type { PictureStore, QueryPrompt } from '../src/prompt.ts'
 import {
   assistantMessage,
   attributedMessage,
@@ -41,6 +44,8 @@ import {
   fakeChild,
   overloadedReport,
   partialMessage,
+  picture,
+  pictureStore,
   rateLimitEvent,
   request,
   successResult,
@@ -50,9 +55,10 @@ import {
   usageLimitResult,
   USAGE_LIMIT_NOTICE,
   type FakeChild,
+  type Picture,
 } from './fixture.ts'
 
-type QueryFactory = (params: { prompt: string; options: Options }) => Query
+type QueryFactory = (params: { prompt: QueryPrompt; options: Options }) => Query
 
 const queryMock = vi.hoisted(() => vi.fn<QueryFactory>())
 const deleteSessionMock = vi.hoisted(() => vi.fn<(id: string, options?: unknown) => Promise<void>>(
@@ -157,6 +163,7 @@ function deps(overrides: Partial<ClaudeCodeAdapterDependencies> = {}): ClaudeCod
     },
     cwd: () => process.cwd(),
     log: () => undefined,
+    attachments: () => undefined,
     ...overrides,
   }
 }
@@ -537,7 +544,7 @@ describe('session continuity', () => {
   async function step(
     instance: ClaudeCodeAdapter,
     overrides: Partial<GenerateOptions> = {},
-  ): Promise<{ prompt: string; options: Options; chunks: StreamChunk[] }> {
+  ): Promise<{ prompt: QueryPrompt; options: Options; chunks: StreamChunk[] }> {
     script({ messages: [assistantMessage(textBlock('ok')), successResult()] })
     const chunks = await collect(instance.stream(request({ sessionId: SESSION, ...overrides })))
     const call = queryMock.mock.calls.at(-1)?.[0]
@@ -675,6 +682,90 @@ describe('session continuity', () => {
     instance.dispose()
 
     expect(deleteSessionMock).toHaveBeenCalledWith(first.options.sessionId, { dir: process.cwd() })
+  })
+})
+
+describe('pictures in a session', () => {
+  const SESSION = SessionId('sess-pictures')
+  const chart = picture('chart')
+  const photo = picture('photo')
+
+  /** A user turn that shows one picture. */
+  const shown = (one: Picture): Message => createUserMessage({
+    source: { kind: 'user' },
+    content: [{ type: 'text', text: 'look' }, { type: 'image', attachment: one.ref }],
+  })
+
+  /** What the last query was handed: the prompt string, or the blocks of its one user message. */
+  async function sent(): Promise<unknown> {
+    const prompt = queryMock.mock.calls.at(-1)?.[0].prompt
+    if (prompt === undefined || typeof prompt === 'string') return prompt
+    const messages: unknown[] = []
+    for await (const message of prompt) messages.push(message.message.content)
+    expect(messages).toHaveLength(1)
+    return messages[0]
+  }
+
+  /** Run one step of the session and return its finish chunk and what its query was handed. */
+  async function step(instance: ClaudeCodeAdapter, messages: Message[]): Promise<{ finish: StreamChunk | undefined; prompt: unknown }> {
+    script({ messages: [assistantMessage(textBlock('ok')), successResult()] })
+    const chunks = await collect(instance.stream(request({ sessionId: SESSION, messages })))
+    return { finish: chunks.at(-1), prompt: await sent() }
+  }
+
+  const image = (one: Picture): unknown => ({
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/png', data: Buffer.from(one.data).toString('base64') },
+  })
+
+  it('reach the query as blocks, and a resumed step reads and sends the new one alone', async () => {
+    const { store, reads } = pictureStore(chart, photo)
+    const instance = adapter(BASE_CONFIG, { attachments: () => store })
+    const first = await step(instance, [shown(chart)])
+    const second = await step(instance, [shown(chart), ...history(1).slice(1, 2), shown(photo)])
+    const third = await step(instance, [
+      shown(chart), ...history(1).slice(1, 2), shown(photo), ...history(1).slice(1),
+    ])
+
+    expect(first.prompt).toEqual([
+      { type: 'text', text: expect.stringMatching(/<dsh-user>\nlook\n$/) as string },
+      image(chart),
+      { type: 'text', text: '</dsh-user>\n</dsh-conversation>\n' },
+    ])
+    expect(second.finish).toMatchObject({ replayState: { continuity: 'resumed' } })
+    expect(second.prompt).toEqual([
+      { type: 'text', text: '<dsh-user>\nlook\n' },
+      image(photo),
+      { type: 'text', text: '</dsh-user>\n' },
+    ])
+    expect(third.finish).toMatchObject({ replayState: { continuity: 'resumed' } })
+    expect(third.prompt).toBe('<dsh-user>\nnext 0\n</dsh-user>\n')
+    expect(reads).toEqual([chart.ref.attachmentId, photo.ref.attachmentId])
+  })
+
+  it('send the whole conversation again when an earlier one is not the picture the product session holds', async () => {
+    const { store } = pictureStore(chart, photo)
+    const instance = adapter(BASE_CONFIG, { attachments: () => store })
+    await step(instance, [shown(chart)])
+    const second = await step(instance, [shown(photo), ...history(1).slice(1)])
+
+    expect(second.finish).toMatchObject({ replayState: { continuity: 'fresh', fallback: 'prefix-changed' } })
+    expect(second.prompt).toContainEqual(image(photo))
+  })
+
+  it('fail the step before any query when one is missing, and the product session stays resumable', async () => {
+    const { store } = pictureStore(chart)
+    const instance = adapter(BASE_CONFIG, { attachments: () => store })
+    await step(instance, [shown(chart)])
+    queryMock.mockClear()
+
+    const missing = [shown(chart), ...history(1).slice(1, 2), shown(photo)]
+    expect(await failureOf(request({ sessionId: SESSION, messages: missing }), instance)).toMatchObject({ code: 'ATTACHMENT_NOT_FOUND' })
+    expect(queryMock).not.toHaveBeenCalled()
+    expect(deleteSessionMock).not.toHaveBeenCalled()
+
+    const next = await step(instance, [shown(chart), ...history(1).slice(1)])
+    expect(next.finish).toMatchObject({ replayState: { continuity: 'resumed' } })
   })
 })
 
@@ -858,7 +949,7 @@ describe('catalog and route metadata', () => {
       id: 'default',
       name: 'Installation default',
       description: 'the configured one',
-      inputModalities: ['text'],
+      inputModalities: ['text', 'image'],
     }])
   })
 
@@ -868,7 +959,7 @@ describe('catalog and route metadata', () => {
       provider: 'claude-code',
       id: 'default',
       name: 'Installation default',
-      inputModalities: ['text'],
+      inputModalities: ['text', 'image'],
       context: { contextWindow: 200_000 },
     })
     await expect(instance.resolveModel('claude-code', 'other'))
@@ -881,7 +972,7 @@ describe('catalog and route metadata', () => {
       provider: 'claude-code',
       id: 'default',
       name: 'default',
-      inputModalities: ['text'],
+      inputModalities: ['text', 'image'],
     })
   })
 })
@@ -1024,6 +1115,34 @@ describe('the plugin on a real context', () => {
       type: 'request/model-switch',
       data: { provider: 'claude-code', model: 'default', from: 'first-model', to: 'second-model' },
     })
+
+    await dispose()
+  })
+
+  it('reads pictures from the attachment service mounted beside it, and codes a missing one for the agent loop', async () => {
+    const { ctx, dispose } = await mounted()
+    const chart = picture('chart')
+    const messages = [createUserMessage({ source: { kind: 'user' }, content: [{ type: 'image', attachment: chart.ref }] })]
+    const finish = async (): Promise<StreamChunk | undefined> => (await collect(ctx.llm.stream(request({ messages })))).at(-1)
+    const { store } = pictureStore()
+
+    // The composition mounts no store: nothing holds the picture.
+    expect(await finish()).toMatchObject({ reason: { kind: 'error', failure: { code: 'UNSUPPORTED_CONTENT' } } })
+
+    /** The mounted service, whose reads this case scripts. */
+    class ScriptedStore extends AttachmentStore {
+      static read: PictureStore['readImage'] = ref => store.readImage(ref)
+      readonly imageLimits = undefined as never
+      validateImage(): Promise<void> { return Promise.resolve() }
+      saveImage(): Promise<never> { return Promise.reject(new Error('this case saves no picture')) }
+      readImage(ref: ImageAttachmentRef): Promise<StoredImageAttachment> { return ScriptedStore.read(ref) }
+    }
+    await ctx.plugin(ScriptedStore)
+    expect(await finish()).toMatchObject({ reason: { kind: 'error', failure: { code: 'ATTACHMENT_NOT_FOUND' } } })
+    expect(queryMock).not.toHaveBeenCalled()
+
+    ScriptedStore.read = ref => pictureStore(chart).store.readImage(ref)
+    expect(await finish()).toMatchObject({ reason: { kind: 'stop' } })
 
     await dispose()
   })

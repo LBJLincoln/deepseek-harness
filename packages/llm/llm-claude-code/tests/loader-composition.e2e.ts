@@ -25,6 +25,7 @@ import type {
   SubprocessTerminalHandle,
 } from '@deepseek-ai/dsh-subprocess'
 import * as LlmClaudeCode from '../src/index.ts'
+import type { QueryPrompt } from '../src/index.ts'
 import {
   assistantMessage,
   BASH_TOOL,
@@ -35,7 +36,7 @@ import {
   toolUseBlock,
 } from './fixture.ts'
 
-type QueryFactory = (params: { prompt: string; options: Options }) => Query
+type QueryFactory = (params: { prompt: QueryPrompt; options: Options }) => Query
 
 const queryMock = vi.hoisted(() => vi.fn<QueryFactory>())
 

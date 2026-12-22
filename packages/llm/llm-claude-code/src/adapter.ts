@@ -53,6 +53,7 @@ import {
 } from './continuity.ts'
 import { reportedModelSwitch, switchedModel } from './model-switch.ts'
 import { claudeSpawnSpec, ManagedClaudeCodeProcess } from './process.ts'
+import { queryPrompt, type PictureStore, type QueryPrompt } from './prompt.ts'
 import { renderConversation } from './render.ts'
 import {
   answerChunks,
@@ -146,6 +147,8 @@ export interface ClaudeCodeAdapterDependencies {
    * session: a change reported for one is over with its answer.
    */
   log: (sessionId: GenerateOptions['sessionId']) => SessionLog | undefined
+  /** Store that holds the pictures of a conversation; `undefined` in a composition that mounts none. */
+  attachments: () => PictureStore | undefined
 }
 
 /** What the route reads from and appends to a harness session. */
@@ -397,9 +400,7 @@ export class ClaudeCodeAdapter extends LlmAdapter {
       id: model.id,
       name: model.name ?? model.id,
       ...model.description === undefined ? {} : { description: model.description },
-      // The query carries one prompt string, so image input is a declared
-      // negative capability rather than unknown metadata.
-      inputModalities: ['text'],
+      inputModalities: ['text', 'image'],
     }
   }
 
@@ -434,9 +435,12 @@ export class ClaudeCodeAdapter extends LlmAdapter {
   }
 
   /**
-   * Resolve the directory one step runs in, plan its continuity, run its query,
-   * and keep the route's record of the product session in step with what that
-   * query left behind.
+   * Resolve the directory one step runs in, plan its continuity, read the
+   * pictures it sends, run its query, and keep the route's record of the
+   * product session in step with what that query left behind.
+   *
+   * A picture that cannot be read fails the step before its query starts, so a
+   * product session that holds the earlier messages stays resumable.
    *
    * A step that does not deliver an answer may still have written its prompt
    * into the product session, so what that session holds is no longer what any
@@ -446,9 +450,10 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     const cwd = this.deps.cwd(options.sessionId)
     const rendering = renderConversation(options)
     const plan = planContinuity(this.options.sessionContinuity, options, rendering, cwd, this.sessions)
+    const prompt = await queryPrompt(plan.rendered.prompt, this.deps.attachments(), options.signal)
     const key = continuityKey(options)
     try {
-      const chunks = await this.runPlannedQuery(options, plan)
+      const chunks = await this.runPlannedQuery(options, plan, prompt)
       this.record(options, rendering, plan, key)
       return chunks
     } catch (error: unknown) {
@@ -484,7 +489,11 @@ export class ClaudeCodeAdapter extends LlmAdapter {
    * Cancellation, idle expiry, and every product failure become a coded
    * `LlmError`, which the seam turns into the stream's terminal finish.
    */
-  private async runPlannedQuery(options: GenerateOptions, plan: ContinuityPlan): Promise<StreamChunk[]> {
+  private async runPlannedQuery(
+    options: GenerateOptions,
+    plan: ContinuityPlan,
+    prompt: QueryPrompt,
+  ): Promise<StreamChunk[]> {
     const log = this.deps.log(options.sessionId)
     const model = this.entryInForce(options, log)
     const offer = toolOffer(options.tools ?? [])
@@ -510,7 +519,7 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     let assistants: readonly SDKAssistantMessage[] = []
     try {
       query = officialQuery({
-        prompt: plan.rendered.prompt,
+        prompt,
         options: claudeQueryOptions({
           options: this.options,
           model,

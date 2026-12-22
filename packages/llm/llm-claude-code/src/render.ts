@@ -1,8 +1,9 @@
 /**
  * Render one harness request into the product's prompt inputs: the harness
  * system prompt becomes the query's custom system prompt, and the conversation
- * becomes prompt text in log order. The request's tools are not rendered here —
- * they reach the model as native tools of the query's in-process MCP server.
+ * becomes prompt text in log order, with each picture between the lines around
+ * it. The request's tools are not rendered here — they reach the model as native
+ * tools of the query's in-process MCP server.
  *
  * A request reaches the installation whole, as one prompt carrying every
  * message, or as a continuation carrying only the messages a resumed product
@@ -17,22 +18,26 @@
  * @module @deepseek-ai/dsh-llm-claude-code/render
  */
 
+import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { contentHasImage, LlmError } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, GenerateOptions, Message } from '@deepseek-ai/dsh-llm'
-import type { ConversationRendering } from './types.ts'
+import type { ConversationRendering, PromptPart, RenderedPrompt } from './types.ts'
 
 /** Tag prefix framing the rendered conversation when no content already uses it. */
 export const TAG_BASE = 'dsh'
 
-/** One rendering pass: the prompt text plus every verbatim string it embedded. */
+/** One rendering pass: the prompt plus every verbatim string it embedded. */
 interface RenderPass {
-  readonly text: string
+  readonly prompt: RenderedPrompt
   readonly contents: readonly string[]
 }
 
 /** Collects verbatim strings so a later pass can detect tag-prefix collisions. */
 class PromptWriter {
-  private readonly lines: string[] = []
+  /** Lines written since the last picture. */
+  private lines: string[] = []
+  /** Everything up to and including the last picture; empty while there is none. */
+  private readonly parts: PromptPart[] = []
   readonly contents: string[] = []
 
   constructor(private readonly ns: string) {}
@@ -59,9 +64,25 @@ class PromptWriter {
     this.lines.push(`</${this.ns}-${tag}>`)
   }
 
-  /** The rendered pass, newline-joined with a trailing newline. */
+  /** Append one picture after the lines written so far; two pictures in a row have no text between them. */
+  picture(attachment: ImageAttachmentRef): void {
+    if (this.lines.length > 0) this.parts.push({ type: 'text', text: this.text() })
+    this.parts.push({ type: 'image', attachment })
+    this.lines = []
+  }
+
+  /** The rendered pass: every text newline-joined with a trailing newline. */
   finish(): RenderPass {
-    return { text: `${this.lines.join('\n')}\n`, contents: this.contents }
+    const last = this.text()
+    return {
+      prompt: this.parts.length === 0 ? last : [...this.parts, { type: 'text', text: last }],
+      contents: this.contents,
+    }
+  }
+
+  /** The lines since the last picture. */
+  private text(): string {
+    return `${this.lines.join('\n')}\n`
   }
 }
 
@@ -79,21 +100,41 @@ function attributeValue(raw: string): string {
   return raw.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
 }
 
-/** Reject content this text-only prompt cannot carry without silently erasing it. */
-function assertTextOnly(message: Message): void {
-  if (contentHasImage(message.content)) {
-    throw new LlmError(
-      'llm-claude-code: the Claude Code prompt route does not support image content',
-      'UNSUPPORTED_CONTENT',
-    )
-  }
+/** Whether an element has text or a picture to show. */
+function hasContent(blocks: readonly ContentBlock[]): boolean {
+  return contentHasImage(blocks) || flattenText(blocks).length > 0
 }
 
-/** Write one assistant message: its visible text, then each tool call it requested. */
+/**
+ * Write the text and the pictures of one element in their order. Text no
+ * picture interrupts is one verbatim string, which is empty for an element
+ * with neither text nor picture.
+ */
+function writeContent(writer: PromptWriter, blocks: readonly ContentBlock[]): void {
+  let from = 0
+  blocks.forEach((block, index) => {
+    // The text of a result inside another result is not rendered, so a picture
+    // there has no place to stand and is refused rather than left out.
+    if (block.type === 'tool-result' && contentHasImage(block.content)) {
+      throw new LlmError(
+        'llm-claude-code: a picture in a tool result that is nested in another one cannot be rendered',
+        'UNSUPPORTED_CONTENT',
+      )
+    }
+    if (block.type !== 'image') return
+    const text = flattenText(blocks.slice(from, index))
+    if (text.length > 0) writer.content(text)
+    writer.picture(block.attachment)
+    from = index + 1
+  })
+  const text = flattenText(blocks.slice(from))
+  if (text.length > 0 || from === 0) writer.content(text)
+}
+
+/** Write one assistant message: its visible content, then each tool call it requested. */
 function writeAssistant(writer: PromptWriter, message: Message): void {
   writer.open('assistant')
-  const text = flattenText(message.content)
-  if (text.length > 0) writer.content(text)
+  if (hasContent(message.content)) writeContent(writer, message.content)
   for (const block of message.content) {
     if (block.type !== 'tool-call') continue
     writer.open('tool-call', [['id', attributeValue(block.id)], ['name', attributeValue(block.name)]])
@@ -105,14 +146,14 @@ function writeAssistant(writer: PromptWriter, message: Message): void {
 
 /**
  * Write one user-role message. The harness carries each tool result in its own
- * user message, so a message with text and no results is an ordinary user turn.
+ * user message, so a message with content and no results is an ordinary user turn.
  */
 function writeUser(writer: PromptWriter, message: Message): void {
-  const text = flattenText(message.content)
+  const own = message.content.filter(block => block.type !== 'tool-result')
   const results = message.content.filter(block => block.type === 'tool-result')
-  if (text.length > 0 || results.length === 0) {
+  if (hasContent(own) || results.length === 0) {
     writer.open('user')
-    writer.content(text)
+    writeContent(writer, own)
     writer.close('user')
   }
   for (const result of results) {
@@ -120,7 +161,7 @@ function writeUser(writer: PromptWriter, message: Message): void {
       ['id', attributeValue(result.toolCallId)],
       ['status', result.isError === true ? 'error' : 'ok'],
     ])
-    writer.content(flattenText(result.content))
+    writeContent(writer, result.content)
     writer.close('tool-result')
   }
 }
@@ -128,11 +169,10 @@ function writeUser(writer: PromptWriter, message: Message): void {
 /** Write the framed elements of one slice of the conversation, in log order. */
 function writeMessages(writer: PromptWriter, messages: readonly Message[]): void {
   for (const message of messages) {
-    assertTextOnly(message)
     switch (message.role) {
       case 'system':
         writer.open('system')
-        writer.content(flattenText(message.content))
+        writeContent(writer, message.content)
         writer.close('system')
         break
       case 'assistant':
@@ -152,7 +192,7 @@ function elementPass(messages: readonly Message[], ns: string): RenderPass {
   return writer.finish()
 }
 
-/** Render the whole prompt text under one tag prefix. */
+/** Render the whole prompt under one tag prefix. */
 function renderPass(options: GenerateOptions, ns: string): RenderPass {
   const writer = new PromptWriter(ns)
   writer.structure(
@@ -194,6 +234,7 @@ export function tagNamespace(contents: readonly string[]): string {
  * answers with a fresh query.
  * @param options - the fully assembled harness request.
  * @returns the system prompt, the chosen prefix, and the whole/prefix/continuation renderings.
+ * @throws {LlmError} `UNSUPPORTED_CONTENT` for a picture in a tool result nested in another tool result.
  */
 export function renderConversation(options: GenerateOptions): ConversationRendering {
   const first = renderPass(options, TAG_BASE)
@@ -203,8 +244,8 @@ export function renderConversation(options: GenerateOptions): ConversationRender
     // harness owns every standing instruction this route's model reads.
     systemPrompt: options.system ?? '',
     namespace,
-    whole: namespace === TAG_BASE ? first.text : renderPass(options, namespace).text,
-    prefix: (count: number): string => elementPass(options.messages.slice(0, count), namespace).text,
-    continuation: (from: number): string => elementPass(options.messages.slice(from), namespace).text,
+    whole: namespace === TAG_BASE ? first.prompt : renderPass(options, namespace).prompt,
+    prefix: (count: number): RenderedPrompt => elementPass(options.messages.slice(0, count), namespace).prompt,
+    continuation: (from: number): RenderedPrompt => elementPass(options.messages.slice(from), namespace).prompt,
   }
 }

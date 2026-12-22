@@ -6,6 +6,7 @@
  */
 
 import type { McpSdkServerConfigWithInstance } from '@anthropic-ai/claude-agent-sdk'
+import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { ResolvedRetryPolicy } from '@deepseek-ai/dsh-llm'
 
 /**
@@ -149,7 +150,7 @@ export type ContinuityPlan =
     readonly fallback: ContinuityFallback | undefined
     /** Whether the route will resume this session later, requiring persistence. */
     readonly continuable: boolean
-    /** The rendered system prompt and prompt text. */
+    /** The rendered system prompt and prompt. */
     readonly rendered: RenderedRequest
   }
   | {
@@ -159,7 +160,7 @@ export type ContinuityPlan =
     readonly productSessionId: string
     /** Directory the product session was created in, where the resuming query runs. */
     readonly cwd: string
-    /** The rendered system prompt and continuation prompt text. */
+    /** The rendered system prompt and continuation prompt. */
     readonly rendered: RenderedRequest
   }
 
@@ -198,6 +199,27 @@ export interface ClaudeCodeAnswer {
   toolCalls: ClaudeCodeToolCall[]
 }
 
+/** One piece of a rendered prompt that carries pictures. */
+export type PromptPart =
+  | {
+    /** Framed text between two pictures, or before the first or after the last one. */
+    readonly type: 'text'
+    /** That text, newline-terminated. */
+    readonly text: string
+  }
+  | {
+    /** A picture at its place in the conversation. */
+    readonly type: 'image'
+    /** The picture as the session log records it; its bytes stay in the attachment store. */
+    readonly attachment: ImageAttachmentRef
+  }
+
+/**
+ * A rendered prompt: one string when the messages it covers hold no picture,
+ * and otherwise the text and the pictures in the order the model reads them.
+ */
+export type RenderedPrompt = string | readonly PromptPart[]
+
 /**
  * One harness request rendered under a single tag prefix, in every form the
  * route may send or hash it in.
@@ -208,21 +230,21 @@ export interface ConversationRendering {
   /** Tag prefix framing every element of this request. */
   readonly namespace: string
   /** The whole conversation as one prompt: the reading guide, then every element. */
-  readonly whole: string
+  readonly whole: RenderedPrompt
   /**
    * The framed elements of the first `count` messages and nothing else, which
    * is what the continuity digest is taken over.
    * @param count - messages to include, counted from the start of the conversation.
-   * @returns the elements, newline-joined with a trailing newline.
+   * @returns the elements, newline-joined with a trailing newline, and their pictures in place.
    */
-  prefix(count: number): string
+  prefix(count: number): RenderedPrompt
   /**
    * The framed elements from `from` onward as a standalone prompt for a
    * product session that already holds the messages before it.
    * @param from - index of the first message to send.
-   * @returns the elements, newline-joined with a trailing newline.
+   * @returns the elements, newline-joined with a trailing newline, and their pictures in place.
    */
-  continuation(from: number): string
+  continuation(from: number): RenderedPrompt
 }
 
 /** One harness request rendered into the product's prompt inputs. */
@@ -232,6 +254,6 @@ export interface RenderedRequest {
    * system prompt is the only standing instruction the model reads.
    */
   systemPrompt: string
-  /** The conversation, rendered as one prompt text. */
-  prompt: string
+  /** The conversation, or the part of it a resumed product session does not hold. */
+  prompt: RenderedPrompt
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -86,6 +87,10 @@ const headlessFailureExpected = join(snapshotsDir, 'headless-profile', 'stderr.e
 const modelSwitchScenarioDir = join(snapshotsDir, 'model-switch')
 const claudeCodeStandInDir = fileURLToPath(new URL('./fixtures/claude-code-stand-in', import.meta.url))
 const modelSwitchOverlayPath = join(claudeCodeStandInDir, 'cordis.patch.yml')
+const pictureScenarioDir = join(snapshotsDir, 'picture')
+const pictureOverlayPath = join(claudeCodeStandInDir, 'picture.cordis.patch.yml')
+/** A picture of 3 by 3 red pixels. */
+const CHART_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAEElEQVR4nGP4z8AAQQxYWACPjgj4kWPEuQAAAABJRU5ErkJggg==', 'base64')
 const cliMockLlmPluginPath = fileURLToPath(new URL('./fixtures/cli-mock-llm.ts', import.meta.url))
 const refreshing = process.env.DSH_SNAPSHOT === 'refresh'
 
@@ -326,14 +331,26 @@ describe('headless stream-json snapshots', () => {
     await expect(result.stderr).toMatchFileSnapshot(headlessFailureExpected)
   }, LOADER_SMOKE_TEST_TIMEOUT_MS)
 
-  it('stays on the model that answered for a declined one through the product claude-code profile command', async () => {
-    const sessionExpected = join(modelSwitchScenarioDir, 'session.expected.jsonl')
+  /**
+   * Run one task through the product claude-code profile command with the
+   * stand-in program on PATH, and compare the session it persisted.
+   * @returns the finished process, and the persisted log as text.
+   */
+  async function runClaudeCodeProfile(options: {
+    readonly name: string
+    readonly scenarioDir: string
+    readonly overlayPath: string
+    readonly task: string
+    readonly prepare?: (cwd: string) => Promise<void>
+  }): Promise<{ result: Awaited<ReturnType<typeof runLoaderSmoke>>; log: string }> {
+    const sessionExpected = join(options.scenarioDir, 'session.expected.jsonl')
+    let log = ''
     const result = await runLoaderSmoke({
-      label: 'product claude-code profile model switch snapshot',
-      tempDirPrefix: 'headless-snapshot-model-switch-',
+      label: `product claude-code profile ${options.name} snapshot`,
+      tempDirPrefix: `headless-snapshot-${options.name}-`,
       binScript: dshBinScript,
-      configPath: modelSwitchOverlayPath,
-      binArgs: ['--profile', 'claude-code', '--patch', modelSwitchOverlayPath, 'Prove that a declined model is asked once.'],
+      configPath: options.overlayPath,
+      binArgs: ['--profile', 'claude-code', '--patch', options.overlayPath, options.task],
       tsconfigPath,
       env: {
         DSH_PERMISSION_MODE: 'danger-full-access',
@@ -341,22 +358,49 @@ describe('headless stream-json snapshots', () => {
         NODE_OPTIONS: [process.env.NODE_OPTIONS, '--disable-warning=ExperimentalWarning'].filter(Boolean).join(' '),
         PATH: [claudeCodeStandInDir, process.env.PATH].join(delimiter),
       },
+      ...options.prepare === undefined ? {} : { prepare: options.prepare },
       inspect: async (cwd) => {
         const logs = await persistedLogs(cwd, join(cwd, '.dsh', 'sessions'))
         expect(logs).toHaveLength(1)
         const actual = logs[0]
         if (actual === undefined) throw new Error('the claude-code profile did not persist its session')
-        const session = scrubRequestHeaders(normalizeSessionLog(actual.content, contextFromLogs([actual.content])))
+        log = actual.content
+        const session = scrubRequestHeaders(normalizeSessionLog(log, contextFromLogs([log])))
         if (refreshing) await writeFile(sessionExpected, session)
         expect(session).toBe(await readFile(sessionExpected, 'utf8'))
-        const changes = parseJsonl(actual.content).filter(record => record.type === 'request/model-switch')
-        expect(changes).toHaveLength(1)
       },
     })
+    await expect(result.stderr).toMatchFileSnapshot(join(options.scenarioDir, 'stderr.expected.txt'))
+    return { result, log }
+  }
 
+  it('stays on the model that answered for a declined one through the product claude-code profile command', async () => {
+    const { result, log } = await runClaudeCodeProfile({
+      name: 'model-switch',
+      scenarioDir: modelSwitchScenarioDir,
+      overlayPath: modelSwitchOverlayPath,
+      task: 'Prove that a declined model is asked once.',
+    })
+
+    expect(parseJsonl(log).filter(record => record.type === 'request/model-switch')).toHaveLength(1)
     // The second query asked the other model directly: nobody declined it.
     expect(result.stdout).toBe('Answered by other-model, asked for other-model.\n')
-    await expect(result.stderr).toMatchFileSnapshot(join(modelSwitchScenarioDir, 'stderr.expected.txt'))
+  }, LOADER_SMOKE_TEST_TIMEOUT_MS)
+
+  it('shows the model a picture its agent read, at its place in the tool result, through the product claude-code profile command', async () => {
+    const { result, log } = await runClaudeCodeProfile({
+      name: 'picture',
+      scenarioDir: pictureScenarioDir,
+      overlayPath: pictureOverlayPath,
+      task: 'Look at chart.png.',
+      prepare: cwd => writeFile(join(cwd, 'chart.png'), CHART_PNG),
+    })
+
+    const digest = createHash('sha256').update(CHART_PNG).digest('hex')
+    expect(result.stdout).toBe(`</content> [image/png, ${CHART_PNG.length} bytes, sha256 ${digest}] </dsh-tool-result>\n`)
+    // The log holds the picture by reference alone.
+    expect(log).toContain(`"attachmentId":"sha256:${digest}"`)
+    expect(log).not.toContain(CHART_PNG.toString('base64'))
   }, LOADER_SMOKE_TEST_TIMEOUT_MS)
 
   it('prints the original Loader activation error through the assembled one-shot app', async () => {

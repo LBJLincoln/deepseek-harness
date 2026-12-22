@@ -4,8 +4,11 @@
  * never re-registers another file's tests.
  */
 
+import { createHash } from 'node:crypto'
 import { PassThrough } from 'node:stream'
 import { vi, type Mock } from 'vitest'
+import { AttachmentError, AttachmentId } from '@deepseek-ai/dsh-attachment'
+import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type {
   NonNullableUsage,
   SDKAssistantMessage,
@@ -19,6 +22,7 @@ import { CallId } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, Message, ToolSchema } from '@deepseek-ai/dsh-llm'
 import type { SubprocessHandle, SubprocessOutcome } from '@deepseek-ai/dsh-subprocess'
 import type { Config } from '../src/config.ts'
+import type { PictureStore } from '../src/prompt.ts'
 
 /** Route config every suite starts from; suites override one field at a time. */
 export const BASE_CONFIG = {
@@ -264,6 +268,52 @@ export function toolConversation(): Message[] {
       content: [{ type: 'text', text: 'a.txt\n' }],
     }),
   ]
+}
+
+/** One stored picture: the reference a message carries and the bytes behind it. */
+export interface Picture {
+  readonly ref: ImageAttachmentRef
+  readonly data: Uint8Array
+}
+
+/**
+ * A picture whose bytes are the given words; nothing here decodes them.
+ * @param words - the content, which also decides the reference's id.
+ * @returns the reference and the bytes.
+ */
+export function picture(words: string): Picture {
+  const data = Buffer.from(words)
+  return {
+    data,
+    ref: {
+      attachmentId: AttachmentId(`sha256:${createHash('sha256').update(data).digest('hex')}`),
+      mediaType: 'image/png',
+      bytes: data.length,
+      width: 4,
+      height: 3,
+      name: `${words}.png`,
+    },
+  }
+}
+
+/**
+ * An attachment store holding some pictures, which fails for any other the way the real one does.
+ * @param held - the pictures it holds.
+ * @returns the store and the ids it was asked for, in order.
+ */
+export function pictureStore(...held: readonly Picture[]): { store: PictureStore; reads: string[] } {
+  const reads: string[] = []
+  return {
+    reads,
+    store: {
+      readImage: (ref) => {
+        reads.push(ref.attachmentId)
+        const found = held.find(one => one.ref.attachmentId === ref.attachmentId)
+        if (found === undefined) return Promise.reject(new AttachmentError('Attachment object is missing.', 'ATTACHMENT_NOT_FOUND'))
+        return Promise.resolve({ ref: found.ref, data: found.data })
+      },
+    },
+  }
 }
 
 /** Options for {@link fakeChild}. */

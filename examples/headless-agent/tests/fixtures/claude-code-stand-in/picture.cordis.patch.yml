@@ -1,0 +1,11 @@
+# One conversation per run, as in cordis.patch.yml, and a model that declines nothing.
+- id: session-title-llm
+  disabled: true
+
+- id: llm-claude-code
+  config:
+    provider: claude-code
+    models:
+      - id: sonnet
+        productModel: other-model
+        contextWindow: 200000

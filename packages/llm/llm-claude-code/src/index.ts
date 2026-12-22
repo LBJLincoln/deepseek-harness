@@ -3,9 +3,9 @@
  * already authenticated. One plugin instance registers one provider route on
  * `ctx.llm`; every `generate()` on that route is one query to the installation
  * through the official Agent SDK, with the harness system prompt and
- * conversation rendered into the query's inputs, the harness tools offered as
- * native tools of an in-process MCP server, and the reply's text and tool calls
- * returned as the seam's chunks.
+ * conversation rendered into the query's inputs, its pictures read from the
+ * attachment store, the harness tools offered as native tools of an in-process
+ * MCP server, and the reply's text and tool calls returned as the seam's chunks.
  *
  * The product runs no harness tool and reads no workspace, so tool calls
  * return to the harness agent loop and run under the harness's own tools,
@@ -78,6 +78,8 @@ export type { TranscriptRelease } from './continuity.ts'
 export { reportedModelSwitch, switchedModel } from './model-switch.ts'
 export type { ReportedModelSwitch } from './model-switch.ts'
 export { claudeSpawnSpec, ManagedClaudeCodeProcess, sdkEnvironmentOverlay } from './process.ts'
+export { PICTURE_READ_CODE, queryPrompt } from './prompt.ts'
+export type { PictureStore, QueryPrompt } from './prompt.ts'
 export { TAG_BASE, renderConversation, tagNamespace } from './render.ts'
 export {
   answerChunks,
@@ -150,6 +152,7 @@ export function apply(ctx: Context, config: Config): void {
     spawn: spec => ctx.subprocess.spawn(spec),
     cwd: sessionId => queryDirectory(ctx.sessions, sessionId),
     log: sessionId => sessionId === undefined ? undefined : ctx.sessions.get(sessionId),
+    attachments: () => ctx.get('attachments'),
   })
   ctx.llm.registerAdapter([options.provider], adapter)
   // Unloading the route releases every product session it created, so a

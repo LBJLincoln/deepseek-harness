@@ -6,8 +6,13 @@
  * The first query of a session calls the shell; a query that resumes one
  * answers with the name of the model it was asked for, so the final answer
  * shows what the route asked.
+ *
+ * A session whose task names `chart.png` calls `read_image` on it instead, and
+ * a query that shows pictures answers with each one's type, size, and digest
+ * between the lines around it.
  */
 
+import { createHash } from 'node:crypto'
 import { createInterface } from 'node:readline'
 
 const args = process.argv.slice(2)
@@ -17,11 +22,36 @@ const answeredBy = 'other-model'
 const identity = { session_id: '00000000-0000-4000-8000-000000000001', uuid: '00000000-0000-4000-8000-000000000002' }
 const usage = { input_tokens: 3, output_tokens: 2, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
+/** One content block of the message a query sends. */
+interface Block {
+  readonly type: string
+  readonly text?: string
+  readonly source?: { readonly media_type: string; readonly data: string }
+}
+
+/** Every picture of a message, named by what surrounds it and what it holds. */
+function pictures(blocks: readonly Block[]): string {
+  return blocks.flatMap((block, index) => {
+    if (block.source === undefined) return []
+    const bytes = Buffer.from(block.source.data, 'base64')
+    const before = blocks[index - 1]?.text?.trimEnd().split('\n').at(-1)
+    const after = blocks[index + 1]?.text?.split('\n')[0]
+    return [`${before} [${block.source.media_type}, ${bytes.length} bytes, sha256 ${createHash('sha256').update(bytes).digest('hex')}] ${after}`]
+  }).join('\n')
+}
+
+/** The call the first query of a session asks for. */
+function call(blocks: readonly Block[]): Record<string, unknown> {
+  return blocks.some(block => block.text?.includes('chart.png'))
+    ? { type: 'tool_use', id: 'toolu_1', name: 'mcp__dsh__read_image', input: { file_path: 'chart.png' } }
+    : { type: 'tool_use', id: 'toolu_1', name: 'mcp__dsh__bash', input: { command: 'echo MODEL_SWITCH', description: 'Print a marker' } }
+}
+
 function publish(message: Record<string, unknown>): void {
   process.stdout.write(`${JSON.stringify({ ...identity, ...message })}\n`)
 }
 
-function answer(): void {
+function answer(blocks: readonly Block[]): void {
   if (asked !== answeredBy) {
     publish({
       type: 'system',
@@ -38,8 +68,8 @@ function answer(): void {
     })
   }
   const content = resumed
-    ? [{ type: 'text', text: `Answered by ${answeredBy}, asked for ${asked}.` }]
-    : [{ type: 'tool_use', id: 'toolu_1', name: 'mcp__dsh__bash', input: { command: 'echo MODEL_SWITCH', description: 'Print a marker' } }]
+    ? [{ type: 'text', text: pictures(blocks) || `Answered by ${answeredBy}, asked for ${asked}.` }]
+    : [call(blocks)]
   publish({
     type: 'assistant',
     message: { id: 'msg_1', type: 'message', role: 'assistant', model: answeredBy, content, usage },
@@ -51,12 +81,16 @@ function answer(): void {
 }
 
 for await (const line of createInterface({ input: process.stdin })) {
-  const message = JSON.parse(line) as { readonly type: string; readonly request_id?: string }
+  const message = JSON.parse(line) as {
+    readonly type: string
+    readonly request_id?: string
+    readonly message?: { readonly content: readonly Block[] }
+  }
   if (message.type === 'control_request') {
     publish({
       type: 'control_response',
       response: { subtype: 'success', request_id: message.request_id, response: { commands: [], models: [], account: {} } },
     })
   }
-  if (message.type === 'user') answer()
+  if (message.type === 'user') answer(message.message?.content ?? [])
 }

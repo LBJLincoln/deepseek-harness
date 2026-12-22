@@ -1,8 +1,8 @@
 /**
  * Drives the installed program over the mounted route against a local stand-in
- * for the model API, so what the program does with a declined request, and with
- * a path or command named in message text, is read from the requests that reach
- * the model. It costs nothing and touches no account: the program gets a
+ * for the model API, so what the program does with a declined request, with a
+ * path or command named in message text, and with a picture is read from the
+ * requests that reach the model. It costs nothing and touches no account: the program gets a
  * throwaway home and configuration directory with a fake sign-in file, and a
  * key that is none. Skipped on a host without the program.
  */
@@ -11,8 +11,11 @@ import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { crc32, deflateSync } from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
+import LocalAttachmentStore from '@deepseek-ai/dsh-attachment-local'
 import LlmRuntime, { BlockAssembler, CallId, createAssistantMessage, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { Message } from '@deepseek-ai/dsh-llm'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
@@ -21,7 +24,7 @@ import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import * as LlmClaudeCode from '../src/index.ts'
 import { BASH_TOOL, request } from './fixture.ts'
 import { startStandInModel } from './stand-in-model.ts'
-import type { StandInModel, StandInScript } from './stand-in-model.ts'
+import type { StandInBlock, StandInModel, StandInScript } from './stand-in-model.ts'
 
 const installed = spawnSync('claude', ['--version'], { encoding: 'utf8' }).status === 0
 
@@ -35,6 +38,8 @@ interface Bench {
   readonly root: string
   readonly model: StandInModel
   readonly session: Session
+  /** The durable store the route reads pictures from. */
+  readonly attachments: AttachmentStore
   /** Send one step of the session and return the models it asked and the answer. */
   readonly step: (messages: Message[]) => Promise<{ asked: string[]; answer: BlockAssembler }>
 }
@@ -59,6 +64,7 @@ async function bench(script: StandInScript = {}): Promise<Bench> {
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(LocalSubprocessRuntime)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(LocalAttachmentStore, { dshHome: join(root, 'dsh') })
   await ctx.plugin(LlmClaudeCode, {
     provider: 'claude-code',
     models: [{ id: 'default', productModel: FIRST }],
@@ -77,6 +83,7 @@ async function bench(script: StandInScript = {}): Promise<Bench> {
     root,
     model,
     session,
+    attachments: ctx.attachments,
     step: async (messages) => {
       const before = model.requests.length
       const answer = new BlockAssembler()
@@ -97,6 +104,51 @@ function answered(answer: BlockAssembler): Message {
     source: { provider: 'claude-code', model: 'default', replayState: answer.replayState },
     content: answer.blocks(),
   })
+}
+
+/** One length-prefixed, checksummed part of a PNG file. */
+function pngChunk(type: string, data: Uint8Array): Buffer {
+  const body = Buffer.concat([Buffer.from(type), data])
+  const [length, checksum] = [Buffer.alloc(4), Buffer.alloc(4)]
+  length.writeUInt32BE(data.length)
+  checksum.writeUInt32BE(crc32(body))
+  return Buffer.concat([length, body, checksum])
+}
+
+/**
+ * A color PNG of the given size.
+ * @param noisy - whether its pixels follow no pattern, which leaves a file about as large as its pixels.
+ */
+function png(width: number, height: number, noisy = false): Buffer {
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header.set([8, 2], 8)
+  const pixels = Buffer.alloc(height * (width * 3 + 1))
+  let state = 1
+  for (let at = 0; at < pixels.length; at += 1) {
+    state = (state * 48271) % 2147483647
+    // Every row starts with the number of its filter, which is none.
+    if (at % (width * 3 + 1) !== 0) pixels[at] = noisy ? state : at
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(pixels)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+/**
+ * The line before and the line after one picture in what a request showed the
+ * model, or `undefined` for a request that holds no block with those bytes.
+ * Other text is left out: the program attaches facts about the operator's
+ * account to a request, which no failure message may print.
+ */
+function linesAround(shown: readonly StandInBlock[], bytes: Buffer): readonly (string | undefined)[] | undefined {
+  const place = shown.findIndex(block => block.source?.data === bytes.toString('base64'))
+  if (place < 0) return undefined
+  return [shown[place - 1]?.text?.trimEnd().split('\n').at(-1), shown[place + 1]?.text?.split('\n')[0]]
 }
 
 describe.skipIf(!installed)('the installed program against a stand-in model', () => {
@@ -168,5 +220,80 @@ describe.skipIf(!installed)('the installed program against a stand-in model', ()
       agentInstruction: sent.includes('invoke the agent'),
       verbatimMentions: sent.split(JSON.stringify(mentions).slice(1, -1)).length - 1,
     }).toEqual({ fileContent: false, agentInstruction: false, verbatimMentions: 2 })
+  })
+
+  it('shows the model the stored bytes of each picture at its place, in a fresh and in a resumed query', async () => {
+    const { model, attachments, session, step } = await bench()
+    const chart = png(40, 30)
+    const photo = png(30, 40)
+    const messages: Message[] = [createUserMessage({
+      source: { kind: 'user' },
+      content: [
+        { type: 'text', text: 'before' },
+        { type: 'image', attachment: await attachments.saveImage({ data: chart, mediaType: 'image/png' }) },
+        { type: 'text', text: 'after' },
+      ],
+    })]
+
+    const first = await step(messages)
+    messages.push(answered(first.answer), createToolResultMessage({
+      callId: CallId('call-1'),
+      isError: false,
+      content: [
+        { type: 'text', text: 'the file' },
+        { type: 'image', attachment: await attachments.saveImage({ data: photo, mediaType: 'image/png' }) },
+      ],
+    }))
+    const second = await step(messages)
+
+    const [fresh, resumed] = model.requests.map(one => one.shown)
+    expect(second.answer.replayState).toMatchObject({ continuity: 'resumed' })
+    expect(linesAround(fresh ?? [], chart)).toEqual(['before', 'after'])
+    expect(linesAround(resumed ?? [], chart)).toEqual(['before', 'after'])
+    expect(linesAround(resumed ?? [], photo)).toEqual(['the file', '</dsh-tool-result>'])
+    expect(resumed?.flatMap(block => block.source === undefined ? [] : [block.source.data])).toEqual([chart.toString('base64'), photo.toString('base64')])
+    expect(session.events).toEqual([])
+  })
+
+  it.each([
+    ['wider than 8000 pixels', () => png(9000, 50)],
+    ['heavier than 5 MB as base64', () => png(1250, 1250, true)],
+  ])('brings a stored picture %s within the limits of the model API, in every query that shows it', async (_label, draw) => {
+    const { model, attachments, step } = await bench()
+    const stored = await attachments.saveImage({ data: draw(), mediaType: 'image/png' })
+    expect(Math.max(stored.width, stored.height) > 8000 || stored.bytes * 4 / 3 > 5_000_000).toBe(true)
+    const messages: Message[] = [createUserMessage({ source: { kind: 'user' }, content: [{ type: 'image', attachment: stored }] })]
+    const first = await step(messages)
+    messages.push(answered(first.answer), userTurn('go on'))
+    await step(messages)
+
+    expect(model.requests).toHaveLength(2)
+    for (const { shown } of model.requests) {
+      const sources = shown.flatMap(block => block.source === undefined ? [] : [block.source])
+      expect(sources).toHaveLength(1)
+      const source = sources[0]
+      expect(source?.data.length).toBeLessThan(5_000_000)
+      const { width, height } = await attachments.saveImage({
+        data: Buffer.from(source?.data ?? '', 'base64'),
+        mediaType: source?.media_type as ImageAttachmentRef['mediaType'],
+      })
+      // 2000 is the limit of a request with more than 20 pictures, so the number of later ones does not matter.
+      expect(Math.max(width, height)).toBeLessThanOrEqual(2000)
+    }
+  })
+
+  it('goes on without a picture that the model API refuses, in the step that sent it and in the next one', async () => {
+    const { model, attachments, step } = await bench({ refusesPictures: true })
+    const chart = await attachments.saveImage({ data: png(40, 30), mediaType: 'image/png' })
+    const messages: Message[] = [createUserMessage({ source: { kind: 'user' }, content: [{ type: 'image', attachment: chart }] })]
+
+    for (const turn of ['go on', 'and on']) {
+      const { answer } = await step(messages)
+      expect(answer.finish).toEqual({ kind: 'stop' })
+      // The program's notice of the removal, then what the model answered without the picture.
+      expect(answer.blocks()).toEqual([{ type: 'text', text: expect.stringMatching(/image .* was removed.*answer \d+$/s) as string }])
+      expect(model.requests.at(-1)?.shown.map(block => block.type)).not.toContain('image')
+      messages.push(answered(answer), userTurn(turn))
+    }
   })
 })

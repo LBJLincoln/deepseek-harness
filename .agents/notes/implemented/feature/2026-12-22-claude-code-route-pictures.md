@@ -1,0 +1,48 @@
+# Agent Note: Pictures on the Claude Code route
+
+Status: implemented
+
+English | [中文](2026-12-22-claude-code-route-pictures.zh.md)
+
+## Problem
+
+[`dsh-llm-claude-code`](../../../../packages/llm/llm-claude-code/README.md) declared text input only and refused a request that held a picture, because its query carried the conversation as one prompt string. [`read_image`](2026-08-10-minimal-read-image-tool.md) refuses on a route that does not declare image input, so an agent on this route could draw a chart or take a screenshot and never look at it. On real work it handed in charts that nobody had seen.
+
+A picture also has consequences that text does not have. It stays in the history, so one that the model API refuses would fail every later step of the session. The attachment store admits such pictures: up to 5 MiB, which is 7 MB as base64, and 40 million pixels with no limit per side, where the model API stops at 8,000 pixels a side and lower in a request with more than 20 pictures.
+
+## Decision
+
+The rendering keeps its framing and stands each picture at its place. A conversation without pictures renders to the same string as a conversation of text always did. One with pictures renders to a list of framed texts and attachment references, in every form the route uses: whole, prefix, and continuation. The rendering stays synchronous and a pure function of the request.
+
+- **The query.** `queryPrompt` hands a string on unchanged. For a list it reads each picture from `ctx.attachments` and yields one user message with text blocks and base64 picture blocks. It runs after the route has decided between a fresh and a resumed query, so a resumed step reads only the pictures of its own turn.
+- **The continuity digest.** The digest of a prefix with pictures is taken over the list, which names each picture by its attachment reference. The reference's id is the hash of the bytes, so the digest covers the pictures without reading them.
+- **Failures.** A picture the store cannot read fails the step before its query starts, as an `LlmError` with the store's `ATTACHMENT_*` code. The seam reports only codes of the harness's own error class, so the store's error thrown as it is would arrive as `UNKNOWN`. The product session is left as it is, because nothing was sent to it.
+- **Size.** The route sends the stored bytes and relies on the installed program to bring them within the model API's limits. The [README](../../../../packages/llm/llm-claude-code/README.md#pictures-beyond-the-model-apis-limits) lists what the program does.
+
+`listModels` and `resolveModel` declare `['text', 'image']` for every entry. The base profile mounts the attachment store and `dsh-tool-fs`, so the `claude-code` profile offered `read_image` before; the declaration is what makes the tool succeed.
+
+## Alternatives considered
+
+**Refuse at `read_image` every picture beyond the model API's limits.** The tool serves all routes and would carry one provider's numbers. It would refuse files that this route's program scales and shows, which a chart drawn at print resolution is, and it does not see pictures a user attaches.
+
+**Replace an oversized picture by a text in the rendering.** The route would then need the limits as configuration and would withhold a picture that the program can show. It remains the repair if a program stops scaling: the end-to-end tests fail in that case.
+
+**Scale the picture in the route.** The program scales it anyway, and a second scaling loses detail. The route would also depend on an image library.
+
+**Send every prompt as a user message with blocks.** A step without pictures would reach the program by another way than before for no gain.
+
+**Keep the text in one string and put all pictures behind it.** The model would have to match pictures to tool results by number. The message API takes text and pictures in any order.
+
+**Put a picture in the MCP tool result that the product records.** The offered server answers before the harness runs the call, so no picture exists at that time.
+
+## Consequences
+
+An agent on this route sees the pictures it reads and the ones a user attaches, in the step after the tool call and in every later one. A picture costs input tokens for its size, once in full and then from the prompt cache.
+
+The product adds a line about each picture that the session log does not hold, and keeps a copy of each picture in its temporary directory. Both are recorded as limitations in the package README.
+
+A program between the route and the installation has to pass picture blocks on. One that passes only text blocks fails the steps that show a picture.
+
+## Verification
+
+`tests/render.spec.ts`, `tests/continuity.spec.ts`, `tests/prompt.spec.ts`, and `tests/adapter.spec.ts` of the package cover the place of each picture, the digest, the blocks, and the failure codes. `tests/stand-in-model.e2e.ts` reads from the requests of the installed program that the stored bytes reach the model API at their place in a fresh and in a resumed query, that a picture 9,000 pixels wide and one heavier than 5 MB as base64 arrive within the limits, and that a session goes on when the API refuses a picture. The `picture` snapshot of `examples/headless-agent` runs `read_image` through the assembled `claude-code` profile and pins the reference in the session log.

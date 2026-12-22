@@ -18,7 +18,8 @@ import {
 } from '../src/continuity.ts'
 import { renderConversation } from '../src/render.ts'
 import type { ProductSessionRecord } from '../src/types.ts'
-import { BASH_TOOL, request } from './fixture.ts'
+import { BASH_TOOL, picture, request } from './fixture.ts'
+import type { Picture } from './fixture.ts'
 
 /** A conversation of `rounds` completed exchanges, newest user turn last. */
 function history(rounds: number, tail = 'next'): Message[] {
@@ -89,6 +90,22 @@ describe('conversationDigest', () => {
     expect(digest({ ...base, model: 'default', messages: history(1, 'other') })).toBe(digest(base))
   })
 
+  it('moves when a picture is replaced, and stays while the same picture is sent again', () => {
+    const digest = (shown: Picture, text = 'look'): string => {
+      const options = sessioned({
+        messages: [createUserMessage({
+          source: { kind: 'user' },
+          content: [{ type: 'text', text }, { type: 'image', attachment: shown.ref }],
+        })],
+      })
+      return conversationDigest(options, renderConversation(options), 1)
+    }
+
+    expect(digest(picture('chart'))).toBe(digest(picture('chart')))
+    expect(digest(picture('photo'))).not.toBe(digest(picture('chart')))
+    expect(digest(picture('chart'), 'compare')).not.toBe(digest(picture('chart')))
+  })
+
   it('covers only the messages the product session holds', () => {
     const shorter = sessioned({ messages: history(1) })
     const longer = sessioned({ messages: history(2) })
@@ -126,6 +143,19 @@ describe('resumeRefusal', () => {
   it('refuses a tail carrying an assistant message the product session never wrote', () => {
     const options = sessioned({ messages: history(2) })
     expect(resumeRefusal(options, renderConversation(options), WORKSPACE, record(options, 1))).toBe('answer-missing')
+  })
+
+  it('refuses a prefix whose picture is another one under the same words', () => {
+    const shown = (attachment: Picture['ref']): Message => createUserMessage({
+      source: { kind: 'user' },
+      content: [{ type: 'text', text: 'look' }, { type: 'image', attachment }],
+    })
+    const sent = sessioned({ messages: [shown(picture('chart').ref)] })
+    const same = sessioned({ messages: [shown(picture('chart').ref), ...history(1).slice(1)] })
+    const other = sessioned({ messages: [shown(picture('photo').ref), ...history(1).slice(1)] })
+
+    expect(resumeRefusal(same, renderConversation(same), WORKSPACE, record(sent, 1))).toBeUndefined()
+    expect(resumeRefusal(other, renderConversation(other), WORKSPACE, record(sent, 1))).toBe('prefix-changed')
   })
 
   it('refuses a prefix whose content moved', () => {

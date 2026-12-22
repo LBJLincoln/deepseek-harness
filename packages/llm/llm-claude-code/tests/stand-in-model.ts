@@ -1,7 +1,8 @@
 /**
  * A local stand-in for the model API behind the installed program: it answers
  * every request with a script instead of a model, declines or overloads the
- * models it is told to, and keeps the body of each request it was sent.
+ * models it is told to, refuses pictures when told to, and keeps the body of
+ * each request it was sent.
  */
 
 import { createServer } from 'node:http'
@@ -15,6 +16,15 @@ export interface StandInScript {
   readonly callsBeforeDeclining?: string
   /** Models that answer HTTP 529, as an overloaded API does. */
   readonly overloaded?: readonly string[]
+  /** Answer HTTP 400 to a request that holds a picture, as the API does for one beyond its limits. */
+  readonly refusesPictures?: boolean
+}
+
+/** One content block of a request, as far as the tests read it. */
+export interface StandInBlock {
+  readonly type: string
+  readonly text?: string
+  readonly source?: { readonly type: string; readonly media_type: string; readonly data: string }
 }
 
 /** One request the stand-in was sent. */
@@ -23,6 +33,8 @@ interface StandInRequest {
   readonly model: string
   /** The complete request body, as text. */
   readonly body: string
+  /** The blocks of the request's user messages, in order; a message that is one string is one text block. */
+  readonly shown: readonly StandInBlock[]
 }
 
 /** A running stand-in. */
@@ -33,6 +45,18 @@ export interface StandInModel {
   readonly requests: readonly StandInRequest[]
   /** Stop listening and drop open connections. */
   close(): Promise<void>
+}
+
+/** One message of a request body. */
+interface StandInMessage {
+  readonly role: string
+  readonly content: string | readonly StandInBlock[]
+}
+
+/** What a request shows the model: the blocks of its user messages. */
+function shownBlocks(messages: readonly StandInMessage[]): StandInBlock[] {
+  return messages.filter(message => message.role === 'user').flatMap(message =>
+    typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : [...message.content])
 }
 
 /** One server-sent event, whose `type` is also its event name. */
@@ -87,7 +111,7 @@ function answerEvents(script: StandInScript, model: string, number: number): rea
 
 /**
  * Start a stand-in on a free local port.
- * @param script - which models decline, after which output, and which are overloaded.
+ * @param script - which models decline, after which output, which are overloaded, and whether pictures are refused.
  * @returns the running stand-in.
  */
 export async function startStandInModel(script: StandInScript = {}): Promise<StandInModel> {
@@ -102,10 +126,21 @@ export async function startStandInModel(script: StandInScript = {}): Promise<Sta
         response.writeHead(200, json).end('{"input_tokens":1}')
         return
       }
-      const { model } = JSON.parse(body) as { model: string }
-      requests.push({ model, body })
+      const { model, messages } = JSON.parse(body) as { model: string; messages: readonly StandInMessage[] }
+      const shown = shownBlocks(messages)
+      requests.push({ model, body, shown })
       if (script.overloaded?.includes(model) === true) {
         response.writeHead(529, json).end('{"type":"error","error":{"type":"overloaded_error","message":"stand-in"}}')
+        return
+      }
+      if (script.refusesPictures === true && shown.some(block => block.type === 'image')) {
+        response.writeHead(400, json).end(JSON.stringify({
+          type: 'error',
+          error: {
+            type: 'invalid_request_error',
+            message: 'messages.0.content.1.image.source.base64.data: At least one of the image dimensions exceed max allowed size: 8000 pixels',
+          },
+        }))
         return
       }
       response.writeHead(200, { 'content-type': 'text/event-stream' })
