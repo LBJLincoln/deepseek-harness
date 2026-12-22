@@ -17,16 +17,17 @@
 <link rel="stylesheet" href="assets/style.css">
 <script type="module" src="assets/app.js"></script>
 </head>
-<body>
+<body data-mood="wait">
 <a class="skip" href="#talk">Skip to the conversation</a>
 
 <header class="top">
   <a class="mark" href="#top" id="top">Daliesk</a>
+  <p class="motto">One person and many AI agents</p>
   <nav aria-label="Page">
     <a href="#results">Results</a>
     <a href="#company">The company</a>
   </nav>
-  <p class="pulse" id="pulse"><i></i><span id="pulse-text">Connecting</span></p>
+  <p class="pulse" id="pulse"><i></i><span><span id="pulse-text">Connecting</span><span id="pulse-age"></span></span></p>
 </header>
 
 <main>
@@ -38,24 +39,27 @@
 
   <noscript><p class="empty">This page needs JavaScript to show the live work.</p></noscript>
 
-  <div id="live" hidden>
+  <!-- Until the feed answers, the row of goals and the empty tray keep the place of the work. -->
+  <div id="live" class="waiting">
     <div class="goals" id="goals" role="tablist" aria-label="Goals"></div>
 
     <div class="table" id="table" role="tabpanel">
       <section class="desk" aria-label="The work" id="desk">
         <p class="line" id="line"></p>
+        <p class="tally" id="tally" hidden></p>
         <div class="stage" id="stage">
-          <div class="view" id="view" role="img" tabindex="0"></div>
-          <div class="seats a" id="seats-a"></div>
+          <p class="label" id="label"></p>
+          <div class="view" id="view" role="img" tabindex="0" aria-label="An empty tray. The work appears here as soon as the feed answers."></div>
           <div class="tray" id="tray"><p class="tag" id="tag" hidden></p></div>
-          <div class="seats b" id="seats-b"></div>
+          <div class="crew" id="crew"><div class="seats a" id="seats-a"></div><div class="seats b" id="seats-b"></div></div>
         </div>
         <div class="voice" id="voice" hidden></div>
-        <div class="under" id="under">
-          <p class="plate" id="plate"></p>
-          <div class="scale" id="scale" aria-hidden="true"></div>
+        <div class="key" id="key" hidden>
+          <p id="plate"></p>
+          <div class="scale" id="scale" role="img" aria-label="Colours of the squares, from 45 degrees left over straight to 45 degrees right"></div>
         </div>
-        <figure class="score" id="score"></figure>
+        <figure class="score" id="score" hidden></figure>
+        <div class="case" id="case" hidden></div>
       </section>
 
       <section class="talk" id="talk" aria-labelledby="talk-title" tabindex="-1">
@@ -74,25 +78,25 @@
       </section>
     </div>
 
-    <section class="about-goal" aria-labelledby="goal-title">
+    <section class="about-goal" id="about-goal" aria-labelledby="goal-title" hidden>
       <h2 id="goal-title"></h2>
       <dl id="facts"></dl>
     </section>
   </div>
 
-  <section class="results" id="results" aria-labelledby="results-title">
+  <section class="results" id="results" aria-labelledby="results-title" tabindex="-1" hidden>
     <header>
       <h2 id="results-title">Sealed results</h2>
-      <p>A result counts only after a separate program has checked it. We publish its fingerprint first and the file later, so anyone can confirm that the file is the one we had.</p>
+      <p>A result counts only after a separate program has checked it. We publish its fingerprint now and the file when the human releases it. Then anyone can confirm that the file is the one we had.</p>
     </header>
     <div id="sealed"><p class="empty">The results appear here as soon as the feed answers.</p></div>
   </section>
 
-  <section class="company" id="company" aria-labelledby="company-title">
+  <section class="company" id="company" aria-labelledby="company-title" tabindex="-1" hidden>
     <h2 id="company-title">One person and many agents.</h2>
     <div>
       <p>A goal goes in. A proven result comes out. There are no departments and no managers, only goals, each with one score that nobody inside can change.</p>
-      <p>People choose what is worth doing and answer for it. Agents bring scale: they work all day and all night, tell each other what failed, and begin again. Once a result is released, any stranger can check it.</p>
+      <p>The human chooses what is worth doing and answers for it. The agents bring scale: they work in shifts, tell each other what failed, and begin again. Any stranger can check a released result.</p>
       <p id="money">Every dollar we win goes back into the work.</p>
     </div>
   </section>
