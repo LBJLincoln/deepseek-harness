@@ -14,6 +14,7 @@ import type {
   ResolvedConfig,
   ResolvedRetention,
   ResolvedTargetPolicy,
+  SummaryInput,
 } from './types.ts'
 
 /** Default request-pressure fraction for every routed model. */
@@ -22,9 +23,19 @@ const DEFAULT_THRESHOLD_RATIO = 0.8
 /** Default verbatim-tail fraction for every routed model. */
 const DEFAULT_RETAIN_RATIO = 0.16
 
+/** Selectable contents of a summary request. */
+export const SUMMARY_INPUTS: readonly SummaryInput[] = Object.freeze(['span', 'conversation'])
+
+/**
+ * Default room for the user's own messages in a checkpoint, about four times
+ * the longest task message of the recorded sessions this policy was chosen on.
+ */
+const DEFAULT_USER_MESSAGE_CHARS = 40_000
+
 /** Fields shared by top-level defaults and exact-target overrides. */
 const POLICY_CONFIG_KEYS = [
   'thresholdRatio',
+  'thresholdTokens',
   'retainRatio',
   'retainTokens',
   'summarizationProvider',
@@ -32,6 +43,9 @@ const POLICY_CONFIG_KEYS = [
   'maxTokens',
   'compactionRetries',
   'maxOverflowRetries',
+  'pruneUnderPressure',
+  'summaryInput',
+  'userMessageChars',
 ] as const
 
 /** Complete public top-level configuration key set. */
@@ -85,12 +99,16 @@ export function resolveConfig(config: BasicCompactionConfig = {}): ResolvedConfi
 
   return deepFreeze({
     thresholdRatio,
+    ...config.thresholdTokens === undefined ? {} : { thresholdTokens: config.thresholdTokens },
     ...retention,
     summarizationProvider: config.summarizationProvider ?? '',
     summarizationModel: config.summarizationModel ?? '',
     maxTokens: config.maxTokens ?? 8192,
     compactionRetries: config.compactionRetries ?? 1,
     maxOverflowRetries: config.maxOverflowRetries ?? 1,
+    pruneUnderPressure: config.pruneUnderPressure ?? true,
+    summaryInput: config.summaryInput ?? 'span',
+    userMessageChars: config.userMessageChars ?? DEFAULT_USER_MESSAGE_CHARS,
     modelPolicies,
     auto: config.auto ?? true,
   })
@@ -112,15 +130,20 @@ export function resolveTargetPolicy(
   const inheritedRetention: ResolvedRetention = config.retainTokens === undefined
     ? { retainRatio: config.retainRatio }
     : { retainTokens: config.retainTokens }
+  const thresholdTokens = override?.thresholdTokens ?? config.thresholdTokens
   return deepFreeze({
     target: { provider: target.provider, model: target.model },
     thresholdRatio: override?.thresholdRatio ?? config.thresholdRatio,
+    ...thresholdTokens === undefined ? {} : { thresholdTokens },
     ...resolveRetention(override ?? {}, inheritedRetention),
     summarizationProvider: override?.summarizationProvider ?? config.summarizationProvider,
     summarizationModel: override?.summarizationModel ?? config.summarizationModel,
     maxTokens: override?.maxTokens ?? config.maxTokens,
     compactionRetries: override?.compactionRetries ?? config.compactionRetries,
     maxOverflowRetries: override?.maxOverflowRetries ?? config.maxOverflowRetries,
+    pruneUnderPressure: override?.pruneUnderPressure ?? config.pruneUnderPressure,
+    summaryInput: override?.summaryInput ?? config.summaryInput,
+    userMessageChars: override?.userMessageChars ?? config.userMessageChars,
   })
 }
 
@@ -141,7 +164,10 @@ export function resolveCompactSpec(
       `BasicCompactionConfig: contextWindow (${contextWindow}) must be a positive integer`,
     )
   }
-  const thresholdTokens = Math.floor(contextWindow * policy.thresholdRatio)
+  const thresholdTokens = Math.min(
+    policy.thresholdTokens ?? Number.POSITIVE_INFINITY,
+    Math.floor(contextWindow * policy.thresholdRatio),
+  )
   const retainTokens = policy.retainTokens === undefined
     ? Math.floor(contextWindow * policy.retainRatio)
     : policy.retainTokens
@@ -163,6 +189,9 @@ export function resolveCompactSpec(
     maxTokens: policy.maxTokens,
     compactionRetries: policy.compactionRetries,
     maxOverflowRetries: policy.maxOverflowRetries,
+    pruneUnderPressure: policy.pruneUnderPressure,
+    summaryInput: policy.summaryInput,
+    userMessageChars: policy.userMessageChars,
   })
 }
 
@@ -234,7 +263,9 @@ function validatePolicy(
   const maxTokens = config.maxTokens
   const compactionRetries = config.compactionRetries
   const maxOverflowRetries = config.maxOverflowRetries
+  const { thresholdTokens, pruneUnderPressure, summaryInput, userMessageChars } = config
   if (thresholdRatio !== undefined) assertRatio(`${name}.thresholdRatio`, thresholdRatio)
+  if (thresholdTokens !== undefined) assertPositiveInteger(`${name}.thresholdTokens`, thresholdTokens)
   if (retainRatio !== undefined) assertRatio(`${name}.retainRatio`, retainRatio)
   if (retainTokens !== undefined) assertNonNegativeInteger(`${name}.retainTokens`, retainTokens)
   if (retainRatio !== undefined && retainTokens !== undefined) {
@@ -246,6 +277,15 @@ function validatePolicy(
   }
   if (maxOverflowRetries !== undefined) {
     assertNonNegativeInteger(`${name}.maxOverflowRetries`, maxOverflowRetries)
+  }
+  if (pruneUnderPressure !== undefined && typeof pruneUnderPressure !== 'boolean') {
+    throw new Error(`${name}.pruneUnderPressure must be a boolean`)
+  }
+  if (summaryInput !== undefined && !SUMMARY_INPUTS.some(input => input === summaryInput)) {
+    throw new Error(`${name}.summaryInput must be one of ${SUMMARY_INPUTS.join(', ')}`)
+  }
+  if (userMessageChars !== undefined) {
+    assertNonNegativeInteger(`${name}.userMessageChars`, userMessageChars)
   }
 
   validateSummarizationPair(config, name)

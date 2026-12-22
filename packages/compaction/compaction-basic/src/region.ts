@@ -23,6 +23,8 @@ import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { frameSummary } from './summarizer.ts'
 import type { SummarizationInput, SummaryResult } from './summarizer.ts'
+import type { SummaryInput } from './types.ts'
+import { fitUserWords, frameUserWords, replacedUserTexts } from './user-words.ts'
 
 interface RegionDependencies {
   readonly meter: TokenMeter
@@ -55,6 +57,10 @@ interface CompactionTransactionOptions {
   readonly owner: 'current-turn' | null
   /** Surface relationship that must survive asynchronous summarization. */
   readonly stability: 'whole-surface' | 'selected-span'
+  /** Messages the summary request shows the model. */
+  readonly summaryInput: SummaryInput
+  /** Characters of the replaced user messages the checkpoint keeps word for word. */
+  readonly userMessageChars: number
   /** Optional durability checkpoint after a successfully closed bracket. */
   readonly flush?: () => Promise<void>
   /** Manual command that initiated this transaction, when present. */
@@ -145,7 +151,7 @@ export function selectCompactableRange(
  * @param start - inclusive first surface-node seq.
  * @param end - inclusive last surface-node seq.
  * @param agent - agent used by the summarizer.
- * @param options - bracket owner, stability rule, and optional durability checkpoint.
+ * @param options - bracket owner, stability rule, checkpoint content, and optional durability checkpoint.
  * @param signal - optional summarization cancellation signal.
  * @returns the successful durable compaction result.
  */
@@ -198,13 +204,13 @@ export async function compactSurfaceRegion(
   let stage: TransactionFailure['stage'] = 'summary'
 
   try {
-    const prepared = prepareCompaction(dependencies, session, selection)
+    const prepared = prepareCompaction(dependencies, session, selection, options.summaryInput)
     const summarized = await summarizeCompaction(
       dependencies,
       prepared,
       agent,
       compactionId,
-      options.sourceCommandId,
+      options,
       signal,
     )
     if (options.owner === null) signal?.throwIfAborted()
@@ -340,6 +346,7 @@ function prepareCompaction(
   dependencies: RegionDependencies,
   session: Session,
   selection: SurfaceSelection,
+  summaryInput: SummaryInput,
 ): PreparedCompaction {
   const measurement = dependencies.meter.measure(session)
   const selectedNodes = measurement.nodes.slice(selection.startIdx, selection.endIdx + 1)
@@ -352,24 +359,41 @@ function prepareCompaction(
     measurement,
     selectedNodes,
     shadowedTokenCount: selectedNodes.reduce((total, node) => total + node.tokens, 0),
-    input: buildSummarizationInput(session, selection.shadowedSeqs),
+    input: buildSummarizationInput(
+      session,
+      summaryInput === 'conversation' ? session.surface.nodes : selection.shadowedSeqs,
+    ),
   }
 }
 
-/** Run the summarizer and frame its replacement checkpoint. */
+/**
+ * Run the summarizer and frame its replacement checkpoint. The user's own
+ * messages go into it word for word, up to one character for each token of the
+ * replaced span, a quarter of it under the meter's density, so that a cut
+ * stays deep in a conversation that is mostly the user's. Where even that makes
+ * the checkpoint as long as the span, the summary alone speaks for them.
+ */
 async function summarizeCompaction(
   dependencies: RegionDependencies,
   prepared: PreparedCompaction,
   agent: Agent,
   compactionId: CompactionResult['compactionId'],
-  sourceCommandId: CommandId | undefined,
+  options: Pick<CompactionTransactionOptions, 'sourceCommandId' | 'userMessageChars'>,
   signal?: AbortSignal,
 ): Promise<SummarizedCompaction> {
+  const userWords = frameUserWords(fitUserWords(
+    replacedUserTexts(agent.session, prepared.shadowedSeqs),
+    Math.min(options.userMessageChars, prepared.shadowedTokenCount),
+  ))
   const summaryResult = await dependencies.summarize(prepared.input, agent, signal)
-  const checkpointMessage = createUserMessage({
-    content: frameSummary(summaryResult.summary),
-    source: compactCheckpointSource(compactionId, sourceCommandId),
+  const checkpoint = (words: string): UserMessage => createUserMessage({
+    content: frameSummary(summaryResult.summary, words),
+    source: compactCheckpointSource(compactionId, options.sourceCommandId),
   })
+  const complete = checkpoint(userWords)
+  const checkpointMessage = dependencies.meter.estimateMessage(complete) < prepared.shadowedTokenCount
+    ? complete
+    : checkpoint('')
   const framedSummaryTokenCount = dependencies.meter.estimateMessage(checkpointMessage)
   if (framedSummaryTokenCount >= prepared.shadowedTokenCount) {
     throw new Error(
@@ -486,30 +510,30 @@ function completeCompaction(
 }
 
 /**
- * Reconstruct the last routed request's cacheable prefix for the shadowed
- * region: its system prompt and tool schemas, then the region's own derived
- * messages in surface order. The summarizer appends only the compaction
- * instruction after this, so the call is a genuine prefix of the conversation
- * and reuses the provider's KV cache.
+ * Reconstruct the last routed request's cacheable prefix for the summary
+ * request: its system prompt and tool schemas, then the derived messages of
+ * the given surface nodes. The summarizer appends only the compaction
+ * instruction after this, so the call is a genuine prefix of the conversation,
+ * or continues all of it, and reuses the provider's KV cache.
  * @param session - session supplying the request header and per-node projection.
- * @param shadowedSeqs - the surface-node seqs, in order, being compacted.
+ * @param seqs - the surface-node seqs, in order, the model is shown.
  * @returns the replayed conversation prefix to condense.
  */
 function buildSummarizationInput(
   session: Session,
-  shadowedSeqs: readonly number[],
+  seqs: readonly number[],
 ): SummarizationInput {
   const header = session.requestHeader()
   const events = session.events
-  const regionMessages = shadowedSeqs
-    // shadowedSeqs are current surface seqs, so each is a valid log index.
+  const messages = seqs
+    // These are current surface seqs, so each is a valid log index.
     // oxlint-disable-next-line typescript/no-non-null-assertion
     .map(seq => session.deriveEventMessage(events[seq]!))
     .filter((message): message is Message => message !== null)
   return {
     ...header?.system === undefined ? {} : { system: header.system },
     ...header?.tools === undefined ? {} : { tools: header.tools },
-    messages: regionMessages,
+    messages,
   }
 }
 

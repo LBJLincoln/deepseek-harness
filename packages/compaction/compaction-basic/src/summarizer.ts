@@ -80,7 +80,10 @@ export interface SummarizationInput {
   readonly system?: string
   /** The conversation's tool schemas, reused for prefix-cache alignment; absent when the request carried none. */
   readonly tools?: readonly ToolSchema[]
-  /** The shadowed region, in surface order, that precedes the compaction instruction. */
+  /**
+   * The messages, in surface order, that precede the compaction instruction:
+   * the shadowed region, or the whole surface under `summaryInput: conversation`.
+   */
   readonly messages: readonly Message[]
 }
 
@@ -184,11 +187,13 @@ export async function summarizeWithLlm(
 /**
  * Wrap raw summary blocks in the durable checkpoint framing.
  * @param summary - safe text-only model output.
+ * @param userWords - section with the user's own messages, set before the summary; empty for none.
  * @returns content for the synthesized replacement user message.
  */
-export function frameSummary(summary: readonly ContentBlock[]): ContentBlock[] {
+export function frameSummary(summary: readonly ContentBlock[], userWords = ''): ContentBlock[] {
+  const opening = [CHECKPOINT_PREAMBLE, userWords, SUMMARY_OPEN_TAG].filter(part => part.length > 0)
   return [
-    { type: 'text', text: `${CHECKPOINT_PREAMBLE}\n\n${SUMMARY_OPEN_TAG}` },
+    { type: 'text', text: opening.join('\n\n') },
     ...summary,
     { type: 'text', text: SUMMARY_CLOSE_TAG },
   ]

@@ -296,6 +296,9 @@ describe('compact configuration and defaults', () => {
       maxTokens: 8192,
       compactionRetries: 1,
       maxOverflowRetries: 1,
+      pruneUnderPressure: true,
+      summaryInput: 'span',
+      userMessageChars: 40_000,
       modelPolicies: [],
       auto: true,
     })
@@ -375,6 +378,36 @@ describe('compact configuration and defaults', () => {
     })
   })
 
+  it('compacts at an absolute number of tokens, with the ratio of the window as its upper limit', () => {
+    const config = resolveConfig({
+      thresholdTokens: 400,
+      retainTokens: 20,
+      modelPolicies: [
+        { provider: 'cheap-until-90', model: MODEL, thresholdTokens: 90 },
+        { provider: 'ratio-only-lower', model: MODEL, thresholdRatio: 0.1 },
+      ],
+    })
+    const threshold = (provider: string, window: number): number =>
+      resolveCompactSpec(resolveTargetPolicy(config, { provider, model: MODEL }), window).thresholdTokens
+
+    expect(threshold('any', 1_000)).toBe(400)
+    expect(threshold('any', 300)).toBe(240)
+    expect(threshold('cheap-until-90', 1_000)).toBe(90)
+    expect(threshold('ratio-only-lower', 1_000)).toBe(100)
+  })
+
+  it('merges what a checkpoint keeps and how it is made per exact target', () => {
+    const config = resolveConfig({
+      pruneUnderPressure: false,
+      summaryInput: 'conversation',
+      modelPolicies: [{ provider: 'other', model: MODEL, pruneUnderPressure: true, summaryInput: 'span', userMessageChars: 0 }],
+    })
+    expect(resolveCompactSpec(resolveTargetPolicy(config, { provider: MODEL, model: MODEL }), 1_000))
+      .toMatchObject({ pruneUnderPressure: false, summaryInput: 'conversation', userMessageChars: 40_000 })
+    expect(resolveCompactSpec(resolveTargetPolicy(config, { provider: 'other', model: MODEL }), 1_000))
+      .toMatchObject({ pruneUnderPressure: true, summaryInput: 'span', userMessageChars: 0 })
+  })
+
   it('inherits, clears, and replaces the summarization target as a pair', () => {
     const config = resolveConfig({
       summarizationProvider: 'default-provider',
@@ -415,6 +448,10 @@ describe('compact configuration and defaults', () => {
       [{ maxTokens: 0 }, /maxTokens/],
       [{ compactionRetries: -1 }, /compactionRetries/],
       [{ maxOverflowRetries: -1 }, /maxOverflowRetries/],
+      [{ thresholdTokens: 0 }, /thresholdTokens \(0\) must be a positive integer/],
+      [{ pruneUnderPressure: 'no' }, /pruneUnderPressure must be a boolean/],
+      [{ summaryInput: 'all' }, /summaryInput must be one of span, conversation/],
+      [{ userMessageChars: -1 }, /userMessageChars \(-1\) must be a non-negative integer/],
       [{ auto: 'yes' }, /auto must be a boolean/],
       [{ summarizationProvider: 1 }, /summarizationProvider must be a string/],
       [{ summarizationModel: 1 }, /summarizationModel must be a string/],
@@ -621,6 +658,7 @@ describe('pressure measurement and retention', () => {
       auto: false,
       thresholdRatio: 0.9,
       retainTokens: 50,
+      userMessageChars: 0,
     })
     const session = conversation(2, 'x'.repeat(600))
     expect(await compactIfNeeded(compact, session)).toBeNull()
@@ -810,6 +848,7 @@ describe('optional model-free tool-result pruning', () => {
       auto: false,
       thresholdRatio: 0.5,
       retainTokens: 50,
+      userMessageChars: 0,
     })
     const session = toolConversation()
 
@@ -819,12 +858,34 @@ describe('optional model-free tool-result pruning', () => {
     expect(summarizedText(compact.calls[0]!.input)).not.toContain('result 1 '.repeat(300))
   })
 
+  it('summarizes at once under a policy that does not prune under pressure, and still prunes to recover from an overflow', async () => {
+    const ctx = createContext(2_000)
+    const pruneSession = vi.spyOn(new ToolResultPruner(ctx, pruneConfig), 'pruneSession')
+    const compact = new TestCompactionEngine(ctx, {
+      auto: false,
+      thresholdRatio: 0.5,
+      retainTokens: 50,
+      userMessageChars: 0,
+      pruneUnderPressure: false,
+    })
+    const session = oversizedToolResult(3_000, true)
+
+    expect(await compactIfNeeded(compact, session)).not.toBeNull()
+    expect(pruneSession).not.toHaveBeenCalled()
+    expect(session.events.some(event => event.type === 'compaction/prune')).toBe(false)
+
+    compact.summary = [{ type: 'text', text: 's' }]
+    expect(await compactIfNeeded(compact, toolConversation(), 'context-overflow')).not.toBeNull()
+    expect(pruneSession).toHaveBeenCalledOnce()
+  })
+
   it('retains the original compaction-basic behavior without the optional plugin', async () => {
     const ctx = createContext(2_000)
     const compact = new TestCompactionEngine(ctx, {
       auto: false,
       thresholdRatio: 0.5,
       retainTokens: 50,
+      userMessageChars: 0,
     })
     const session = oversizedToolResult(3_000, true)
 
@@ -877,6 +938,21 @@ describe('compaction region transaction', () => {
 
     const replay = Session.create(SessionId('replay'), [...session.events])
     expect(replay.deriveMessages()).toEqual(session.deriveMessages())
+  })
+
+  it('shows the summarizer the whole conversation when the policy asks for it, except after an overflow', async () => {
+    const texts = async (trigger: 'pressure' | 'context-overflow', summaryInput: 'span' | 'conversation'): Promise<string> => {
+      const compact = service({ auto: false, thresholdRatio: 0.5, retainTokens: 50, summaryInput })
+      const session = conversation(4)
+      const result = await compactIfNeeded(compact, session, trigger)
+      // What the checkpoint replaces does not depend on what the request shows.
+      expect(result?.shadowedSeqs).not.toContain(session.surface.nodes.at(-1))
+      return summarizedText(compact.calls[0]!.input)
+    }
+
+    expect(await texts('pressure', 'span')).not.toContain('fixture assistant 4')
+    expect(await texts('pressure', 'conversation')).toContain('fixture assistant 4')
+    expect(await texts('context-overflow', 'conversation')).not.toContain('fixture assistant 4')
   })
 
   it('replays the latest routed header so the summarizer reuses the cache', async () => {

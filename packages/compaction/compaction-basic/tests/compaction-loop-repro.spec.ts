@@ -349,7 +349,9 @@ describe('context-overflow recovery across the real loop and compaction-basic', 
         expect(JSON.stringify(adapter.conversationRequests[0]!.messages)).toContain('OLD HISTORY SENTINEL')
         const retry = JSON.stringify(adapter.conversationRequests[1]!.messages)
         expect(retry).toContain('RECOVERY CHECKPOINT')
-        expect(retry).not.toContain('OLD HISTORY SENTINEL')
+        // The checkpoint keeps the user's words; what the assistant said to them is in the summary alone.
+        expect(retry).toContain('OLD HISTORY SENTINEL')
+        expect(retry).not.toContain('historical response 1')
 
         const events = [...agent.session.events]
         const stepStart = events.find(event =>

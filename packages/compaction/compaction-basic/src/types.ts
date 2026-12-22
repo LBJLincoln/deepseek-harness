@@ -10,6 +10,13 @@ import type { LlmCallConfig } from '@deepseek-ai/dsh-llm'
 export interface CompactionPolicyConfig {
   /** Compact at this fraction of the model's context window. Defaults to `0.8`. */
   thresholdRatio?: number
+  /**
+   * Compact at this many tokens already, whatever the window would still hold.
+   * Where a conversation is cut is a choice about cost and quality; the window
+   * is a property of the model, and `thresholdRatio` of it stays the upper
+   * limit. Absent, the ratio alone decides.
+   */
+  thresholdTokens?: number
   /** Recent context retained as a fraction of the model's window. Defaults to `0.16`. */
   retainRatio?: number
   /** Absolute recent-context budget; mutually exclusive with `retainRatio`. */
@@ -24,7 +31,30 @@ export interface CompactionPolicyConfig {
   compactionRetries?: number
   /** Maximum retries after canonical context overflow; `0` disables recovery. Defaults to `1`. */
   maxOverflowRetries?: number
+  /**
+   * Whether the tool-result pruner runs before a compaction under pressure.
+   * Defaults to `true`. `false` summarizes at once, for a provider that has to
+   * store the whole remaining conversation again after any change of it.
+   * Overflow recovery prunes in both cases.
+   */
+  pruneUnderPressure?: boolean
+  /**
+   * What the summary request shows the model: the replaced `span` alone (the
+   * default), or the whole `conversation`, retained tail included, for a
+   * provider that reads a conversation from its cache only when the request
+   * continues all of it. Overflow recovery always shows the span.
+   */
+  summaryInput?: SummaryInput
+  /**
+   * Characters of the user's own messages a checkpoint keeps word for word
+   * beside its summary, never more than one for each token it replaces.
+   * Defaults to `40000`; `0` leaves them to the summary.
+   */
+  userMessageChars?: number
 }
+
+/** Messages a summary request carries before its instruction. */
+export type SummaryInput = 'span' | 'conversation'
 
 /** Exact provider/model override merged over the default compaction policy. */
 export interface ModelCompactPolicyConfig extends CompactionPolicyConfig {
@@ -50,11 +80,15 @@ export type ResolvedRetention =
 /** Validated policy fields shared before and after exact-target matching. */
 interface ResolvedPolicyFields {
   readonly thresholdRatio: number
+  readonly thresholdTokens?: number
   readonly summarizationProvider: string
   readonly summarizationModel: string
   readonly maxTokens: number
   readonly compactionRetries: number
   readonly maxOverflowRetries: number
+  readonly pruneUnderPressure: boolean
+  readonly summaryInput: SummaryInput
+  readonly userMessageChars: number
 }
 
 /** Validated immutable config whose target-specific defaults remain unresolved. */

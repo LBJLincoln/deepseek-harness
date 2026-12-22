@@ -20,6 +20,7 @@ import {
   resolveCompactSpec,
   resolveConfig,
   resolveTargetPolicy,
+  SUMMARY_INPUTS,
   TargetPressureConfigError,
 } from './config.ts'
 import {
@@ -33,6 +34,8 @@ import type {
   BasicCompactionConfig,
   ModelCompactPolicyConfig,
   ResolvedConfig,
+  ResolvedTargetPolicy,
+  SummaryInput,
 } from './types.ts'
 
 export type {
@@ -43,6 +46,7 @@ export type {
   ResolvedConfig,
   ResolvedRetention,
   ResolvedTargetPolicy,
+  SummaryInput,
 } from './types.ts'
 
 /** The region transaction's view of this service's dynamically dispatched summarizer. */
@@ -71,6 +75,7 @@ function conversationTarget(
 }
 
 const thresholdRatioSchema = z.number()
+const thresholdTokensSchema = z.number().step(1).min(1)
 const retainRatioSchema = z.number()
 const retainTokensSchema = z.number().step(1).min(0)
 const summarizationProviderSchema = z.string()
@@ -78,11 +83,15 @@ const summarizationModelSchema = z.string()
 const maxTokensSchema = z.number().step(1).min(1)
 const compactionRetriesSchema = z.number().step(1).min(0)
 const maxOverflowRetriesSchema = z.number().step(1).min(0)
+const pruneUnderPressureSchema = z.boolean()
+const summaryInputSchema: z<SummaryInput> = z.union([...SUMMARY_INPUTS])
+const userMessageCharsSchema = z.number().step(1).min(0)
 
 const modelPolicy: z<ModelCompactPolicyConfig> = z.object({
   provider: z.string().required(),
   model: z.string().required(),
   thresholdRatio: thresholdRatioSchema,
+  thresholdTokens: thresholdTokensSchema,
   retainRatio: retainRatioSchema,
   retainTokens: retainTokensSchema,
   summarizationProvider: summarizationProviderSchema,
@@ -90,6 +99,9 @@ const modelPolicy: z<ModelCompactPolicyConfig> = z.object({
   maxTokens: maxTokensSchema,
   compactionRetries: compactionRetriesSchema,
   maxOverflowRetries: maxOverflowRetriesSchema,
+  pruneUnderPressure: pruneUnderPressureSchema,
+  summaryInput: summaryInputSchema,
+  userMessageChars: userMessageCharsSchema,
 })
 
 /**
@@ -105,6 +117,7 @@ export class BasicCompactionEngine extends CompactionEngine {
 
   static Config: z<BasicCompactionConfig> = z.object({
     thresholdRatio: thresholdRatioSchema,
+    thresholdTokens: thresholdTokensSchema,
     retainRatio: retainRatioSchema,
     retainTokens: retainTokensSchema,
     summarizationProvider: summarizationProviderSchema,
@@ -112,6 +125,9 @@ export class BasicCompactionEngine extends CompactionEngine {
     maxTokens: maxTokensSchema,
     compactionRetries: compactionRetriesSchema,
     maxOverflowRetries: maxOverflowRetriesSchema,
+    pruneUnderPressure: pruneUnderPressureSchema,
+    summaryInput: summaryInputSchema,
+    userMessageChars: userMessageCharsSchema,
     modelPolicies: z.array(modelPolicy),
     auto: z.boolean(),
   })
@@ -238,11 +254,7 @@ export class BasicCompactionEngine extends CompactionEngine {
     agent: Agent,
     signal?: AbortSignal,
   ): Promise<SummaryResult> {
-    const target = conversationTarget(agent)
-    const config = target === undefined
-      ? this.config
-      : resolveTargetPolicy(this.config, target)
-    return summarizeWithLlm(this.ctx, config, input, agent, signal)
+    return summarizeWithLlm(this.ctx, this.conversationPolicy(agent), input, agent, signal)
   }
 
   /**
@@ -287,7 +299,9 @@ export class BasicCompactionEngine extends CompactionEngine {
       }
       const range = selectCompactableRange(agent.session, measurement, 0)
       if (range === null) return null
-      return this.compactRegion(range.start, range.end, agent, signal)
+      // The provider just refused the whole conversation for its length, so
+      // the summary request must not carry all of it again.
+      return this.compactSpan(range.start, range.end, agent, 'span', signal)
     }
 
     const context = (await this.ctx.llm.resolveModelInfo(target.provider, target.model, signal)).context
@@ -303,9 +317,10 @@ export class BasicCompactionEngine extends CompactionEngine {
     const spec = resolveCompactSpec(policy, context.contextWindow)
     if (measurement.totalTokens < spec.thresholdTokens) return null
 
-    // Once pressure qualifies, land the model-free pass before choosing a
-    // summary range, then remeasure through the singleton replay fold.
-    if (prune !== undefined) {
+    // Once pressure qualifies, land the model-free pass, where the policy has
+    // one, before choosing a summary range, then remeasure through the
+    // singleton replay fold.
+    if (prune !== undefined && spec.pruneUnderPressure) {
       prune.pruneSession(agent.session)
       measurement = meter.measure(agent.session)
     }
@@ -346,15 +361,37 @@ export class BasicCompactionEngine extends CompactionEngine {
     agent: Agent,
     signal?: AbortSignal,
   ): Promise<CompactionResult> {
+    return this.compactSpan(start, end, agent, this.conversationPolicy(agent).summaryInput, signal)
+  }
+
+  /** Run the open turn's transaction with an explicit content for its summary request. */
+  private compactSpan(
+    start: number,
+    end: number,
+    agent: Agent,
+    summaryInput: SummaryInput,
+    signal: AbortSignal | undefined,
+  ): Promise<CompactionResult> {
     return compactSurfaceRegion(
       this.regionDependencies(),
       agent.session,
       start,
       end,
       agent,
-      { owner: 'current-turn', stability: 'whole-surface' },
+      {
+        owner: 'current-turn',
+        stability: 'whole-surface',
+        summaryInput,
+        userMessageChars: this.conversationPolicy(agent).userMessageChars,
+      },
       signal,
     )
+  }
+
+  /** The policy of the agent's conversation target, or the service defaults while it has none. */
+  private conversationPolicy(agent: Agent): ResolvedConfig | ResolvedTargetPolicy {
+    const target = conversationTarget(agent)
+    return target === undefined ? this.config : resolveTargetPolicy(this.config, target)
   }
 
   /**
@@ -382,6 +419,7 @@ export class BasicCompactionEngine extends CompactionEngine {
             0,
           )
           if (range === null) return null
+          const { summaryInput, userMessageChars } = this.conversationPolicy(agent)
           return await compactSurfaceRegion(
             this.regionDependencies(),
             agent.session,
@@ -391,6 +429,8 @@ export class BasicCompactionEngine extends CompactionEngine {
             {
               owner: null,
               stability: 'selected-span',
+              summaryInput,
+              userMessageChars,
               ...sourceCommandId === undefined ? {} : { sourceCommandId },
               flush: async () => {
                 await this.ctx.sessions.flush(agent.session)
