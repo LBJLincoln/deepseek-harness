@@ -511,7 +511,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ConversationNode',
-    declaration: 'export type ConversationNode = UserMessageNode | AssistantMessageNode | SteeringMessageNode | ContextMessageNode | ModelRetryNode | TurnErrorNode | TurnMaxTokensNode | ToolResultNode | CommandNode | CompactionSummaryNode | UnknownSurfaceNode;',
+    declaration: 'export type ConversationNode = UserMessageNode | AssistantMessageNode | SteeringMessageNode | ContextMessageNode | ModelRetryNode | TurnErrorNode | TurnMaxTokensNode | ModelSwitchNode | ToolResultNode | CommandNode | CompactionSummaryNode | UnknownSurfaceNode;',
   },
   {
     name: 'ConversationSnapshot',
@@ -620,6 +620,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ModelRetryNode',
     declaration: 'export type ModelRetryNode = LlmRetryEventData & {\n    kind: \'model-retry\';\n    seq: number;\n    time: number;\n    retryState: \'scheduled\' | \'started\' | \'cancelled\';\n};',
+  },
+  {
+    name: 'ModelSwitchNode',
+    declaration: 'export interface ModelSwitchNode {\n    kind: \'model-switch\';\n    seq: number;\n    time: number;\n    from: string;\n    to: string;\n    reason: string;\n}',
   },
   {
     name: 'ObservableSnapshot',
