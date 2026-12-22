@@ -201,6 +201,14 @@ describe.skipIf(!installed)('the installed program against a stand-in model', ()
     expect(session.events).toEqual([])
   })
 
+  it.each(['tokens', 'bytes', 'pictures'] as const)('reports a conversation refused for its size in %s as context overflow', async (tooLarge) => {
+    const { attachments, step } = await bench({ tooLarge })
+    const chart = await attachments.saveImage({ data: png(40, 30), mediaType: 'image/png' })
+    const { answer } = await step([createUserMessage({ source: { kind: 'user' }, content: [{ type: 'image', attachment: chart }] })])
+
+    expect(answer.finish).toMatchObject({ kind: 'error', failure: { code: 'CONTEXT_WINDOW_EXCEEDED' } })
+  })
+
   it('sends paths, agents, and commands named in a message as text, and reads no file', async () => {
     const { root, model, step } = await bench()
     const signIn = join(root, 'account', '.credentials.json')

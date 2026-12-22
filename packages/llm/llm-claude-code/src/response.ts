@@ -60,6 +60,17 @@ export const REFUSAL_CODE = 'REFUSAL'
 /** Stop reason of a response the model declined to give. */
 const REFUSAL_STOP_REASON = 'refusal'
 
+/**
+ * Terminal reasons of a query whose conversation was refused for its size: by
+ * the product before it asked the model API, by the API for too many tokens, or
+ * for pictures that are too many or too heavy together and that the product
+ * found no way to send.
+ */
+const SIZE_REASONS: ReadonlySet<SDKResultMessage['terminal_reason']> = new Set(['blocking_limit', 'prompt_too_long', 'image_error'])
+
+/** HTTP status the API answers a request it refused for its size in bytes with. */
+const REQUEST_TOO_LARGE = 413
+
 /** HTTP status the API answers a request it refused for its rate with. */
 const TOO_MANY_REQUESTS = 429
 
@@ -232,6 +243,14 @@ function apiStatus(message: SDKResultMessage): Pick<LlmErrorOptions, 'status'> {
     : {}
 }
 
+/** Whether the conversation was refused for its size, so that only a shorter one can be answered. */
+function isConversationTooLarge(message: SDKResultMessage, detail: string): boolean {
+  return SIZE_REASONS.has(message.terminal_reason)
+    || apiStatus(message).status === REQUEST_TOO_LARGE
+    || PROMPT_TOO_LONG.test(detail)
+    || isContextWindowExceededError(detail)
+}
+
 /**
  * Whether a query was refused by the installation's usage limit: the CLI
  * published a rate-limit event in the `rejected` state, or the result's text
@@ -276,7 +295,9 @@ function usageLimitFailure(
  * its own in `result` — a connection, rate, or capacity failure of the request
  * it made — so that text joins the detail: the installation's usage limit is
  * `QUOTA`, carrying the delay until the stated reset; a 429 with no such
- * notice is `RATE_LIMIT`; the residue is transient. A query that ended on a
+ * notice is `RATE_LIMIT`; the residue is transient. A conversation refused for
+ * its size, in tokens, bytes, or pictures, is `CONTEXT_WINDOW_EXCEEDED`, which
+ * the harness answers by condensing the conversation. A query that ended on a
  * declined response is `REFUSAL` ahead of all of these, because its stop
  * reason states it and the text is the product's explanation to the user.
  * @param message - the product's result message.
@@ -295,9 +316,7 @@ export function resultFailure(
     .join(' ')
   const text = `llm-claude-code: the query failed: ${detail}`
   if (message.stop_reason === REFUSAL_STOP_REASON) return new LlmError(text, REFUSAL_CODE)
-  if (isContextWindowExceededError(detail) || PROMPT_TOO_LONG.test(detail)) {
-    return new LlmError(text, CONTEXT_WINDOW_EXCEEDED_CODE)
-  }
+  if (isConversationTooLarge(message, detail)) return new LlmError(text, CONTEXT_WINDOW_EXCEEDED_CODE)
   if (isUsageLimitRefusal(rateLimit, detail)) return usageLimitFailure(text, detail, rateLimit, now, apiStatus(message))
   switch (message.subtype) {
     case 'success': {

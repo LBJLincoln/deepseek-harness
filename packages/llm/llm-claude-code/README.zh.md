@@ -113,6 +113,8 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 以上是对该程序所发请求的观察，不是所固定的 SDK 的承诺。`tests/stand-in-model.e2e.ts` 针对已安装的程序，在全新查询与 resume 的查询中重复验证第一、第二和最后一条。
 
+该程序不会把整个请求控制在模型 API 对单个请求的 32 MB 上限之内。图片可能远在上下文窗口填满之前就达到这个重量：经程序重新编码的图片以 base64 计约 0.7 MB 一张，约 47 张即达到上限。这样的请求以 `CONTEXT_WINDOW_EXCEEDED` 失败，图片数量超过模型 API 所接受数量的请求与超出窗口的会话也是如此；[压缩](../../compaction/compaction-basic/README.md)通过浓缩会话来应对这三种情况。
+
 <a id="a-model-that-declines"></a>
 
 ## 模型拒绝请求时
@@ -131,7 +133,7 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 ## 错误
 
-目录未声明的模型为 `UNKNOWN_MODEL`，指名了会话存储所不持有的 harness 会话的请求为 `UNKNOWN_SESSION`，组合中没有附件存储时的图片，或嵌套在另一个工具结果之内的工具结果中的图片，为 `UNSUPPORTED_CONTENT`；存储无法读取的图片沿用存储自己的 `ATTACHMENT_*` code，对象缺失时为 `ATTACHMENT_NOT_FOUND`。以上都发生在任何查询之前。默认重试策略不会重复其中任何一种，持有先前消息的产品会话仍可 resume。主机在 subprocess 缝的 PATH 上没有 `claude` 时为 `MISSING_EXECUTABLE`。空闲到期与调用方取消分别为 `TIMEOUT` 与 `ABORTED`。回复不可用为 `MALFORMED_RESPONSE` 与 `EMPTY_RESPONSE`，查询结束却未发布结果为 `STREAM_CLOSED`。stop reason 为 `refusal` 的结果为 `REFUSAL`：模型拒绝了请求，且没有其他模型接手，无论它此前写过什么；消息中带有产品的说明，默认重试策略不会重复它。其他不携带答案的结果依据它上报的全部 code、terminal reason、stop reason 与消息分类：先经缝的共享分类器，以及按安装自己的措辞“Prompt is too long”，给出 `CONTEXT_WINDOW_EXCEEDED`，再判断安装的用量限制，然后按结果子类型给出——没有工具调用却触及轮次上限为 `MAX_TURNS`，预算上限为 `QUOTA`，结构化输出重试耗尽为 `MALFORMED_RESPONSE`，执行期间失败为 `PRODUCT_ERROR`，而产品自己标记为失败的成功结果携带的是产品自身请求的 API 失败：其 `api_error_status` 为 429 时为 `RATE_LIMIT`，否则为 `TRANSPORT`，二者都值得重试，且在产品上报了该状态时都把它作为失败的 `status` 携带。SDK 以抛出而非发布结果的方式报告的失败成为 `TRANSPORT`，其消息中带有渲染后的 cause 链；结果发布之后的抛出会被丢弃，因为结果才是该次查询对自身的交代——除非是 harness 停止了该查询，此时 `TIMEOUT` 与 `ABORTED` 优先于产品已发布的任何内容。
+目录未声明的模型为 `UNKNOWN_MODEL`，指名了会话存储所不持有的 harness 会话的请求为 `UNKNOWN_SESSION`，组合中没有附件存储时的图片，或嵌套在另一个工具结果之内的工具结果中的图片，为 `UNSUPPORTED_CONTENT`；存储无法读取的图片沿用存储自己的 `ATTACHMENT_*` code，对象缺失时为 `ATTACHMENT_NOT_FOUND`。以上都发生在任何查询之前。默认重试策略不会重复其中任何一种，持有先前消息的产品会话仍可 resume。主机在 subprocess 缝的 PATH 上没有 `claude` 时为 `MISSING_EXECUTABLE`。空闲到期与调用方取消分别为 `TIMEOUT` 与 `ABORTED`。回复不可用为 `MALFORMED_RESPONSE` 与 `EMPTY_RESPONSE`，查询结束却未发布结果为 `STREAM_CLOSED`。stop reason 为 `refusal` 的结果为 `REFUSAL`：模型拒绝了请求，且没有其他模型接手，无论它此前写过什么；消息中带有产品的说明，默认重试策略不会重复它。其他不携带答案的结果依据它上报的全部 code、terminal reason、stop reason 与消息分类：先为因大小而被拒绝的会话给出 `CONTEXT_WINDOW_EXCEEDED`，依据是 terminal reason 为 `blocking_limit`、`prompt_too_long` 或 `image_error`、API 状态为 413、“Prompt is too long”这几个字，或缝的共享分类器的识别，再判断安装的用量限制，然后按结果子类型给出——没有工具调用却触及轮次上限为 `MAX_TURNS`，预算上限为 `QUOTA`，结构化输出重试耗尽为 `MALFORMED_RESPONSE`，执行期间失败为 `PRODUCT_ERROR`，而产品自己标记为失败的成功结果携带的是产品自身请求的 API 失败：其 `api_error_status` 为 429 时为 `RATE_LIMIT`，否则为 `TRANSPORT`，二者都值得重试，且在产品上报了该状态时都把它作为失败的 `status` 携带。SDK 以抛出而非发布结果的方式报告的失败成为 `TRANSPORT`，其消息中带有渲染后的 cause 链；结果发布之后的抛出会被丢弃，因为结果才是该次查询对自身的交代——除非是 harness 停止了该查询，此时 `TIMEOUT` 与 `ABORTED` 优先于产品已发布的任何内容。
 
 ### 安装的用量限制
 

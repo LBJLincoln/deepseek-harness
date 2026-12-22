@@ -18,6 +18,8 @@ The rendering keeps its framing and stands each picture at its place. A conversa
 - **The continuity digest.** The digest of a prefix with pictures is taken over the list, which names each picture by its attachment reference. The reference's id is the hash of the bytes, so the digest covers the pictures without reading them.
 - **Failures.** A picture the store cannot read fails the step before its query starts, as an `LlmError` with the store's `ATTACHMENT_*` code. The seam reports only codes of the harness's own error class, so the store's error thrown as it is would arrive as `UNKNOWN`. The product session is left as it is, because nothing was sent to it.
 - **Size.** The route sends the stored bytes and relies on the installed program to bring them within the model API's limits. The [README](../../../../packages/llm/llm-claude-code/README.md#pictures-beyond-the-model-apis-limits) lists what the program does.
+- **A full window.** The token meter prices a picture by its pixels, one token for 750 of them after scaling to 2,000 pixels a side. In recorded sessions on this route a picture cost 1.0 to 1.2 times that. Priced by the length of its reference, about 45 tokens, a conversation of pictures looks almost empty: compaction finds nothing to condense, and the session ends when the model refuses it.
+- **A request refused for its size.** The program reports a conversation longer than the window with the terminal reason `prompt_too_long`, and one whose pictures are heavier than 32 MB together or more than the model API takes with `image_error`, in words that the shared classifier does not know. The route reports all of them as `CONTEXT_WINDOW_EXCEEDED`, so compaction condenses the conversation and the step is asked again.
 
 `listModels` and `resolveModel` declare `['text', 'image']` for every entry. The base profile mounts the attachment store and `dsh-tool-fs`, so the `claude-code` profile offered `read_image` before; the declaration is what makes the tool succeed.
 
@@ -28,6 +30,8 @@ The rendering keeps its framing and stands each picture at its place. A conversa
 **Replace an oversized picture by a text in the rendering.** The route would then need the limits as configuration and would withhold a picture that the program can show. It remains the repair if a program stops scaling: the end-to-end tests fail in that case.
 
 **Scale the picture in the route.** The program scales it anyway, and a second scaling loses detail. The route would also depend on an image library.
+
+**Drop the oldest pictures of a request that is too heavy.** The product session holds them, so the route would send the whole conversation anew, which costs as much as condensing it, and the pictures would be gone without a summary of what they showed.
 
 **Send every prompt as a user message with blocks.** A step without pictures would reach the program by another way than before for no gain.
 
@@ -45,4 +49,4 @@ A program between the route and the installation has to pass picture blocks on. 
 
 ## Verification
 
-`tests/render.spec.ts`, `tests/continuity.spec.ts`, `tests/prompt.spec.ts`, and `tests/adapter.spec.ts` of the package cover the place of each picture, the digest, the blocks, and the failure codes. `tests/stand-in-model.e2e.ts` reads from the requests of the installed program that the stored bytes reach the model API at their place in a fresh and in a resumed query, that a picture 9,000 pixels wide and one heavier than 5 MB as base64 arrive within the limits, and that a session goes on when the API refuses a picture. The `picture` snapshot of `examples/headless-agent` runs `read_image` through the assembled `claude-code` profile and pins the reference in the session log.
+`tests/render.spec.ts`, `tests/continuity.spec.ts`, `tests/prompt.spec.ts`, and `tests/adapter.spec.ts` of the package cover the place of each picture, the digest, the blocks, and the failure codes. `tests/stand-in-model.e2e.ts` reads from the requests of the installed program that the stored bytes reach the model API at their place in a fresh and in a resumed query, that a picture 9,000 pixels wide and one heavier than 5 MB as base64 arrive within the limits, that a session goes on when the API refuses a picture, and that a conversation refused for its size arrives as `CONTEXT_WINDOW_EXCEEDED`. `tests/pictures.spec.ts` of `dsh-compaction-basic` condenses a conversation whose window is filled by pictures. The `picture` snapshot of `examples/headless-agent` runs `read_image` through the assembled `claude-code` profile and pins the reference in the session log.
