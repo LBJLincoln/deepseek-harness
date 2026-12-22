@@ -2,7 +2,7 @@
 //
 // Soft shadows: every sample lights the scene from one point of a wide lamp and one point of the sky, each with its
 // own shadow map; the samples are averaged. When nothing moves the picture is finished after SAMPLES passes and drawing
-// stops. `makeScene` returns the flat 2D version when WebGL2 or float targets are missing.
+// stops. Without a graphics chip the same tray is drawn once with 2D polygons (`Plain`).
 
 const SAMPLES = 72, HEIGHT = 0.46, RIM = 0.62, BASE = 0.26, GATE = 0.95, FOV = 22 * Math.PI / 180;
 
@@ -55,7 +55,15 @@ const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c
 const apply = (m, p) => [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
 const look = (eye, right, up, back) => new Float32Array([right[0], up[0], back[0], 0, right[1], up[1], back[1], 0, right[2], up[2], back[2], 0, -dot(right, eye), -dot(up, eye), -dot(back, eye), 1]);
 
-const ease = t => 1 - (1 - t) ** 3;
+const ease = t => 1 - (1 - t) ** 3, frac = v => v - Math.floor(v);
+
+const LAMP = unit([-0.52, 0.62, 0.95]), ASIDE = unit(cross([0, 0, 1], LAMP)), RISE = cross(LAMP, ASIDE);
+/** Sample `i` of the light: the direction of one point of the lamp, and of one point of the sky. `wide` enlarges the lamp. */
+function rays(i, wide = 1) {
+  const r = 0.17 * wide * Math.sqrt(frac(0.5 + i * 0.7548776662466927)), turn = 2 * Math.PI * frac(0.5 + i * 0.5698402909980532);
+  const q = 0.9 * Math.sqrt(frac(0.25 + i * 0.6180339887498949)), t = 2 * Math.PI * frac(0.75 + i * 0.4142135623730951);
+  return [unit([0, 1, 2].map(k => LAMP[k] + r * (Math.cos(turn) * ASIDE[k] + Math.sin(turn) * RISE[k]))), unit([q * Math.cos(t), q * Math.sin(t), Math.sqrt(1 - q * q)])];
+}
 
 // Where the tray sits on the page and how the camera sees it. Shared by both renderers.
 class Stage {
@@ -343,12 +351,7 @@ class Lit extends Stage {
   }
 
   sample(i) {
-    const gl = this.gl, style = LOOK[this.dark ? "dark" : "light"], frac = v => v - Math.floor(v);
-    const u = frac(0.5 + i * 0.7548776662466927), v = frac(0.5 + i * 0.5698402909980532), r = Math.sqrt(u), turn = 2 * Math.PI * v;
-    const main = unit([-0.52, 0.62, 0.95]), side = unit(cross([0, 0, 1], main)), rise = cross(main, side), spread = 0.17;
-    const key = unit([0, 1, 2].map(k => main[k] + spread * r * (Math.cos(turn) * side[k] + Math.sin(turn) * rise[k])));
-    const w = frac(0.25 + i * 0.6180339887498949), t = 2 * Math.PI * frac(0.75 + i * 0.4142135623730951), q = Math.sqrt(w) * 0.9;
-    const sky = unit([q * Math.cos(t), q * Math.sin(t), Math.sqrt(1 - q * q)]);
+    const gl = this.gl, style = LOOK[this.dark ? "dark" : "light"], [key, sky] = rays(i);
     const lamps = [key, sky].map(d => ({ d, m: this.lamp(d) }));
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     gl.useProgram(this.depth.p); gl.viewport(0, 0, this.mapSize, this.mapSize); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
@@ -387,9 +390,11 @@ class Lit extends Stage {
   frame(now) {
     if (!this.targets) return false;
     const gl = this.gl, moving = this.settle(now);
-    // Slower machines get fewer samples per frame, never a slower page.
+    // Slower machines get fewer samples per frame. Two very slow frames in a row: this machine gets the other drawing.
     const gap = now - (this.last ?? now); this.last = now;
-    if (gap > 0 && gap < 400) this.batch = Math.min(8, Math.max(2, this.batch + (gap > 26 ? -1 : gap < 18 ? 0.34 : 0)));
+    this.batch = Math.min(8, Math.max(1, this.batch + (gap > 26 ? -1 : gap && gap < 18 ? 0.34 : 0)));
+    this.slow = gap > 250 ? (this.slow ?? 0) + 1 : 0;
+    if (this.slow > 1) { this.canvas.dispatchEvent(new CustomEvent("tooslow")); return false; }
     if (moving) this.done = 0;
     if (moving || this.stale) { this.upload(now); this.stale = false; }
     const upTo = Math.min(SAMPLES, this.done + (moving || this.done ? Math.floor(this.batch) : 6));
@@ -403,56 +408,167 @@ class Lit extends Stage {
   }
 }
 
-/** Seen straight from above, drawn once per change; used where WebGL2 is not available. */
+const EDGE = 0.034; // how wide the light on the edge of a tile is drawn
+/** How much each of `count` layers must darken so that all of them together darken by `total`. */
+const layer = (total, count) => 1 - (1 - Math.min(0.97, total)) ** (1 / count);
+
+/** The same tray as 2D polygons, for devices that would draw WebGL on the processor. A face gets its colour from the formula of the
+ *  shader, worked out once per face. A shadow is the outline of a solid, moved along the rays of the light; many of them on a small
+ *  canvas, enlarged, make it soft. A change shows a draft at once; the full picture is made behind it, a few milliseconds per frame. */
 class Plain extends Stage {
-  constructor(canvas, wake) { super(canvas, wake); this.pen = canvas.getContext("2d"); this.flat = true; }
-  show(scene, motion) { super.show({ ...scene, pose: 0 }, motion); }
-  look() {}
-  changed() { this.wake(); }
-  scale() { const [, , w, h] = this.rect, e = this.edge(); return Math.min(w / (this.w + 2 * e), h / (this.h + 2 * e)); }
-  project([x, y]) { const [left, top, w, h] = this.rect, k = this.scale(); return [left + w / 2 + x * k, top + h / 2 - y * k]; }
-  pick(px, py) { const [left, top, w, h] = this.rect, k = this.scale(); return this.under((px - left - w / 2) / k, (top + h / 2 - py) / k); }
+  constructor(canvas, wake) {
+    super(canvas, wake);
+    this.front = canvas.getContext("2d");
+    [this.back, this.small] = [0, 1].map(() => document.createElement("canvas").getContext("2d"));
+    this.stirred = -1e9; this.work = null; this.drafted = false;
+  }
+  changed() { this.work = null; this.drafted = false; this.wake(); }
+  look(turn) { this.stirred = performance.now(); super.look(turn); } // while the reader turns the tray there are only drafts
+  raise(i) { if (i === this.raised) return; this.raised = i; this.work = null; this.wake(); } // the old picture stays until the new one is ready
 
   place(size, rect) {
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
-    this.canvas.width = Math.max(1, Math.round(size[0] * ratio)); this.canvas.height = Math.max(1, Math.round(size[1] * ratio));
+    const ratio = Math.min(2, window.devicePixelRatio || 1), [w, h] = size.map(v => Math.max(1, Math.round(v * ratio))), { canvas } = this;
     super.place(size, rect);
+    if (canvas.width === w && canvas.height === h) return;
+    for (const c of [canvas, this.back.canvas]) { c.width = w; c.height = h; }
+    this.small.canvas.width = Math.ceil(size[0] / 3); this.small.canvas.height = Math.ceil(size[1] / 3);
+    if (this.kind !== "lay") this.frame(performance.now()); // a new size clears the canvas: draw at once, not one frame later
   }
 
   frame(now) {
-    const c = this.pen, moving = this.settle(now), style = LOOK[this.dark ? "dark" : "light"], ratio = this.canvas.width / this.size[0], [x, y, w, h] = this.rect, e = this.edge();
-    const k = this.scale();
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    c.setTransform(ratio * k, 0, 0, -ratio * k, ratio * (x + w / 2), ratio * (y + h / 2));
-    const soft = (blur, dx, dy, alpha) => { c.shadowColor = `rgb(12 20 24 / ${alpha})`; c.shadowBlur = blur * k * ratio; c.shadowOffsetX = dx * k * ratio; c.shadowOffsetY = dy * k * ratio; };
-    const W = this.w + 2 * e, H = this.h + 2 * e;
-    soft(1.6, 0.5, 0.7, 0.4); c.fillStyle = css(style.rim); c.fillRect(-W / 2, -H / 2, W, H); soft(0, 0, 0, 0);
-    c.fillStyle = css(this.pale ? style.pale : style.floor); c.fillRect(-this.w / 2 - 0.05, -this.h / 2 - 0.05, this.w + 0.1, this.h + 0.1);
-    c.fillStyle = css(style.socket); for (const s of this.sockets) c.fillRect(s.x - 0.46, s.y - 0.46, 0.92, 0.92);
-    this.tiles.forEach((t, i) => {
-      const z = this.lift(t, i, now), a = t.deg * Math.PI / 180;
-      if (z === null) return;
-      c.save(); c.translate(t.x - z * 0.05, t.y + z * 0.08); c.rotate(a); c.globalAlpha = Math.max(0.2, 1 - z / 6);
-      c.fillStyle = css(t.colour ?? tiltColour(t.deg, this.dark)); c.fillRect(-0.485, -0.485, 0.97, 0.97);
-      c.globalAlpha *= 0.14; c.fillStyle = "#fff"; c.fillRect(-0.485, 0.42, 0.97, 0.065); c.fillStyle = "#000"; c.fillRect(-0.485, -0.485, 0.97, 0.065);
+    const began = performance.now(), moving = this.settle(now);
+    if (moving || !this.drafted) {
+      for (const _ of this.paint(this.front, true, now)); // a draft is drawn in one go
+      this.drafted = true;
+      if (moving && performance.now() - began > 80) this.kind = ""; // too slow to be a movement: the tiles lie at once
+      return true;
+    }
+    if (began - this.stirred < 160) return true;
+    this.work ??= this.paint(this.back, false, now);
+    while (!this.work.next().done) if (performance.now() - began > 14) return true;
+    this.work = null;
+    this.front.setTransform(1, 0, 0, 1, 0, 0); this.front.globalCompositeOperation = "copy"; this.front.drawImage(this.back.canvas, 0, 0); this.front.globalCompositeOperation = "source-over";
+    return false;
+  }
+
+  /** The colour of a face with normal `n` at the point `p`; `a` and `b` say how much of the lamp and of the sky it sees. */
+  shade(colour, n, p, a = 1, b = 1, gloss = 0.25) {
+    const { key, sky, keyTint, skyTint, bounce, gloss: shine } = this.style, v = unit(sub(this.eye, p)), t = Math.min(1, Math.max(0, (p[2] + 0.3) / 0.8));
+    const lamp = key * Math.min(1.7, Math.max(0, dot(n, LAMP)) / LAMP[2]) * a, above = sky * (0.29 + 0.71 * Math.max(0, n[2])) * b, paper = bounce * (0.5 - 0.5 * n[2]) * (0.35 + 0.65 * t * t * (3 - 2 * t));
+    const glow = Math.max(0, dot(n, unit([LAMP[0] + v[0], LAMP[1] + v[1], LAMP[2] + v[2]]))) ** 60 * shine * gloss * a + (1 - Math.max(0, dot(n, v))) ** 4 * 0.12 * b;
+    return css(colour.map((c, i) => Math.min(1, c * (keyTint[i] * lamp + skyTint[i] * above + paper) + glow * keyTint[i])));
+  }
+
+  /** Where a point of the scene lies on the canvas; as `project`, for the camera of this picture. */
+  spot(x, y, z) {
+    const m = this.view, d = m[3] * x + m[7] * y + m[11] * z + m[15];
+    return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / d + 1) * this.size[0] / 2, (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / d) * this.size[1] / 2];
+  }
+  go(x, y, z, start) { const [px, py] = this.spot(x, y, z); if (start) this.pen.moveTo(px, py); else this.pen.lineTo(px, py); }
+  /** A polygon through the points `at`, each on its own level. */
+  path(at, z) { at.forEach((p, i) => this.go(p[0], p[1], z[i] ?? z[0], !i)); this.pen.closePath(); }
+  face(colour, at, z) { this.pen.fillStyle = colour; this.pen.beginPath(); this.path(at, z); this.pen.fill(); }
+
+  /** Adds the shadow of an upright solid on the level `z` to the path. `foot` runs against the clock. */
+  cast(foot, low, high, z, ray) {
+    const kx = -ray[0] / ray[2], ky = -ray[1] / ray[2];
+    for (let i = 0; i < 4; i++) {
+      const p = foot[i], q = foot[(i + 1) % 4], d = ((q[1] - p[1]) * kx > (q[0] - p[0]) * ky ? high : low) - z;
+      this.go(p[0] + kx * d, p[1] + ky * d, z, !i); this.go(q[0] + kx * d, q[1] + ky * d, z);
+    }
+    this.pen.closePath();
+  }
+  /** Lays the shadows that `draw` adds for each of `count` rays over the picture. */
+  *veil(count, strength, draw, wide) {
+    const c = this.pen, s = this.small, { width, height } = s.canvas;
+    s.setTransform(1, 0, 0, 1, 0, 0); s.clearRect(0, 0, width, height); s.setTransform(width / this.size[0], 0, 0, height / this.size[1], 0, 0); s.fillStyle = css(this.style.shade);
+    for (let i = 0; i < count; i++) for (const [k, ray] of rays(i, wide).entries()) {
+      this.pen = s; s.globalAlpha = layer((k ? this.style.sky : this.style.key) * strength, count); s.beginPath(); draw(ray); s.fill(); this.pen = c;
+      yield;
+    }
+    c.imageSmoothingQuality = "high"; c.drawImage(s.canvas, 0, 0, ...this.size);
+  }
+
+  /** A box: the sides that face the reader, the top, and the light on its upper edges. */
+  block(foot, low, high, colour, { noise = [0, 0, 0], gloss = 1, rough = false, open = 0.5 } = {}) {
+    const mid = [(foot[0][0] + foot[2][0]) / 2, (foot[0][1] + foot[2][1]) / 2, high], tint = colour.map(c => c * (1 + noise[2])), sides = foot.map((p, i) => { const q = foot[(i + 1) % 4], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[1] - p[1]) / l, (p[0] - q[0]) / l, 0]; });
+    sides.forEach((n, i) => { const p = foot[i], q = foot[(i + 1) % 4]; if (n[0] * (this.eye[0] - p[0]) + n[1] * (this.eye[1] - p[1]) > 0) this.face(this.shade(tint, n, [p[0], p[1], low + 0.2], open * 0.4, open, 0), [p, q, q, p], [low, low, high, high]); });
+    this.face(this.shade(tint, unit([noise[0], noise[1], 1]), mid, 1, 0.97, gloss), foot, [high]);
+    if (rough) return;
+    const inner = foot.map((p, i) => { const m = sides[i], n = sides[(i + 3) % 4]; return [p[0] - EDGE * (m[0] + n[0]), p[1] - EDGE * (m[1] + n[1])]; });
+    sides.forEach((n, i) => this.face(this.shade(tint, unit([n[0], n[1], 0.62]), mid, 1, 0.6, gloss), [foot[i], foot[(i + 1) % 4], inner[(i + 1) % 4], inner[i]], [high]));
+  }
+
+  /** Draws the whole tray. It stops now and then, so that the page can do something else in between. */
+  *paint(pen, rough, now) {
+    const c = this.pen = pen, ratio = this.canvas.width / this.size[0], cam = this.camera();
+    const style = this.style = LOOK[this.dark ? "dark" : "light"], e = this.edge(), W = this.w / 2, H = this.h / 2, b = Math.min(0.14, e / 4);
+    this.view = cam.vp; this.eye = cam.eye;
+    const foot = (x, y, w, h = w, a = 0) => { const s = Math.sin(a), k = Math.cos(a); return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([u, v]) => [x + u * k - v * s, y + u * s + v * k]); };
+    const away = (p, q) => Math.hypot(q.x - cam.eye[0], q.y - cam.eye[1]) - Math.hypot(p.x - cam.eye[0], p.y - cam.eye[1]); // the far ones first
+    const hash = (x, y) => 0.035 * (frac(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) - 0.5), noise = (x, y) => [hash(x, y), hash(y + 3, x), hash(y, x)];
+    const solids = this.tiles.map((t, i) => { const a = t.deg * Math.PI / 180; return { t, z: this.lift(t, i, now), foot: foot(t.x, t.y, 0.492, 0.492, a), noise: noise(t.x + Math.cos(a), t.y + Math.sin(a)) }; })
+      .filter(o => o.z !== null).sort((p, q) => away(p.t, q.t)), standing = solids.filter(o => o.z < 0.01), up = solids.filter(o => o.z >= 0.01);
+    const walls = [foot(W + e / 2, 0, e / 2, H + e), foot(-W - e / 2, 0, e / 2, H + e), foot(0, H + e / 2, W, e / 2), foot(0, -H - e / 2, W, e / 2)], gate = this.bar && foot(0, this.bar.y, W, 0.08);
+    const inside = foot(0, 0, W + 0.05, H + 0.05), within = z => { c.save(); c.beginPath(); this.path(inside, [z]); c.clip(); };
+    c.canvas.width = this.canvas.width; c.setTransform(ratio, 0, 0, ratio, 0, 0); // empties the canvas, also of what a picture that was given up left set
+    // On the paper around the tray
+    yield* this.veil(rough ? 8 : 64, style.shadeStrength * 0.9, ray => this.cast(foot(0, 0, W + e, H + e), -BASE, RIM, -BASE, ray), 2.4);
+    // Inside the tray: the floor, the empty places, and the shadows of all that stands on them
+    const low = this.sockets.length ? 0.09 : 0;
+    this.face(this.shade(this.pale ? style.pale : style.floor, [0, 0, 1], [0, 0, 0]), inside, [0]);
+    within(0);
+    for (const s of this.sockets.slice().sort(away)) this.block(foot(s.x, s.y, 0.492), 0, low, style.socket, { rough, noise: noise(s.x, s.y) });
+    yield* this.veil(rough ? 1 : 14, this.pale ? 0.85 : 1.3, ray => { for (const o of solids) this.cast(o.foot, o.z, o.z + HEIGHT, low, ray); for (const w of walls) this.cast(w, low, RIM, low, ray); if (gate) this.cast(gate, low, GATE, low, ray); });
+    c.restore();
+    // The rim is one ring of strips. A strip lies on side `k`, between two offsets and heights, and its colour runs from one to the other.
+    const out = [[1, 0], [0, 1], [-1, 0], [0, -1]], corner = (k, o) => [(k < 2 ? 1 : -1) * (W + o), (k === 1 || k === 2 ? 1 : -1) * (H + o)];
+    const strip = (k, side, sky, ...ends) => {
+      const [p, q] = ends.map(([o, z]) => [out[k][0] * (W + o), out[k][1] * (H + o), z]), n = ([, , flat, up]) => unit([out[k][0] * side * flat, out[k][1] * side * flat, up]);
+      if (Math.max(dot(n(ends[0]), sub(cam.eye, p)), dot(n(ends[1]), sub(cam.eye, q))) <= 0) return;
+      const [[o1, z1], [o2, z2]] = ends, next = (k + 1) % 4, from = this.spot(...p), to = this.spot(...q), [u, v] = [corner(k, o1), corner(next, o1)].map(o => this.spot(...o, z1)), l = Math.hypot(v[0] - u[0], v[1] - u[1]), over = [(v[1] - u[1]) / l, (u[0] - v[0]) / l];
+      const d = (to[0] - from[0]) * over[0] + (to[1] - from[1]) * over[1], run = c.createLinearGradient(...from, from[0] + over[0] * d, from[1] + over[1] * d); // straight across the strip
+      ends.forEach((end, i) => run.addColorStop(i, this.shade(style.rim, n(end), i ? q : p, sky < 0.7 ? 0.3 : 1, sky)));
+      this.face(run, [corner(k, o1), corner(next, o1), corner(next, o2), corner(k, o2)], [z1, z1, z2, z2]);
+      c.strokeStyle = run; c.lineWidth = 0.6; c.stroke(); // closes the seams between the strips
+    };
+    for (let k = 0; k < 4; k++) strip(k, -1, 0.5, [0.03, 0, 1, 0], [0.03, RIM - b, 1, 0]);
+    const tile = o => this.block(o.foot, o.z, o.z + HEIGHT, o.t.colour ?? tiltColour(o.t.deg, this.dark), { rough, noise: o.noise });
+    let barred = !gate;
+    const bar = () => { this.block(gate, 0, GATE, style.gate, { gloss: 0.25, open: 0.9 }); barred = true; };
+    for (const [i, o] of standing.entries()) { if (!barred && o.t.y < this.bar.y) bar(); tile(o); if (i % 24 === 23) yield; }
+    if (!barred) bar();
+    // The rim stands higher than the tiles and throws a narrow shadow on them; so does a tile that is lifted.
+    if (standing.length) {
+      within(HEIGHT);
+      yield* this.veil(rough ? 2 : 8, 0.8, ray => { if (!this.pale) for (const w of walls) this.cast(w, HEIGHT, RIM, HEIGHT, ray); for (const o of up) this.cast(o.foot, o.z + 0.2, o.z + HEIGHT, HEIGHT, ray); });
       c.restore();
-    });
-    if (this.bar) { c.fillStyle = css(style.gate); c.fillRect(-this.w / 2, this.bar.y - 0.1, this.w, 0.2); }
-    return moving;
+    }
+    for (const k of [1, 0, 2, 3]) {
+      strip(k, -1, 0.9, [0.03, RIM - b, 1, 0], [0.03 + b, RIM, 0, 1]); strip(k, 1, 1, [0.03 + b, RIM, 0, 1], [e - b, RIM, 0, 1]);
+      strip(k, 1, 0.9, [e - b, RIM, 0, 1], [e, RIM - b, 1, 0]); strip(k, 1, 0.9, [e, RIM - b, 1, 0], [e, -BASE, 1, 0]);
+    }
+    if (gate) this.block(gate, RIM, GATE, style.gate, { gloss: 0.25, open: 0.9 }); // its upper part stands in front of the rim
+    up.forEach(tile);
   }
 }
 
-/** Starts the renderer that this device can run. Drawing happens only after a change and stops when the picture is finished. */
+const BY_HAND = /swiftshader|llvmpipe|softpipe|software|basic render/i; // names of drivers that do a chip's work on the processor
+
+/** Starts the drawing that this device can run. It draws only after a change and stops when the picture is finished.
+ *  `host` hears "flat" when the drawing fails or is too slow; the page then starts it again with `flat`. */
 export function makeScene(host, { flat = false } = {}) {
   let scene, asleep = true, visible = true;
-  const tick = now => { asleep = !(visible && !document.hidden && scene.frame(now)); if (!asleep) requestAnimationFrame(tick); };
-  const wake = () => { if (asleep && scene && visible && !document.hidden) { asleep = false; requestAnimationFrame(tick); } };
+  const awake = () => visible && !document.hidden && scene.canvas.isConnected; // a scene that was replaced has left the page
+  const tick = now => { asleep = !(awake() && scene.frame(now)); if (!asleep) requestAnimationFrame(tick); };
+  const wake = () => { if (asleep && scene && awake()) { asleep = false; requestAnimationFrame(tick); } };
   const canvas = () => { const c = document.createElement("canvas"); host.replaceChildren(c); return c; };
   if (!flat) try {
-    const c = canvas(), gl = c.getContext("webgl2", { alpha: true, antialias: false, depth: false, premultipliedAlpha: true, powerPreference: "low-power" });
-    if (gl && (gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) {
+    const c = canvas(), gl = c.getContext("webgl2", { alpha: true, antialias: false, depth: false, premultipliedAlpha: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
+    const name = () => { const plain = String(gl.getParameter(gl.RENDERER)); return /webkit/i.test(plain) ? String(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) : plain; };
+    if (gl && !BY_HAND.test(name()) && (gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) {
       scene = new Lit(c, gl, wake);
-      c.addEventListener("webglcontextlost", () => host.dispatchEvent(new CustomEvent("lost")));
+      for (const event of ["webglcontextlost", "tooslow"]) c.addEventListener(event, () => host.dispatchEvent(new CustomEvent("flat")), { once: true });
     }
   } catch (error) { console.warn("3D view not available, drawing it flat:", error.message); }
   scene ??= new Plain(canvas(), wake);
