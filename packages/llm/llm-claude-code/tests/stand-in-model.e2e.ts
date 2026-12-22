@@ -54,7 +54,7 @@ afterEach(async () => {
 async function bench(script: StandInScript = {}): Promise<Bench> {
   const root = await mkdtemp(join(tmpdir(), 'dsh-llm-claude-code-stand-in-'))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
-  for (const directory of ['account', 'home', 'work']) await mkdir(join(root, directory))
+  for (const directory of ['account', 'home', 'temporary', 'work']) await mkdir(join(root, directory))
   await writeFile(join(root, 'account', '.credentials.json'), JSON.stringify({ fake: FAKE_SIGN_IN }))
   const model = await startStandInModel(script)
   cleanups.push(() => model.close())
@@ -71,6 +71,8 @@ async function bench(script: StandInScript = {}): Promise<Bench> {
     env: {
       HOME: join(root, 'home'),
       CLAUDE_CONFIG_DIR: join(root, 'account'),
+      // The program keeps copies of pictures there and never removes them.
+      CLAUDE_CODE_TMPDIR: join(root, 'temporary'),
       ANTHROPIC_BASE_URL: model.url,
       ANTHROPIC_API_KEY: 'not-a-key',
       NO_PROXY: '127.0.0.1',
