@@ -87,11 +87,12 @@ export function resolveConfig(config: BasicCompactionConfig = {}): ResolvedConfi
 
   const thresholdRatio = config.thresholdRatio ?? DEFAULT_THRESHOLD_RATIO
   const retention = resolveRetention(config, { retainRatio: DEFAULT_RETAIN_RATIO })
-  validateRatioRetention(thresholdRatio, retention, 'BasicCompactionConfig')
+  validateRetention(thresholdRatio, config.thresholdTokens, retention, 'BasicCompactionConfig')
   const modelPolicies = resolveModelPolicies(config.modelPolicies)
   for (const [index, policy] of modelPolicies.entries()) {
-    validateRatioRetention(
+    validateRetention(
       policy.thresholdRatio ?? thresholdRatio,
+      policy.thresholdTokens ?? config.thresholdTokens,
       resolveRetention(policy, retention),
       `BasicCompactionConfig: modelPolicies[${index}]`,
     )
@@ -168,8 +169,11 @@ export function resolveCompactSpec(
     policy.thresholdTokens ?? Number.POSITIVE_INFINITY,
     Math.floor(contextWindow * policy.thresholdRatio),
   )
+  // Below the ratio's point a fraction of the whole window could be longer than
+  // the threshold, so it is taken of the window whose ratio the threshold is.
+  const scaledWindow = Math.min(contextWindow, (policy.thresholdTokens ?? Number.POSITIVE_INFINITY) / policy.thresholdRatio)
   const retainTokens = policy.retainTokens === undefined
-    ? Math.floor(contextWindow * policy.retainRatio)
+    ? Math.floor(scaledWindow * policy.retainRatio)
     : policy.retainTokens
   if (retainTokens >= thresholdTokens) {
     throw new TargetPressureConfigError(
@@ -205,9 +209,13 @@ function resolveRetention(
   return fallback
 }
 
-/** Reject a capacity-independent retention conflict at plugin load. */
-function validateRatioRetention(
+/**
+ * Reject a retention conflict that no model capacity can lift at plugin load:
+ * two ratios, or two absolute numbers, whose threshold a window only lowers.
+ */
+function validateRetention(
   thresholdRatio: number,
+  thresholdTokens: number | undefined,
   retention: ResolvedRetention,
   name: string,
 ): void {
@@ -215,6 +223,13 @@ function validateRatioRetention(
     throw new Error(
       `${name}: retainRatio (${retention.retainRatio}) must be less than `
       + `the resolved thresholdRatio (${thresholdRatio})`,
+    )
+  }
+  if (retention.retainTokens !== undefined && thresholdTokens !== undefined
+    && retention.retainTokens >= thresholdTokens) {
+    throw new Error(
+      `${name}: retainTokens (${retention.retainTokens}) must be less than `
+      + `the resolved thresholdTokens (${thresholdTokens})`,
     )
   }
 }

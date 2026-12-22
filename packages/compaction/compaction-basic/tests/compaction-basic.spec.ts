@@ -396,6 +396,16 @@ describe('compact configuration and defaults', () => {
     expect(threshold('ratio-only-lower', 1_000)).toBe(100)
   })
 
+  it('retains a fraction of the window an absolute threshold is the ratio of, never more than the threshold', () => {
+    const spec = (config: BasicCompactionConfig, window: number): { thresholdTokens: number; retainTokens: number } =>
+      resolveCompactSpec(resolveTargetPolicy(resolveConfig(config), { provider: MODEL, model: MODEL }), window)
+
+    // A fraction of the whole window would be 160,000 tokens, more than the threshold.
+    expect(spec({ thresholdTokens: 90_000 }, 1_000_000)).toMatchObject({ thresholdTokens: 90_000, retainTokens: 18_000 })
+    expect(spec({ thresholdTokens: 90_000 }, 100_000)).toMatchObject({ thresholdTokens: 80_000, retainTokens: 16_000 })
+    expect(spec({}, 1_000_000)).toMatchObject({ thresholdTokens: 800_000, retainTokens: 160_000 })
+  })
+
   it('merges what a checkpoint keeps and how it is made per exact target', () => {
     const config = resolveConfig({
       pruneUnderPressure: false,
@@ -449,6 +459,18 @@ describe('compact configuration and defaults', () => {
       [{ compactionRetries: -1 }, /compactionRetries/],
       [{ maxOverflowRetries: -1 }, /maxOverflowRetries/],
       [{ thresholdTokens: 0 }, /thresholdTokens \(0\) must be a positive integer/],
+      [
+        { thresholdTokens: 100, retainTokens: 100 },
+        /BasicCompactionConfig: retainTokens \(100\) must be less than the resolved thresholdTokens \(100\)/,
+      ],
+      [
+        { retainTokens: 100, modelPolicies: [{ provider: 'p', model: 'm', thresholdTokens: 90 }] },
+        /modelPolicies\[0\]: retainTokens \(100\) must be less than the resolved thresholdTokens \(90\)/,
+      ],
+      [
+        { thresholdTokens: 100, modelPolicies: [{ provider: 'p', model: 'm', retainTokens: 200 }] },
+        /modelPolicies\[0\]: retainTokens \(200\) must be less than the resolved thresholdTokens \(100\)/,
+      ],
       [{ pruneUnderPressure: 'no' }, /pruneUnderPressure must be a boolean/],
       [{ summaryInput: 'all' }, /summaryInput must be one of span, conversation/],
       [{ userMessageChars: -1 }, /userMessageChars \(-1\) must be a non-negative integer/],

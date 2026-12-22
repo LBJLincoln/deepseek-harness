@@ -20,6 +20,19 @@ export interface UserWords {
 /** Tag around each message in the checkpoint. */
 const USER_MESSAGE_TAG = 'user-message'
 
+/** One message as the checkpoint holds it. */
+function framed(text: string): string {
+  return `<${USER_MESSAGE_TAG}>\n${text}\n</${USER_MESSAGE_TAG}>`
+}
+
+/** Characters each message takes beside its text: its tags and the blank line before them. */
+const FRAME_CHARS = framed('').length + 2
+
+/** What ends a message that does not fit whole. */
+function restNote(missing: number): string {
+  return `\n[... ${missing} more characters of this message are left to the summary ...]`
+}
+
 /**
  * Collect the texts of the user's messages behind a span, oldest first. A
  * checkpoint in the span stands for the messages it replaced, which its cited
@@ -40,32 +53,36 @@ export function replacedUserTexts(session: Session, seqs: readonly number[]): st
 }
 
 /**
- * Fit messages into a length: the first one, which sets the task, then the
- * others from the newest back. The message the length ends in keeps its
- * beginning and says how much of it is missing.
+ * Fit messages, each with its tags, into a length. The first one, which sets
+ * the task, and the later ones, which change it, have half of the length each,
+ * and what one side does not need goes to the other; the later ones take their
+ * share from the newest back. A message that is cut keeps its beginning and
+ * says how much is missing.
  * @param texts - messages, oldest first.
  * @param budget - Unicode code points to keep in all.
  * @returns the kept messages, oldest first, and the number of left-out ones.
  */
 export function fitUserWords(texts: readonly string[], budget: number): UserWords {
-  const newestFirst = [...texts.keys()].reverse()
-  const kept = new Map<number, string>()
-  let room = budget
-  for (const index of [...newestFirst.slice(-1), ...newestFirst.slice(0, -1)]) {
-    if (room <= 0) break
-    // oxlint-disable-next-line typescript/no-non-null-assertion -- the index comes from the list's own keys.
-    const points = Array.from(texts[index]!)
-    const missing = points.length - room
-    const whole = points.slice(0, room).join('')
-    kept.set(index, missing <= 0
-      ? whole
-      : `${whole}\n[... ${missing} more characters of this message are left to the summary ...]`)
-    room = -missing
+  const [first, ...later] = texts.map(text => Array.from(text))
+  if (first === undefined) return { texts: [], omitted: 0 }
+  const wanted = later.reduce((total, one) => total + one.length + FRAME_CHARS, 0)
+  const firstRoom = Math.max(budget - wanted, Math.ceil(budget / 2))
+  let room = budget - Math.min(first.length + FRAME_CHARS, firstRoom)
+  const newestFirst: string[] = []
+  for (const one of later.reverse()) {
+    newestFirst.push(...fitting(one, room))
+    room -= one.length + FRAME_CHARS
   }
-  return {
-    texts: [...kept].sort(([left], [right]) => left - right).map(([, text]) => text),
-    omitted: texts.length - kept.size,
-  }
+  const kept = [...fitting(first, firstRoom), ...newestFirst.reverse()]
+  return { texts: kept, omitted: texts.length - kept.length }
+}
+
+/** As much of one message, given as code points, as a length holds with its tags; nothing where not one of them fits. */
+function fitting(points: readonly string[], room: number): string[] {
+  const free = room - FRAME_CHARS
+  if (points.length <= free) return [points.join('')]
+  const shown = free - restNote(points.length).length
+  return shown > 0 ? [points.slice(0, shown).join('') + restNote(points.length - shown)] : []
 }
 
 /**
@@ -75,9 +92,9 @@ export function fitUserWords(texts: readonly string[], budget: number): UserWord
  */
 export function frameUserWords(words: UserWords): string {
   if (words.texts.length === 0) return ''
-  const left = words.omitted === 0 ? '' : ` ${words.omitted} more are left to the summary.`
+  const left = words.omitted === 0 ? '' : ` ${words.omitted} more are left out here; the summary alone speaks for them.`
   return [
     `The user's messages from that span follow word for word, oldest first; where the summary differs from them, they are right.${left}`,
-    ...words.texts.map(text => `<${USER_MESSAGE_TAG}>\n${text}\n</${USER_MESSAGE_TAG}>`),
+    ...words.texts.map(framed),
   ].join('\n\n')
 }

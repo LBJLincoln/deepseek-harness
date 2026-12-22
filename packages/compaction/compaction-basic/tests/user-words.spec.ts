@@ -110,14 +110,15 @@ describe('the user\'s words in a checkpoint', () => {
     expect(headText(tight)).toContain(compact.summary)
   })
 
-  it('take at most one character for each token the checkpoint replaces', async () => {
+  it('take at most one character for each token the checkpoint replaces, their tags included', async () => {
     const session = opened()
     const start = say(session, 'u'.repeat(8_000))
     const result = await engine().compactRegion(start, work(session, 1), agentOf(session))
-    const kept = /u+/.exec(headText(session).split('<user-message>')[1] ?? '')?.[0].length
+    const [message = ''] = /<user-message>[^]*<\/user-message>/.exec(headText(session)) ?? []
 
-    expect(kept).toBe(result.shadowedTokenCount)
-    expect(headText(session)).toContain(`${8_000 - result.shadowedTokenCount} more characters of this message are left to the summary`)
+    expect(`\n\n${message}`).toHaveLength(result.shadowedTokenCount)
+    const kept = /u+/.exec(message.slice('<user-message>'.length))?.[0].length ?? 0
+    expect(message).toContain(`u\n[... ${8_000 - kept} more characters of this message are left to the summary ...]`)
   })
 })
 
@@ -138,21 +139,46 @@ describe('replacedUserTexts', () => {
 })
 
 describe('fitUserWords', () => {
+  /** Length of messages in a checkpoint: each with its tags and the blank line before it. */
+  const lengthOf = (texts: readonly string[]): number =>
+    texts.reduce((total, text) => total + Array.from(`\n\n<user-message>\n${text}\n</user-message>`).length, 0)
+  const cut = /^(.)\1*\n\[\.\.\. (\d+) more characters of this message are left to the summary \.\.\.\]$/u
+
   it('keeps everything that fits', () => {
-    expect(fitUserWords(['abc', 'de'], 5)).toEqual({ texts: ['abc', 'de'], omitted: 0 })
+    const texts = ['abc', 'de']
+    expect(fitUserWords(texts, lengthOf(texts))).toEqual({ texts, omitted: 0 })
     expect(fitUserWords([], 5)).toEqual({ texts: [], omitted: 0 })
   })
 
-  it('prefers the first message, then the newest ones, and cuts the one the length ends in', () => {
-    expect(fitUserWords(['task', 'old', 'newer', 'new'], 9)).toEqual({
-      texts: ['task', 'ne\n[... 3 more characters of this message are left to the summary ...]', 'new'],
-      omitted: 1,
-    })
-    expect(fitUserWords(['a😀bc', 'later'], 2)).toEqual({
-      texts: ['a😀\n[... 2 more characters of this message are left to the summary ...]'],
-      omitted: 1,
-    })
-    expect(fitUserWords(['task'], 0)).toEqual({ texts: [], omitted: 1 })
+  it('leaves room for the messages that change a long task, and for the task before a long message', () => {
+    const long = fitUserWords(['t'.repeat(5_000), 'and eight rows', 'stop'], 1_000)
+    expect(long).toMatchObject({ texts: [expect.stringMatching(cut), 'and eight rows', 'stop'], omitted: 0 })
+    expect(fitUserWords(['the task', 'p'.repeat(5_000)], 1_000)).toMatchObject({ texts: ['the task', expect.stringMatching(cut)], omitted: 0 })
+    // Two long ones have half of it each.
+    const [first = '', last = ''] = fitUserWords(['t'.repeat(5_000), 'p'.repeat(5_000)], 1_000).texts
+    expect([lengthOf([first]), lengthOf([last])]).toEqual([500, 500])
+  })
+
+  it('gives up the older ones of the later messages first', () => {
+    const { texts, omitted } = fitUserWords(['task', 'a'.repeat(400), 'b'.repeat(400), 'c'.repeat(400)], 1_000)
+    expect(texts).toEqual(['task', 'b'.repeat(400), 'c'.repeat(400)])
+    expect(omitted).toBe(1)
+  })
+
+  it('never grows past the length, whatever the messages are', () => {
+    for (const budget of [0, 1, 33, 34, 120, 121, 500, 4_000]) {
+      for (const messages of [['x'], ['ok', 'yes', 'no'], Array.from({ length: 300 }, () => 'ok'), ['😀'.repeat(300), 'y'.repeat(300)]]) {
+        const { texts, omitted } = fitUserWords(messages, budget)
+        expect(lengthOf(texts)).toBeLessThanOrEqual(budget)
+        expect(texts.length + omitted).toBe(messages.length)
+      }
+    }
+  })
+
+  it('counts Unicode code points', () => {
+    const [text = ''] = fitUserWords(['😀'.repeat(300)], 200).texts
+    expect(Array.from(text).filter(point => point === '😀')).toHaveLength(300 - Number(cut.exec(text)?.[2]))
+    expect(lengthOf([text])).toBe(200)
   })
 })
 
@@ -164,6 +190,7 @@ describe('frameUserWords', () => {
       '<user-message>\na\n</user-message>',
       '<user-message>\nb\n</user-message>',
     ].join('\n\n'))
-    expect(frameUserWords({ texts: ['a'], omitted: 2 })).toContain('they are right. 2 more are left to the summary.')
+    expect(frameUserWords({ texts: ['a'], omitted: 2 }))
+      .toContain('they are right. 2 more are left out here; the summary alone speaks for them.')
   })
 })

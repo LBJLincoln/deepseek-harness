@@ -17,9 +17,12 @@ export interface CompactionPolicyConfig {
    * limit. Absent, the ratio alone decides.
    */
   thresholdTokens?: number
-  /** Recent context retained as a fraction of the model's window. Defaults to `0.16`. */
+  /**
+   * Recent context retained as a fraction of the model's window, or of
+   * `thresholdTokens / thresholdRatio` where that is smaller. Defaults to `0.16`.
+   */
   retainRatio?: number
-  /** Absolute recent-context budget; mutually exclusive with `retainRatio`. */
+  /** Absolute recent-context budget below the threshold; mutually exclusive with `retainRatio`. */
   retainTokens?: number
   /** Summary provider; set together with `summarizationModel`, or inherit the conversation target. */
   summarizationProvider?: string
@@ -46,9 +49,9 @@ export interface CompactionPolicyConfig {
    */
   summaryInput?: SummaryInput
   /**
-   * Characters of the user's own messages a checkpoint keeps word for word
-   * beside its summary, never more than one for each token it replaces.
-   * Defaults to `40000`; `0` leaves them to the summary.
+   * Characters of the user's own messages, their tags included, that a
+   * checkpoint keeps word for word beside its summary, never more than one for
+   * each token it replaces. Defaults to `40000`; `0` leaves them to the summary.
    */
   userMessageChars?: number
 }
