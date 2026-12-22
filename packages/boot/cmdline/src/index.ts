@@ -35,7 +35,9 @@ export interface CmdlineArgs {
 /** Request bounded process exit; the launcher wires it to its shutdown controller. */
 export interface AppExit {
   /**
-   * Request exit once the tree has been disposed.
+   * Request exit once the tree has been disposed. SIGTERM also disposes the
+   * tree, and exits 0. An app that it stops with work unfinished requests a
+   * failing code from its disposer, and that code replaces the 0.
    * @param code - the process exit code.
    */
   (code: number): void

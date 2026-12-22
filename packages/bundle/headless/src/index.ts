@@ -2,7 +2,7 @@
  * @deepseek-ai/dsh-headless — one-shot direct Agent driver. The bundle patch
  * rides over dsh-base without Host, HTTP, or browser plugins; this runner
  * creates one Agent through the core registry, drives the task to quiescence,
- * flushes its Session, prints the final assistant text, and exits.
+ * flushes its Session, prints the final text or that it was stopped, and exits.
  *
  * @module @deepseek-ai/dsh-headless
  */
@@ -57,6 +57,14 @@ export const internals: { stdout: HeadlessIo['stdout']; stderr: HeadlessIo['stde
   stderr: process.stderr,
 }
 
+/** What one run shares with the disposer that can stop it. */
+interface RunState {
+  /** Whether the run has reported its end. It reports one end only. */
+  ended: boolean
+  /** What to report when the run is stopped now. */
+  stopNotice: string
+}
+
 /** Aggregate the last assistant text and turn outcome in one owned interval. */
 function summarize(events: readonly SessionEvent[], firstSeq: number): RunOutcome {
   let started = false
@@ -81,8 +89,10 @@ function summarize(events: readonly SessionEvent[], firstSeq: number): RunOutcom
   return { text, reason }
 }
 
-/** Report an unexpected direct-driver failure and request a failing exit. */
-function fail(io: HeadlessIo, error: unknown): void {
+/** Report that the run ends without an outcome, and request a failing exit. */
+function fail(io: HeadlessIo, state: RunState, error: unknown): void {
+  if (state.ended) return
+  state.ended = true
   io.stderr.write(`dsh: ${error instanceof Error ? error.message : String(error)}\n`)
   io.exit(1)
 }
@@ -92,8 +102,9 @@ function fail(io: HeadlessIo, error: unknown): void {
  * @param ctx - plugin context carrying the Agent, default model, Session, and launcher IO services.
  * @param task - one-shot task text.
  * @param io - process-facing effects.
+ * @param state - what the run shares with its disposer.
  */
-async function run(ctx: Context, task: string, io: HeadlessIo): Promise<void> {
+async function run(ctx: Context, task: string, io: HeadlessIo, state: RunState): Promise<void> {
   // Loader siblings mount concurrently. Await the complete application before
   // creating an Agent so its scoped tools and adapters are not half-composed.
   await ctx.get('loader')?.await()
@@ -123,13 +134,20 @@ async function run(ctx: Context, task: string, io: HeadlessIo): Promise<void> {
     content: [{ type: 'text', text: task }],
     source: { kind: 'user' },
   }))
+  state.stopNotice = 'stopped before the task was finished'
+  // Name the session only once storage has confirmed the log that holds the task.
+  if (await sessions.flush(agent.session)) state.stopNotice += `; the session is kept as ${agent.session.id}`
   await agent.whenIdle()
   await sessions.flush(agent.session)
+  // Disposal cancels the turn, so a stopped run gets here as well, with an
+  // answer that is empty or unfinished.
+  if (state.ended) return
   const outcome = summarize(agent.session.events, firstSeq)
   io.stdout.write(outcome.text + '\n')
   if (outcome.reason?.kind === 'error') {
     io.stderr.write(`dsh: ${outcome.reason.error.code}: ${outcome.reason.error.message}\n`)
   }
+  state.ended = true
   io.exit(outcome.reason?.kind === 'completed' ? 0 : 1)
 }
 
@@ -155,5 +173,7 @@ export function apply(ctx: Context, config: Config): void {
     const notice = `dsh: ${from} declined a request; ${to} answers for the rest of the session. ${reason}`
     io.stderr.write(`${notice.replace(/\s+/g, ' ')}\n`)
   })
-  void run(ctx, config.task, io).catch((error: unknown) => { fail(io, error) })
+  const state: RunState = { ended: false, stopNotice: 'stopped before the task was started' }
+  ctx.effect(() => () => { fail(io, state, new Error(state.stopNotice)) }, 'headless-runner.stop')
+  void run(ctx, config.task, io, state).catch((error: unknown) => { fail(io, state, error) })
 }

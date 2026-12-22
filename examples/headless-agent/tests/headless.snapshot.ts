@@ -84,6 +84,7 @@ const deepseekDefaultsConfigPath = fileURLToPath(new URL('./fixtures/deepseek-de
 const headlessOverlayPath = fileURLToPath(new URL('./fixtures/headless-profile.cordis.yml', import.meta.url))
 const headlessSessionExpected = join(snapshotsDir, 'headless-profile', 'session.expected.jsonl')
 const headlessFailureExpected = join(snapshotsDir, 'headless-profile', 'stderr.expected.txt')
+const headlessStopExpected = join(snapshotsDir, 'headless-profile', 'stop.stderr.expected.txt')
 const modelSwitchScenarioDir = join(snapshotsDir, 'model-switch')
 const claudeCodeStandInDir = fileURLToPath(new URL('./fixtures/claude-code-stand-in', import.meta.url))
 const modelSwitchOverlayPath = join(claudeCodeStandInDir, 'cordis.patch.yml')
@@ -329,6 +330,40 @@ describe('headless stream-json snapshots', () => {
 
     expect(result.stdout).toBe('\n')
     await expect(result.stderr).toMatchFileSnapshot(headlessFailureExpected)
+  }, LOADER_SMOKE_TEST_TIMEOUT_MS)
+
+  it('says that a stopped run did not finish the task of its file through the product headless profile command', async () => {
+    const task = '--quiet is part of this brief, not a flag.\n\nServe the page with serve.mjs.\n'
+    let sessionId: unknown
+    const result = await runLoaderSmoke({
+      label: 'product headless profile stop snapshot',
+      tempDirPrefix: 'headless-snapshot-profile-stop-',
+      binScript: dshBinScript,
+      configPath: headlessOverlayPath,
+      binArgs: ['--profile', 'headless', '--patch', headlessOverlayPath, '--task-file', 'brief.md'],
+      tsconfigPath,
+      expectedExitCode: 1,
+      env: {
+        DSH_CLI_MOCK_STOP: '1',
+        DSH_TELEMETRY_DISABLED: '1',
+        NODE_OPTIONS: [process.env.NODE_OPTIONS, '--disable-warning=ExperimentalWarning'].filter(Boolean).join(' '),
+      },
+      prepare: async (cwd) => {
+        await prepareCliMockFixture(cwd)
+        await writeFile(join(cwd, 'brief.md'), task)
+      },
+      inspect: async (cwd) => {
+        const logs = await persistedLogs(cwd, join(cwd, '.dsh', 'sessions'))
+        expect(logs).toHaveLength(1)
+        sessionId = logs[0]?.header.id
+        const messages = parseJsonl(logs[0]?.content ?? '').filter(record => record.type === 'user/message')
+        expect(messages[0]?.data).toMatchObject({ content: [{ type: 'text', text: task }] })
+      },
+    })
+
+    expect(result.stdout).toBe('')
+    // The one volatile value is the id of the session found on disk.
+    await expect(result.stderr.replace(String(sessionId), '{{sessionId}}')).toMatchFileSnapshot(headlessStopExpected)
   }, LOADER_SMOKE_TEST_TIMEOUT_MS)
 
   /**

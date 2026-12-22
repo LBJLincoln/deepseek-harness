@@ -5,9 +5,16 @@ export const PROCESS_SHUTDOWN_TIMEOUT_MS = 5_000
 
 /** Process-exit controller shared by normal completion and Unix signal handlers. */
 export interface ProcessShutdown {
-  /** Start or join graceful disposal before allowing natural completion with `code`. */
+  /**
+   * Start or join graceful disposal before allowing natural completion with `code`.
+   * A disposal that a signal started keeps that signal's exit code, except 0:
+   * `code` replaces it, so an app can report that the signal stopped unfinished work.
+   */
   shutdown(code: number): Promise<void>
-  /** Start graceful disposal followed by exit, or force exit when shutdown is already running. */
+  /**
+   * Start graceful disposal followed by exit, or force exit when shutdown is already running.
+   * A forced exit with `code` 0 keeps the exit code that the running shutdown carries.
+   */
   interrupt(code: number): void
 }
 
@@ -27,6 +34,8 @@ export function createProcessShutdown(
 ): ProcessShutdown {
   let pending: Promise<void> | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
+  let interrupted = false
+  let exitCode = 0
   let completed = false
   let forceExited = false
 
@@ -51,26 +60,29 @@ export function createProcessShutdown(
 
   const start = (code: number, forceAfterDispose: boolean): Promise<void> => {
     if (pending !== undefined) return pending
-    timeout = setTimeout(() => { forceExitOnce(code) }, timeoutMs)
+    exitCode = code
+    timeout = setTimeout(() => { forceExitOnce(exitCode) }, timeoutMs)
     pending = Promise.resolve().then(dispose).then(
       () => {
-        if (forceAfterDispose) forceExitOnce(code)
-        else completeOnce(code)
+        if (forceAfterDispose) forceExitOnce(exitCode)
+        else completeOnce(exitCode)
       },
-      () => { forceExitOnce(code) },
+      () => { forceExitOnce(exitCode) },
     )
     return pending
   }
 
   return {
     shutdown(code) {
+      if (interrupted && exitCode === 0) exitCode = code
       return start(code, false)
     },
     interrupt(code) {
       if (pending !== undefined) {
-        forceExitOnce(code)
+        forceExitOnce(code === 0 ? exitCode : code)
         return
       }
+      interrupted = true
       void start(code, true)
     },
   }

@@ -8,7 +8,7 @@ import AgentDefaultModelConfig from '@deepseek-ai/dsh-agent-default-model'
 import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
 import SessionStore from '@deepseek-ai/dsh-session'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
-import { apply, Config, internals } from '../src/index.ts'
+import { apply, Config, inject, internals, name } from '../src/index.ts'
 
 const originalInternals = { ...internals }
 afterEach(() => { Object.assign(internals, originalInternals) })
@@ -123,13 +123,17 @@ describe('headless runner', () => {
       },
     })
     const result = await test.run()
+    // One flush confirms the log that holds the task, the other the finished run.
+    const order = ['flush', 'flush', 'exit']
     expect(result).toEqual({
       code: 0,
       out: 'final answer\n',
       err: '',
-      order: ['flush', 'exit'],
+      order,
     })
     await test.ctx.fiber.dispose()
+    // Disposal after the hand-over is the ordinary end of a run: it requests no second exit.
+    expect(result.order).toEqual(order)
   })
 
   it('waits for asynchronously appended events instead of racing Agent idleness', async () => {
@@ -234,12 +238,14 @@ describe('headless runner', () => {
     await ctx.fiber.dispose()
   })
 
-  it('abandons a run when the tree is disposed during Loader settlement', async () => {
+  it('reports a run disposed during Loader settlement as stopped before its task was started', async () => {
     const ctx = new Context()
-    let exited = false
-    internals.stdout = { write: () => true }
-    internals.stderr = { write: () => true }
-    ctx.provide('appExit', () => { exited = true })
+    const exits: number[] = []
+    let out = ''
+    let err = ''
+    internals.stdout = { write: (chunk: string) => { out += chunk; return true } }
+    internals.stderr = { write: (chunk: string) => { err += chunk; return true } }
+    ctx.provide('appExit', (code: number) => { exits.push(code) })
     const services = ctx.plugin((child: Context) => {
       child.provide('agentDefaultModel', { currentSelection: () => ({ provider: 'p', model: 'm' }) } as never)
       child.provide('sessions', {} as never)
@@ -253,8 +259,50 @@ describe('headless runner', () => {
     await services.dispose()
     release!()
     await new Promise(resolve => setTimeout(resolve, 10))
-    expect(exited).toBe(false)
+    expect(exits).toEqual([])
     await ctx.fiber.dispose()
+    expect({ exits, out, err }).toEqual({ exits: [1], out: '', err: 'dsh: stopped before the task was started\n' })
+  })
+
+  it.each([
+    { storage: 'a session log', durable: true },
+    { storage: 'no durable storage', durable: false },
+  ])('reports a run disposed during its turn as stopped, with $storage, and drops the answer the run still reaches', async ({ durable }) => {
+    const submitted = Promise.withResolvers<string>()
+    let unwind!: () => void
+    const unwinding = new Promise<void>((resolve) => { unwind = resolve })
+    const test = await bench({
+      async afterPrompt(session, message) {
+        submitted.resolve(session.id)
+        await unwinding
+        appendTurn(session, 1, message, 'late answer', true)
+      },
+    })
+    const exits: number[] = []
+    let out = ''
+    let err = ''
+    internals.stdout = { write: (chunk: string) => { out += chunk; return true } }
+    internals.stderr = { write: (chunk: string) => { err += chunk; return true } }
+    test.ctx.provide('appExit', (code: number) => { exits.push(code) })
+    if (durable) test.ctx.on('session/flush', () => {})
+    // Dispose the runner alone: with every service still up, only the runner
+    // can keep the run that unwinds from reporting a second end.
+    const runner = test.ctx.plugin({ name, inject, apply }, { task: 'do the thing' })
+    const sessionId = await submitted.promise
+    // The flush that follows the submission settles before the next macrotask.
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await runner.dispose()
+    const stopped = {
+      exits: [1],
+      out: '',
+      err: `dsh: stopped before the task was finished${durable ? `; the session is kept as ${sessionId}` : ''}\n`,
+    }
+    expect({ exits, out, err }).toEqual(stopped)
+
+    unwind()
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect({ exits, out, err }).toEqual(stopped)
+    await test.ctx.fiber.dispose()
   })
 
   it('fails loud without the launcher-provided exit request', () => {

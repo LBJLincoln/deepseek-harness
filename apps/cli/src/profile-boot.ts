@@ -215,9 +215,11 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
   }
   // Signals own teardown throughout the startup window, not only after boot()
   // settles: an inserted provider can publish before sibling rows finish mounting.
-  // SIGTERM is a supervisor's ordinary stop request and exits 0 on every
-  // surface — the launcher does not know whether the app considered its work
-  // complete; SIGINT is a user interrupt and reports 130.
+  // SIGTERM is a supervisor's ordinary stop request. The launcher does not know
+  // whether the app considered its work complete, so its own code is 0; an app
+  // stopped with unfinished work requests a failing code while it is disposed
+  // (`ctx.appExit`), and that code replaces the 0. SIGINT is a user interrupt
+  // and always reports 130.
   process.on('SIGTERM', () => { interrupt(0) })
   process.on('SIGINT', () => { interrupt(130) })
   installFailLoud(NAME, process, async () => {

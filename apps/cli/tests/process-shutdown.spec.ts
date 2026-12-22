@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createProcessShutdown,
   PROCESS_SHUTDOWN_TIMEOUT_MS,
+  type ProcessShutdown,
 } from '../src/process-shutdown.ts'
 
 function deferred(): { promise: Promise<void>; resolve: () => void; reject: (error: Error) => void } {
@@ -144,6 +145,64 @@ describe('process shutdown', () => {
     disposal.resolve()
     await shutdown.shutdown(0)
     expect(exit).toHaveBeenCalledOnce()
+  })
+
+  it("replaces a stop request's exit code 0, never a user interrupt's 130, with the failing code the app requests while it is disposed", async () => {
+    for (const { signal, code } of [{ signal: 0, code: 1 }, { signal: 130, code: 130 }]) {
+      const disposal = deferred()
+      const exit = vi.fn()
+      const complete = vi.fn()
+      const shutdown = createProcessShutdown(() => disposal.promise, exit, complete)
+
+      shutdown.interrupt(signal)
+      const joined = shutdown.shutdown(1)
+      expect(exit).not.toHaveBeenCalled()
+
+      disposal.resolve()
+      await joined
+      expect(exit.mock.calls).toEqual([[code]])
+      expect(complete).not.toHaveBeenCalled()
+    }
+  })
+
+  it('exits with the failing code the app requested when the disposal after a stop request reaches its bound', async () => {
+    vi.useFakeTimers()
+    const exit = vi.fn()
+    const shutdown = createProcessShutdown(() => new Promise(() => {}), exit, vi.fn())
+
+    shutdown.interrupt(0)
+    void shutdown.shutdown(1)
+    await vi.advanceTimersByTimeAsync(PROCESS_SHUTDOWN_TIMEOUT_MS)
+
+    expect(exit.mock.calls).toEqual([[1]])
+  })
+
+  it('forces exit on a second signal without hiding the failing code already on record', () => {
+    const forcedCodes = (request: (shutdown: ProcessShutdown) => void): unknown[] => {
+      const exit = vi.fn()
+      request(createProcessShutdown(() => new Promise(() => {}), exit, vi.fn()))
+      return exit.mock.calls.flat()
+    }
+
+    expect(forcedCodes((shutdown) => {
+      shutdown.interrupt(0)
+      void shutdown.shutdown(1)
+      shutdown.interrupt(0)
+    })).toEqual([1])
+    expect(forcedCodes((shutdown) => {
+      shutdown.interrupt(0)
+      void shutdown.shutdown(1)
+      shutdown.interrupt(130)
+    })).toEqual([130])
+    expect(forcedCodes((shutdown) => {
+      shutdown.interrupt(130)
+      shutdown.interrupt(0)
+    })).toEqual([130])
+    // A run that already failed is draining when the stop request arrives.
+    expect(forcedCodes((shutdown) => {
+      void shutdown.shutdown(1)
+      shutdown.interrupt(0)
+    })).toEqual([1])
   })
 
   it('coalesces normal shutdown calls without treating them as escalation', async () => {

@@ -4,7 +4,7 @@
  * the consumer pending.
  */
 
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdtempSync, openSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,7 +13,7 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import { internals, provideCmdline } from '@deepseek-ai/dsh-cmdline'
 import { afterEach, describe, expect, it } from 'vitest'
-import { apply, HEADLESS_STARTUP_SERVICE, type HeadlessStartupValues } from '../src/startup.ts'
+import { apply, HEADLESS_STARTUP_SERVICE, internals as startupInternals, type HeadlessStartupValues } from '../src/startup.ts'
 
 /** What one boot of the fixture tree observed. */
 interface Observed {
@@ -28,7 +28,22 @@ afterEach(async () => {
   for (const dispose of disposers.splice(0)) await dispose()
   internals.stdout = process.stdout
   internals.stderr = process.stderr
+  startupInternals.stdin = 0
 })
+
+/** Write `text` to a fresh file and return its path. */
+function taskFile(text: string): string {
+  const path = join(mkdtempSync(join(tmpdir(), 'dsh-headless-task-')), 'brief.md')
+  writeFileSync(path, text)
+  return path
+}
+
+/** Stand an open file in for standard input until the test ends. */
+function standardInput(text: string): void {
+  const descriptor = openSync(taskFile(text), 'r')
+  disposers.push(() => { closeSync(descriptor); return Promise.resolve() })
+  startupInternals.stdin = descriptor
+}
 
 /**
  * Mount the real provider over a runner stand-in.
@@ -96,9 +111,50 @@ describe('headless command-line provider', () => {
     expect(observed.exits).toEqual([1])
   })
 
+  // Leading dashes, blank lines, and the final newline: what a shell argument would lose or commander would parse.
+  const BRIEF = '--quiet is not a flag here\n\n  Build what serve.mjs needs.  \n'
+
+  it.each([
+    { from: 'a file', args: () => ['--task-file', taskFile(BRIEF)] },
+    { from: 'standard input', args: () => { standardInput(BRIEF); return ['--task-file', '-'] } },
+  ])('takes the task text from $from unchanged', async ({ args }) => {
+    const { task, observed } = await bootStartup(args())
+    expect(task).toEqual({ task: BRIEF })
+    expect(observed).toEqual({ exits: [], out: '', runnerConfig: { task: BRIEF } })
+  })
+
+  it.each([
+    {
+      invocation: 'a task given twice',
+      args: () => ['--task-file', taskFile(BRIEF), 'run', 'the', 'tests'],
+      error: () => 'give the task as text or with --task-file, not both',
+    },
+    {
+      invocation: 'a file that is not there',
+      args: () => ['--task-file', join(tmpdir(), 'dsh-no-such-dir', 'brief.md')],
+      error: ([, path]: string[]) => `cannot read the task from ${JSON.stringify(path)}: ENOENT: no such file or directory, open '${path}'`,
+    },
+    {
+      invocation: 'a file of whitespace',
+      args: () => ['--task-file', taskFile(' \n\t\n')],
+      error: ([, path]: string[]) => `no task text in ${JSON.stringify(path)}`,
+    },
+    {
+      invocation: 'empty standard input',
+      args: () => { standardInput(''); return ['--task-file', '-'] },
+      error: () => 'no task text in standard input',
+    },
+  ])('rejects $invocation in one line', async ({ args, error }) => {
+    const invocation = args()
+    const { task, observed } = await bootStartup(invocation)
+    expect(observed).toEqual({ exits: [1], out: `error: ${error(invocation)}\n` })
+    expect(task).toBeUndefined()
+  })
+
   it('prints its own help and leaves the runner pending', async () => {
     const { task, observed } = await bootStartup(['--help'])
     expect(observed.out).toContain('dsh --profile headless')
+    expect(observed.out).toContain('--task-file <path>')
     expect(task).toBeUndefined()
     expect(observed.runnerConfig).toBeUndefined()
     expect(observed.exits).toEqual([0])

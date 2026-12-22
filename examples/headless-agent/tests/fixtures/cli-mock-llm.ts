@@ -33,6 +33,13 @@ class CliMockAdapter extends LlmAdapter {
       yield { type: 'finish', reason: { kind: 'error', failure: { code: 'SERVER', message: 'CLI mock provider failed' } } }
       return
     }
+    if (process.env.DSH_CLI_MOCK_STOP === '1') {
+      // The stop request arrives while the model has not answered, and the
+      // answer never comes. Windows delivers no SIGTERM, only the process event.
+      if (process.platform === 'win32') process.emit('SIGTERM')
+      else process.kill(process.pid, 'SIGTERM')
+      await new Promise(() => {})
+    }
     const toolResult = options.messages.at(-1)?.content.find(block => block.type === 'tool-result')
     if (toolResult === undefined) {
       const args = JSON.stringify({ command: 'printf CLI_TOOL_ROUND_TRIP', description: 'Prove the CLI tool round trip.' })
