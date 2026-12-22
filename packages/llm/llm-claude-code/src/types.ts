@@ -122,7 +122,8 @@ export type ContinuityFallback =
 
 /**
  * How one request reached the installation, recorded on the answer's finish
- * chunk so the session log distinguishes a resumed step from a fresh one.
+ * chunk so the session log distinguishes a resumed step from a fresh one and
+ * names the model behind the catalog id.
  */
 export interface ClaudeCodeReplayState {
   /** Which of the two paths this step took. */
@@ -131,6 +132,8 @@ export interface ClaudeCodeReplayState {
   readonly productSessionId: string
   /** Why a `per-session` route still ran a fresh query; absent when it resumed. */
   readonly fallback?: ContinuityFallback
+  /** Model that wrote the answer, as the installation names it. */
+  readonly answeredBy?: string
 }
 
 /** How one request reaches the installation, decided before the query starts. */

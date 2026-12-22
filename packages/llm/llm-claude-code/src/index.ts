@@ -19,6 +19,10 @@
  * its prompt cache; `sessionContinuity: per-query` sends the whole conversation
  * in a fresh query every step instead.
  *
+ * When a model declines a request and the installation answers with another
+ * one, the route records the change in the session log and asks that model for
+ * the rest of the session.
+ *
  * ```yaml
  * - id: llm-claude-code
  *   name: '@deepseek-ai/dsh-llm-claude-code'
@@ -52,7 +56,7 @@ export {
   replayState,
   STREAM_IDLE_TIMEOUT_CODE,
 } from './adapter.ts'
-export type { ClaudeCodeAdapterDependencies, ClaudeCodeQuerySpec } from './adapter.ts'
+export type { ClaudeCodeAdapterDependencies, ClaudeCodeQuerySpec, SessionLog } from './adapter.ts'
 export {
   CLAUDE_CODE_EFFORTS,
   Config,
@@ -71,6 +75,8 @@ export {
   resumeRefusal,
 } from './continuity.ts'
 export type { TranscriptRelease } from './continuity.ts'
+export { reportedModelSwitch, switchedModel } from './model-switch.ts'
+export type { ReportedModelSwitch } from './model-switch.ts'
 export { claudeSpawnSpec, ManagedClaudeCodeProcess, sdkEnvironmentOverlay } from './process.ts'
 export { TAG_BASE, renderConversation, tagNamespace } from './render.ts'
 export {
@@ -81,7 +87,9 @@ export {
   MAX_TURNS_CODE,
   parseAnswer,
   PRODUCT_ERROR_CODE,
+  REFUSAL_CODE,
   resultFailure,
+  standingMessages,
   TRANSPORT_CODE,
 } from './response.ts'
 export {
@@ -141,6 +149,7 @@ export function apply(ctx: Context, config: Config): void {
       ctx.subprocess.resolveExecutable(CLAUDE_CODE_COMMAND, env, signal),
     spawn: spec => ctx.subprocess.spawn(spec),
     cwd: sessionId => queryDirectory(ctx.sessions, sessionId),
+    log: sessionId => sessionId === undefined ? undefined : ctx.sessions.get(sessionId),
   })
   ctx.llm.registerAdapter([options.provider], adapter)
   // Unloading the route releases every product session it created, so a

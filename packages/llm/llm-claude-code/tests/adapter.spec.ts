@@ -15,7 +15,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { InvariantInstaller } from '@deepseek-ai/dsh-invariants'
 import LlmRuntime, { BlockAssembler, createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmError, Message, StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore, { Session, SessionId } from '@deepseek-ai/dsh-session'
 import SubprocessRuntime from '@deepseek-ai/dsh-subprocess'
 import type {
   SubprocessHandle,
@@ -30,11 +30,16 @@ import type { Config } from '../src/config.ts'
 import type { ClaudeCodeAdapterDependencies } from '../src/adapter.ts'
 import {
   assistantMessage,
+  attributedMessage,
   BASE_CONFIG,
   BASH_TOOL,
+  DECLINED_NOTICE,
+  declinedNote,
+  declinedReport,
   routeConfig,
   errorResult,
   fakeChild,
+  overloadedReport,
   partialMessage,
   rateLimitEvent,
   request,
@@ -151,6 +156,7 @@ function deps(overrides: Partial<ClaudeCodeAdapterDependencies> = {}): ClaudeCod
       return fakeChild().handle
     },
     cwd: () => process.cwd(),
+    log: () => undefined,
     ...overrides,
   }
 }
@@ -273,6 +279,15 @@ describe('one query per request', () => {
     })
     expect(capturedOptions).not.toHaveProperty('outputFormat')
     expect(capturedOptions?.env?.['CLAUDE_AGENT_SDK_CLIENT_APP']).toBe('dsh/1')
+  })
+
+  it('keeps message text verbatim: no mention expanded, no file read, no command run, whatever the operator configured', async () => {
+    script({ messages: [assistantMessage(textBlock('ok')), successResult()] })
+    await collect(adapter(routeConfig({ env: { CLAUDE_CODE_DISABLE_ATTACHMENTS: '0' } })).stream(request()))
+
+    expect(capturedOptions?.env?.['CLAUDE_CODE_DISABLE_ATTACHMENTS']).toBe('1')
+    expect(capturedOptions?.settings).toEqual({ permissions: { deny: ['Read(//**)'] } })
+    expect(capturedOptions?.extraArgs).toEqual({ 'disable-slash-commands': null })
   })
 
   it('omits the product model when the operator let the installation choose', async () => {
@@ -663,6 +678,173 @@ describe('session continuity', () => {
   })
 })
 
+describe('a model that declined a request', () => {
+  const ROUTE = { provider: 'claude-code', model: 'default' }
+  const CONFIG = routeConfig({ models: [{ id: 'default', productModel: 'first-model' }, { id: 'fast', productModel: 'fast-model' }] })
+  const SWITCH = { ...ROUTE, from: 'first-model', to: 'second-model', reason: DECLINED_NOTICE }
+
+  /** An answer of one model, in the attribution the installation gives it. */
+  const answerBy = (model: string, ...content: readonly unknown[]): SDKMessage =>
+    attributedMessage({ uuid: `a-${model}`, responseId: `m-${model}`, model }, ...content.length === 0 ? [textBlock('ok')] : content)
+
+  /** The stream of a query whose first model declined and whose second one answered. */
+  const declinedThenAnswered = (): SDKMessage[] => [declinedReport(), answerBy('second-model'), successResult()]
+
+  /** A route whose requests all belong to one session. */
+  function routeOver(session: Session): ClaudeCodeAdapter {
+    return adapter(CONFIG, { log: () => session })
+  }
+
+  /** Run one step over a scripted query and return the model it asked and its chunks. */
+  async function step(
+    instance: ClaudeCodeAdapter,
+    messages: readonly SDKMessage[],
+    overrides: Partial<GenerateOptions> = {},
+  ): Promise<{ asked: string | undefined; chunks: StreamChunk[] }> {
+    script({ messages })
+    const chunks = await collect(instance.stream(request({ sessionId: SessionId('s'), ...overrides })))
+    return { asked: capturedOptions?.model, chunks }
+  }
+
+  /** The changes a session's log holds. */
+  const switches = (session: Session): unknown[] =>
+    session.events.filter(event => event.type === 'request/model-switch').map(event => event.data)
+
+  it('is asked no more in the session: the change is logged once and every later query asks the other model', async () => {
+    const session = Session.create(SessionId('s'))
+    const instance = routeOver(session)
+
+    const first = await step(instance, declinedThenAnswered(), { messages: history(0) })
+    const second = await step(instance, [answerBy('second-model'), successResult()], { messages: history(1) })
+    const third = await step(instance, [answerBy('second-model'), successResult()], { messages: history(2) })
+
+    expect([first.asked, second.asked, third.asked]).toEqual(['first-model', 'second-model', 'second-model'])
+    expect(switches(session)).toEqual([SWITCH])
+    // The product session goes on: only the model differs.
+    expect(capturedOptions?.resume).toBeDefined()
+    for (const { chunks } of [first, second, third]) {
+      expect(chunks.at(-1)).toMatchObject({ type: 'finish', replayState: { answeredBy: 'second-model' } })
+    }
+  })
+
+  it('stays out of a session resumed in another process, and of one whose history was compacted away', async () => {
+    const before = Session.create(SessionId('s'))
+    await step(routeOver(before), declinedThenAnswered())
+
+    const resumed = Session.create(SessionId('s'), before.events)
+    const { asked } = await step(routeOver(resumed), [answerBy('second-model'), successResult()], { messages: history(0) })
+
+    expect(asked).toBe('second-model')
+    expect(switches(resumed)).toEqual([SWITCH])
+  })
+
+  it('is not asked again by the retry when the answer after the change failed', async () => {
+    const session = Session.create(SessionId('s'))
+    const instance = routeOver(session)
+    script({ messages: [declinedReport()], failWith: new Error('the CLI died') })
+    expect(await failureOf(request({ sessionId: SessionId('s') }), instance)).toMatchObject({ code: 'TRANSPORT' })
+
+    const { asked } = await step(instance, [answerBy('second-model'), successResult()])
+    expect(asked).toBe('second-model')
+  })
+
+  it('is followed through a second change when the other model declines too', async () => {
+    const session = Session.create(SessionId('s'))
+    const instance = routeOver(session)
+    await step(instance, declinedThenAnswered())
+    await step(instance, [
+      declinedReport({ original_model: 'second-model', fallback_model: 'third-model' }),
+      answerBy('third-model'),
+      successResult(),
+    ])
+
+    const { asked } = await step(instance, [answerBy('third-model'), successResult()])
+    expect(asked).toBe('third-model')
+    expect(switches(session)).toEqual([SWITCH, { ...SWITCH, from: 'second-model', to: 'third-model' }])
+  })
+
+  it('is logged once when a request already under way is declined as well', async () => {
+    const session = Session.create(SessionId('s'))
+    const instance = routeOver(session)
+    script({ messages: declinedThenAnswered(), gapMs: 5 })
+    await Promise.all([
+      collect(instance.stream(request({ sessionId: SessionId('s') }))),
+      collect(instance.stream(request({ sessionId: SessionId('s'), purpose: 'session-title' }))),
+    ])
+    expect(switches(session)).toEqual([SWITCH])
+  })
+
+  it('leaves the other models of the catalog as they are', async () => {
+    const session = Session.create(SessionId('s'))
+    const instance = routeOver(session)
+    await step(instance, declinedThenAnswered())
+    const { asked } = await step(instance, [answerBy('fast-model'), successResult()], { model: 'fast' })
+    expect(asked).toBe('fast-model')
+  })
+
+  it.each<[string, readonly SDKMessage[]]>([
+    ['overloaded', [overloadedReport()]],
+    ['rate limited', [rateLimitEvent({ status: 'allowed_warning' })]],
+    ['declined in an answer outside the main conversation', [declinedReport({ scope: 'local' })]],
+  ])('is not replaced for being %s', async (_case, reports) => {
+    const session = Session.create(SessionId('s'))
+    const instance = routeOver(session)
+    const first = await step(instance, [...reports, answerBy('second-model'), successResult()])
+    const second = await step(instance, [answerBy('first-model'), successResult()])
+
+    expect([first.asked, second.asked]).toEqual(['first-model', 'first-model'])
+    expect(switches(session)).toEqual([])
+    // The log still says which model wrote that one answer.
+    expect(first.chunks.at(-1)).toMatchObject({ replayState: { answeredBy: 'second-model' } })
+  })
+
+  it('is asked again by the next request that names no session, whose answer still names its author', async () => {
+    const instance = adapter(CONFIG)
+    const first = await step(instance, declinedThenAnswered(), { sessionId: undefined as never })
+    const second = await step(instance, [answerBy('first-model'), successResult()], { sessionId: undefined as never })
+
+    expect([first.asked, second.asked]).toEqual(['first-model', 'first-model'])
+    expect(first.chunks.at(-1)).toMatchObject({ replayState: { answeredBy: 'second-model' } })
+  })
+
+  it('hands the agent loop none of the calls or text it published before declining', async () => {
+    const call = (command: string): unknown => toolUseBlock('mcp__dsh__bash', { command })
+    const { chunks } = await step(routeOver(Session.create(SessionId('s'))), [
+      attributedMessage({ uuid: 'u1', responseId: 'm1', model: 'first-model' }, textBlock('half'), call('declined once')),
+      declinedNote('m1'),
+      attributedMessage({ uuid: 'u2', responseId: 'm2', model: 'first-model' }, call('declined twice')),
+      declinedReport({ retracted_message_uuids: ['u2'] }),
+      attributedMessage({ uuid: 'u3', responseId: 'm3', model: 'second-model', supersedes: ['u2'] }, call('ls')),
+      errorResult('error_max_turns', ['Reached maximum number of turns (1)']),
+    ], { tools: [BASH_TOOL] })
+    const assembler = new BlockAssembler()
+    for (const chunk of chunks) assembler.push(chunk)
+
+    expect(assembler.blocks()).toEqual([{ type: 'tool-call', id: 'r1-0', name: 'bash', arguments: '{"command":"ls"}' }])
+  })
+
+  it('ends the request in a failure the retry policy does not repeat when no other model answers', async () => {
+    const session = Session.create(SessionId('s'))
+    const instance = routeOver(session)
+    script({
+      messages: [
+        declinedReport(),
+        assistantMessage(textBlock("API Error: second-model's safeguards flagged this message.")),
+        successResult({ is_error: true, stop_reason: 'refusal', result: "API Error: second-model's safeguards flagged this message." }),
+      ],
+      failWith: new Error('Claude Code returned an error result'),
+    })
+    const failure = await failureOf(request({ sessionId: SessionId('s') }), instance)
+
+    expect(failure).toMatchObject({ code: 'REFUSAL' })
+    expect((failure as Error).message).toContain("second-model's safeguards flagged this message.")
+    expect(instance.providerRetryPolicy('claude-code'))
+      .toMatchObject({ mode: 'normal', retryableCodes: expect.not.arrayContaining(['REFUSAL']) as string[] })
+    // The first change still holds for whatever the user asks next.
+    expect(switches(session)).toEqual([SWITCH])
+  })
+})
+
 describe('catalog and route metadata', () => {
   it('describes the route and its declared models', async () => {
     const instance = adapter(routeConfig({
@@ -824,6 +1006,24 @@ describe('the plugin on a real context', () => {
 
     await collect(ctx.llm.stream(request({ sessionId: session.id })))
     expect(capturedOptions?.cwd).toBe(process.cwd())
+
+    await dispose()
+  })
+
+  it('keeps the model a session was changed to in that session\'s log', async () => {
+    const { ctx, dispose } = await mounted()
+    const session = ctx.sessions.create(SessionId('declined'))
+    const child = fakeChild()
+    script({ messages: [declinedReport(), assistantMessage(textBlock('ok')), successResult()], child })
+    await collect(ctx.llm.stream(request({ sessionId: session.id })))
+    script({ messages: [assistantMessage(textBlock('ok')), successResult()], child })
+    await collect(ctx.llm.stream(request({ sessionId: session.id })))
+
+    expect(capturedOptions?.model).toBe('second-model')
+    expect(session.events.at(-1)).toMatchObject({
+      type: 'request/model-switch',
+      data: { provider: 'claude-code', model: 'default', from: 'first-model', to: 'second-model' },
+    })
 
     await dispose()
   })

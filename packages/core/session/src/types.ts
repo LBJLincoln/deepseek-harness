@@ -220,6 +220,23 @@ export interface RequestContext {
 }
 
 /**
+ * One change of the model a provider answers a session with, made because the
+ * model it asked declined a request.
+ */
+export interface RequestModelSwitch {
+  /** Registered provider route the change belongs to. */
+  provider: string
+  /** Model id the session's requests name on that route; requests go on naming it. */
+  model: string
+  /** Model that declined, as the provider names it. */
+  from: string
+  /** Model the provider asks instead from this record on, as the provider names it. */
+  to: string
+  /** Why, in the provider's own words. Text for the user; never parsed. */
+  reason: string
+}
+
+/**
  * Why a `request/header` snapshot was appended: `'initial'` — the log's first
  * header (a new conversation); `'resume'` — a loop instance's first request
  * over a log that already has header events (process restart, fork seed);
@@ -307,6 +324,16 @@ export interface SessionEventMap {
    * changes. It does not participate in request reconstruction or header equality.
    */
   'request/context': RequestContext
+  /**
+   * The provider answers this session's requests for one route and model with
+   * another model from here on, because the model it asked declined a request.
+   * The route's adapter appends one record per change, when the provider
+   * reports it and before the answer, and asks the latest record's `to` for
+   * every later request on that route and model, so the change holds for the
+   * rest of the session. Log-only; an auxiliary request may append it outside
+   * any turn.
+   */
+  'request/model-switch': RequestModelSwitch
   /**
    * Marks the end of a constructor seed. Events before it have smaller seq
    * values and came from the seed (resume, fork, or replay); this lifecycle

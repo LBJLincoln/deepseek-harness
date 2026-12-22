@@ -99,6 +99,16 @@ interface SessionEventMap {
    */
   'request/context': RequestContext
   /**
+   * The provider answers this session's requests for one route and model with
+   * another model from here on, because the model it asked declined a request.
+   * The route's adapter appends one record per change, when the provider
+   * reports it and before the answer, and asks the latest record's `to` for
+   * every later request on that route and model, so the change holds for the
+   * rest of the session. Log-only; an auxiliary request may append it outside
+   * any turn.
+   */
+  'request/model-switch': RequestModelSwitch
+  /**
    * Marks the end of a constructor seed. Events before it have smaller seq
    * values and came from the seed (resume, fork, or replay); this lifecycle
    * produced none of them. This log-only event is the durable projection of
@@ -188,6 +198,31 @@ interface RequestContext {
   model: string
   /** Maximum combined request and response context in tokens, when advertised. */
   contextWindow?: number
+}
+```
+
+<a id="the-model-change-event-requestmodel-switch"></a>
+
+### 模型更换事件：`request/model-switch`
+
+模型可能拒绝一条请求，提供方随后可以换另一个模型作答，并在这段对话中一直使用它。正是这条更换记录让后续请求改问新模型，无论是在本进程中，还是在恢复或 fork 了该日志的进程中。它对模型不可见：`request/header` 仍然写明会话选定的模型 id，也就是 harness 所请求的模型。追加该记录的路由是 [`dsh-llm-claude-code`](../../packages/llm/llm-claude-code/README.md#a-model-that-declines)，打印它的是[一次性任务运行器](../../packages/bundle/headless/README.md)。被拒绝且没有其他模型接手的请求不追加记录，而是直接失败。
+
+```ts type-equiv
+/**
+ * One change of the model a provider answers a session with, made because the
+ * model it asked declined a request.
+ */
+interface RequestModelSwitch {
+  /** Registered provider route the change belongs to. */
+  provider: string
+  /** Model id the session's requests name on that route; requests go on naming it. */
+  model: string
+  /** Model that declined, as the provider names it. */
+  from: string
+  /** Model the provider asks instead from this record on, as the provider names it. */
+  to: string
+  /** Why, in the provider's own words. Text for the user; never parsed. */
+  reason: string
 }
 ```
 

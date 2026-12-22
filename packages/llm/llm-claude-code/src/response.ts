@@ -9,6 +9,7 @@
 import type {
   NonNullableUsage,
   SDKAssistantMessage,
+  SDKMessage,
   SDKRateLimitInfo,
   SDKResultMessage,
 } from '@anthropic-ai/claude-agent-sdk'
@@ -49,6 +50,16 @@ export const TRANSPORT_CODE = 'TRANSPORT'
  */
 export const RATE_LIMIT_CODE = 'RATE_LIMIT'
 
+/**
+ * Code for a request the model declined with no other model left to answer it.
+ * The default retry policy does not repeat it: the same request is declined
+ * again, after the model has read the whole conversation once more.
+ */
+export const REFUSAL_CODE = 'REFUSAL'
+
+/** Stop reason of a response the model declined to give. */
+const REFUSAL_STOP_REASON = 'refusal'
+
 /** HTTP status the API answers a request it refused for its rate with. */
 const TOO_MANY_REQUESTS = 429
 
@@ -78,12 +89,55 @@ function toolCall(called: string, input: unknown, offered: ReadonlySet<string>):
   return { name, arguments: callArguments(input, name) }
 }
 
+/** The held messages but for the ones a list of message uuids names. */
+function withoutUuids(
+  held: readonly SDKAssistantMessage[],
+  uuids: readonly string[] = [],
+): readonly SDKAssistantMessage[] {
+  return held.filter(one => !uuids.includes(one.uuid))
+}
+
+/**
+ * Fold one message of a query into the assistant messages its answer consists
+ * of.
+ *
+ * A model can write text and complete tool calls before it declines, and the
+ * product publishes them as they arrive. It then asks again and names what no
+ * longer counts: the messages it retracted when another model took over, or
+ * the API response its note about the declined one refers to. Those leave the
+ * answer here; otherwise the harness would show that text and run those calls
+ * beside the ones of the response that stands.
+ * @param held - the assistant messages that stand so far.
+ * @param message - the query's next message.
+ * @returns the assistant messages that stand after it.
+ */
+export function standingMessages(
+  held: readonly SDKAssistantMessage[],
+  message: SDKMessage,
+): readonly SDKAssistantMessage[] {
+  switch (message.type) {
+    case 'assistant':
+      return [...withoutUuids(held, message.supersedes), message]
+    case 'system':
+      return message.subtype === 'model_refusal_fallback'
+        ? withoutUuids(held, message.retracted_message_uuids)
+        : held
+    case 'user': {
+      // Newer than the pinned SDK's types, and absent on every other user message.
+      const declined = (message as { refused_message_id?: unknown }).refused_message_id
+      return declined === undefined ? held : held.filter(one => one.message.id !== declined)
+    }
+    default:
+      return held
+  }
+}
+
 /**
  * Read the answer out of the query's assistant messages, in the order the
  * product published them. One API message may arrive as several assistant
  * messages, one per block, so text joins across messages and calls keep their
  * order across them.
- * @param messages - every assistant message the query published.
+ * @param messages - the query's assistant messages that stand.
  * @param offered - the harness tool names this request offered.
  * @returns the visible text and the tool calls to hand back to the agent loop.
  */
@@ -119,15 +173,17 @@ export function parseAnswer(
  * product runs the call it just asked for and has no turn left to speak again.
  * That terminal is this route's normal end for a tool-calling reply; a bound
  * reached with no call is the failure {@link resultFailure} codes as
- * `MAX_TURNS`.
+ * `MAX_TURNS`. A query that ends on a declined response delivers nothing,
+ * whatever the model wrote before it declined.
  * @param result - the product's result message.
- * @param messages - every assistant message the query published.
+ * @param messages - the query's assistant messages that stand.
  * @returns true when the answer is the query's outcome rather than a failure.
  */
 export function deliversAnswer(
   result: SDKResultMessage,
   messages: readonly SDKAssistantMessage[],
 ): boolean {
+  if (result.stop_reason === REFUSAL_STOP_REASON) return false
   if (result.subtype === 'success') return !result.is_error
   return result.subtype === 'error_max_turns'
     && messages.some(message => message.message.content.some(block => block.type === 'tool_use'))
@@ -213,7 +269,9 @@ function usageLimitFailure(
  * its own in `result` — a connection, rate, or capacity failure of the request
  * it made — so that text joins the detail: the installation's usage limit is
  * `QUOTA`, carrying the delay until the stated reset; a 429 with no such
- * notice is `RATE_LIMIT`; the residue is transient.
+ * notice is `RATE_LIMIT`; the residue is transient. A query that ended on a
+ * declined response is `REFUSAL` ahead of all of these, because its stop
+ * reason states it and the text is the product's explanation to the user.
  * @param message - the product's result message.
  * @param rateLimit - the last rate-limit event the query published, when it published one.
  * @param now - epoch milliseconds the result was read at; the reset delay is measured from it.
@@ -229,6 +287,7 @@ export function resultFailure(
     .filter(part => typeof part === 'string' && part.length > 0)
     .join(' ')
   const text = `llm-claude-code: the query failed: ${detail}`
+  if (message.stop_reason === REFUSAL_STOP_REASON) return new LlmError(text, REFUSAL_CODE)
   if (isContextWindowExceededError(detail)) return new LlmError(text, CONTEXT_WINDOW_EXCEEDED_CODE)
   if (isUsageLimitRefusal(rateLimit, detail)) return usageLimitFailure(text, detail, rateLimit, now, apiStatus(message))
   switch (message.subtype) {

@@ -12,7 +12,8 @@
  * session that already holds it is this route's own choice, made per request
  * under the configured `sessionContinuity` and recorded on the answer. Every
  * query runs in the requesting harness session's working directory, which the
- * installation states to the model and files the product session under.
+ * installation states to the model and files the product session under, and
+ * asks the model the installation last changed that session to, when it did.
  *
  * @module @deepseek-ai/dsh-llm-claude-code/adapter
  */
@@ -23,6 +24,7 @@ import {
   type Options,
   type Query,
   type SDKAssistantMessage,
+  type SDKMessage,
   type SDKRateLimitInfo,
   type SDKResultMessage,
   type SpawnOptions,
@@ -36,6 +38,7 @@ import type {
   ResolvedRetryPolicy,
   StreamChunk,
 } from '@deepseek-ai/dsh-llm'
+import type { Session } from '@deepseek-ai/dsh-session'
 import {
   scrubbedParentEnv,
   type SubprocessHandle,
@@ -48,6 +51,7 @@ import {
   planContinuity,
   ProductSessionTable,
 } from './continuity.ts'
+import { reportedModelSwitch, switchedModel } from './model-switch.ts'
 import { claudeSpawnSpec, ManagedClaudeCodeProcess } from './process.ts'
 import { renderConversation } from './render.ts'
 import {
@@ -56,6 +60,7 @@ import {
   isUsageLimitRefusal,
   parseAnswer,
   resultFailure,
+  standingMessages,
   TRANSPORT_CODE,
 } from './response.ts'
 import { MCP_SERVER_NAME, toolOffer } from './tools.ts'
@@ -87,6 +92,27 @@ const NO_OFFERED_TOOLS: ReadonlySet<string> = new Set()
 /** Permission posture: never prompt, and deny anything not pre-approved. */
 export const PERMISSION_MODE = 'dontAsk'
 
+/**
+ * Environment that keeps the installation from expanding message text. It looks
+ * for `@` mentions in every message it is sent and replaces them: a path by the
+ * file's content, an agent's name by an instruction to start that agent. The
+ * text of this route's messages is tool output, file content, and other
+ * people's words, so a mention in it must reach the model as text. Fixed, and
+ * applied over the configured `env`, because it is a security property of the
+ * route.
+ */
+const VERBATIM_MESSAGES_ENV = { CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' } satisfies Options['env']
+
+/**
+ * Settings that deny the installation every file read of its own, whichever
+ * way a message or a later version of it asks for one. The harness reads files
+ * through its own tools; the installation needs none.
+ */
+const NO_FILE_READS = { permissions: { deny: ['Read(//**)'] } } satisfies Options['settings']
+
+/** CLI flag, without a value, that keeps a message from running one of the installation's commands or skills. */
+const NO_COMMANDS = { 'disable-slash-commands': null } satisfies Options['extraArgs']
+
 /** Timeout code carried by this route's idle watchdog. */
 export const STREAM_IDLE_TIMEOUT_CODE = 'LLM_STREAM_IDLE_TIMEOUT'
 
@@ -114,13 +140,25 @@ export interface ClaudeCodeAdapterDependencies {
    * session the store does not hold.
    */
   cwd: (sessionId: GenerateOptions['sessionId']) => string
+  /**
+   * Log of the session a request names, which holds the model the installation
+   * last changed that session to. `undefined` for a request that names no
+   * session: a change reported for one is over with its answer.
+   */
+  log: (sessionId: GenerateOptions['sessionId']) => SessionLog | undefined
 }
+
+/** What the route reads from and appends to a harness session. */
+export type SessionLog = Pick<Session, 'events' | 'append'>
 
 /** Everything one query needs after the request has been resolved and rendered. */
 export interface ClaudeCodeQuerySpec {
   /** Validated route facts for this request. */
   readonly options: ResolvedClaudeCodeOptions
-  /** Catalog entry the request selected. */
+  /**
+   * Catalog entry the request selected, whose `productModel` is the model to
+   * ask: the configured one, or the one the installation changed the session to.
+   */
   readonly model: ClaudeCodeModel
   /** Which product session this step runs in and where, whether it resumes one, and what it sends. */
   readonly plan: ContinuityPlan
@@ -155,23 +193,25 @@ function sessionOptions(plan: ContinuityPlan): Options {
 }
 
 /**
- * Record how one step reached the installation on the answer it produced.
+ * Record how one step reached the installation, and which model answered it,
+ * on the answer it produced.
  *
  * The seam logs the finish chunk verbatim and carries its adapter state onto
  * the assembled assistant message, so the session log distinguishes a step
  * that resumed a product session from one that sent the whole conversation,
- * and names why whenever a `per-session` route could not resume.
+ * names why whenever a `per-session` route could not resume, and names the
+ * model behind the catalog id on every answer.
  * @param plan - the continuity this step ran under.
+ * @param answeredBy - the model that wrote the answer, as the installation
+ *   names it; `undefined` for a query that published no message.
  * @returns the adapter-private state for this step's finish chunk.
  */
-export function replayState(plan: ContinuityPlan): ClaudeCodeReplayState {
-  if (plan.kind === 'resumed') {
-    return { continuity: 'resumed', productSessionId: plan.productSessionId }
-  }
+export function replayState(plan: ContinuityPlan, answeredBy: string | undefined): ClaudeCodeReplayState {
   return {
-    continuity: 'fresh',
+    continuity: plan.kind,
     productSessionId: plan.productSessionId,
-    ...plan.fallback === undefined ? {} : { fallback: plan.fallback },
+    ...plan.kind === 'resumed' || plan.fallback === undefined ? {} : { fallback: plan.fallback },
+    ...answeredBy === undefined ? {} : { answeredBy },
   }
 }
 
@@ -189,7 +229,7 @@ export function claudeQueryOptions(spec: ClaudeCodeQuerySpec): Options {
     abortController: spec.controller,
     cwd: spec.plan.cwd,
     pathToClaudeCodeExecutable: spec.executable,
-    env: { ...scrubbedParentEnv(), ...spec.options.env },
+    env: { ...scrubbedParentEnv(), ...spec.options.env, ...VERBATIM_MESSAGES_ENV },
     // The harness prompt is the prompt: a custom string replaces the product's
     // own preset instead of appending to it.
     systemPrompt: spec.plan.rendered.systemPrompt,
@@ -205,6 +245,8 @@ export function claudeQueryOptions(spec: ClaudeCodeQuerySpec): Options {
     mcpServers: spec.offer === undefined ? {} : { [MCP_SERVER_NAME]: spec.offer.server },
     strictMcpConfig: true,
     settingSources: [],
+    settings: NO_FILE_READS,
+    extraArgs: NO_COMMANDS,
     ...sessionOptions(spec.plan),
     ...spec.model.productModel === undefined ? {} : { model: spec.model.productModel },
     ...spec.options.effort === undefined ? {} : { effort: spec.options.effort },
@@ -323,6 +365,31 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     return found
   }
 
+  /**
+   * The catalog entry one request asks: the one it named, with the model the
+   * installation changed its session to in place of the configured one.
+   */
+  private entryInForce(options: GenerateOptions, log: SessionLog | undefined): ClaudeCodeModel {
+    const entry = this.entry(options.model)
+    const switched = log === undefined ? undefined : switchedModel(log.events, options)
+    return switched === undefined ? entry : { ...entry, productModel: switched }
+  }
+
+  /**
+   * Append a change of the session's model to its log the moment the
+   * installation reports it. The answer that follows can still fail, and the
+   * next request must ask the new model in that case too. A report that names
+   * the model already in force adds nothing, so the user reads each change
+   * once: a second request of the session can be under way while the first one
+   * is declined, and is then declined itself.
+   */
+  private recordModelSwitch(options: GenerateOptions, log: SessionLog | undefined, message: SDKMessage): void {
+    const reported = reportedModelSwitch(message)
+    if (reported === undefined || log === undefined) return
+    if (switchedModel(log.events, options) === reported.to) return
+    log.append('request/model-switch', { provider: options.provider, model: options.model, ...reported })
+  }
+
   /** Describe one catalog entry for a selector. */
   private info(provider: string, model: ClaudeCodeModel): LlmModelInfo {
     return {
@@ -418,7 +485,8 @@ export class ClaudeCodeAdapter extends LlmAdapter {
    * `LlmError`, which the seam turns into the stream's terminal finish.
    */
   private async runPlannedQuery(options: GenerateOptions, plan: ContinuityPlan): Promise<StreamChunk[]> {
-    const model = this.entry(options.model)
+    const log = this.deps.log(options.sessionId)
+    const model = this.entryInForce(options, log)
     const offer = toolOffer(options.tools ?? [])
     const executable = await this.resolveExecutable(options.signal)
     const consumer = new AbortController()
@@ -439,7 +507,7 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     // The newest rate-limit state the installation published during the query;
     // a `rejected` one is the structured account of a usage-limit refusal.
     let rateLimit: SDKRateLimitInfo | undefined
-    const assistants: SDKAssistantMessage[] = []
+    let assistants: readonly SDKAssistantMessage[] = []
     try {
       query = officialQuery({
         prompt: plan.rendered.prompt,
@@ -458,9 +526,11 @@ export class ClaudeCodeAdapter extends LlmAdapter {
       while (true) {
         const next = await watchdog.next(iterator)
         if (next.done) break
-        if (next.value.type === 'result') result = next.value
-        if (next.value.type === 'assistant') assistants.push(next.value)
-        if (next.value.type === 'rate_limit_event') rateLimit = next.value.rate_limit_info
+        const message = next.value
+        assistants = standingMessages(assistants, message)
+        if (message.type === 'result') result = message
+        if (message.type === 'rate_limit_event') rateLimit = message.rate_limit_info
+        this.recordModelSwitch(options, log, message)
       }
     } catch (error: unknown) {
       const failure = this.queryFailure(error, options.signal, watchdog.signal, rateLimit)
@@ -481,7 +551,7 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     }
     if (!deliversAnswer(result, assistants)) throw resultFailure(result, rateLimit)
     const answer = parseAnswer(assistants, offer?.names ?? NO_OFFERED_TOOLS)
-    return answerChunks(answer, result.usage, result.uuid, replayState(plan))
+    return answerChunks(answer, result.usage, result.uuid, replayState(plan, assistants.at(-1)?.message.model))
   }
 
   /** Resolve the installation's CLI, naming the fix when the host has none. */

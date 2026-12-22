@@ -83,6 +83,9 @@ const deepseekDefaultsConfigPath = fileURLToPath(new URL('./fixtures/deepseek-de
 const headlessOverlayPath = fileURLToPath(new URL('./fixtures/headless-profile.cordis.yml', import.meta.url))
 const headlessSessionExpected = join(snapshotsDir, 'headless-profile', 'session.expected.jsonl')
 const headlessFailureExpected = join(snapshotsDir, 'headless-profile', 'stderr.expected.txt')
+const modelSwitchScenarioDir = join(snapshotsDir, 'model-switch')
+const claudeCodeStandInDir = fileURLToPath(new URL('./fixtures/claude-code-stand-in', import.meta.url))
+const modelSwitchOverlayPath = join(claudeCodeStandInDir, 'cordis.patch.yml')
 const cliMockLlmPluginPath = fileURLToPath(new URL('./fixtures/cli-mock-llm.ts', import.meta.url))
 const refreshing = process.env.DSH_SNAPSHOT === 'refresh'
 
@@ -321,6 +324,39 @@ describe('headless stream-json snapshots', () => {
 
     expect(result.stdout).toBe('\n')
     await expect(result.stderr).toMatchFileSnapshot(headlessFailureExpected)
+  }, LOADER_SMOKE_TEST_TIMEOUT_MS)
+
+  it('stays on the model that answered for a declined one through the product claude-code profile command', async () => {
+    const sessionExpected = join(modelSwitchScenarioDir, 'session.expected.jsonl')
+    const result = await runLoaderSmoke({
+      label: 'product claude-code profile model switch snapshot',
+      tempDirPrefix: 'headless-snapshot-model-switch-',
+      binScript: dshBinScript,
+      configPath: modelSwitchOverlayPath,
+      binArgs: ['--profile', 'claude-code', '--patch', modelSwitchOverlayPath, 'Prove that a declined model is asked once.'],
+      tsconfigPath,
+      env: {
+        DSH_PERMISSION_MODE: 'danger-full-access',
+        DSH_TELEMETRY_DISABLED: '1',
+        NODE_OPTIONS: [process.env.NODE_OPTIONS, '--disable-warning=ExperimentalWarning'].filter(Boolean).join(' '),
+        PATH: [claudeCodeStandInDir, process.env.PATH].join(delimiter),
+      },
+      inspect: async (cwd) => {
+        const logs = await persistedLogs(cwd, join(cwd, '.dsh', 'sessions'))
+        expect(logs).toHaveLength(1)
+        const actual = logs[0]
+        if (actual === undefined) throw new Error('the claude-code profile did not persist its session')
+        const session = scrubRequestHeaders(normalizeSessionLog(actual.content, contextFromLogs([actual.content])))
+        if (refreshing) await writeFile(sessionExpected, session)
+        expect(session).toBe(await readFile(sessionExpected, 'utf8'))
+        const changes = parseJsonl(actual.content).filter(record => record.type === 'request/model-switch')
+        expect(changes).toHaveLength(1)
+      },
+    })
+
+    // The second query asked the other model directly: nobody declined it.
+    expect(result.stdout).toBe('Answered by other-model, asked for other-model.\n')
+    await expect(result.stderr).toMatchFileSnapshot(join(modelSwitchScenarioDir, 'stderr.expected.txt'))
   }, LOADER_SMOKE_TEST_TIMEOUT_MS)
 
   it('prints the original Loader activation error through the assembled one-shot app', async () => {

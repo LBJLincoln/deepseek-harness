@@ -99,6 +99,16 @@ interface SessionEventMap {
    */
   'request/context': RequestContext
   /**
+   * The provider answers this session's requests for one route and model with
+   * another model from here on, because the model it asked declined a request.
+   * The route's adapter appends one record per change, when the provider
+   * reports it and before the answer, and asks the latest record's `to` for
+   * every later request on that route and model, so the change holds for the
+   * rest of the session. Log-only; an auxiliary request may append it outside
+   * any turn.
+   */
+  'request/model-switch': RequestModelSwitch
+  /**
    * Marks the end of a constructor seed. Events before it have smaller seq
    * values and came from the seed (resume, fork, or replay); this lifecycle
    * produced none of them. This log-only event is the durable projection of
@@ -188,6 +198,31 @@ interface RequestContext {
   model: string
   /** Maximum combined request and response context in tokens, when advertised. */
   contextWindow?: number
+}
+```
+
+<a id="the-model-change-event-requestmodel-switch"></a>
+
+### The model change event: `request/model-switch`
+
+A model can decline a request, and a provider can then have another model answer and keep it for the conversation. The record of that change is what makes later requests ask the new model, in this process or in one that resumed or forked the log, and it is not model-visible: `request/header` goes on naming the model id the session selected, which is what the harness asked for. [`dsh-llm-claude-code`](../../packages/llm/llm-claude-code/README.md#a-model-that-declines) is the route that appends it, and the [one-shot runner](../../packages/bundle/headless/README.md) prints it. A declined request that no other model takes over appends nothing and fails.
+
+```ts type-equiv
+/**
+ * One change of the model a provider answers a session with, made because the
+ * model it asked declined a request.
+ */
+interface RequestModelSwitch {
+  /** Registered provider route the change belongs to. */
+  provider: string
+  /** Model id the session's requests name on that route; requests go on naming it. */
+  model: string
+  /** Model that declined, as the provider names it. */
+  from: string
+  /** Model the provider asks instead from this record on, as the provider names it. */
+  to: string
+  /** Why, in the provider's own words. Text for the user; never parsed. */
+  reason: string
 }
 ```
 

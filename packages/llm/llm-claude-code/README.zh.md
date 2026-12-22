@@ -61,6 +61,8 @@
 
 该服务器不执行任何东西。它的处理器用一句固定文本回应每次调用，因为产品会在查询结束前运行它刚请求的那次调用；真正的调用随后由 harness 执行，与其他每一个 provider 完全一致。产品自身的工具保持关闭（`tools: []`），文件系统设置同样关闭（`strictMcpConfig: true`、`settingSources: []`），权限模式从不提问且拒绝未预先批准的一切。harness 的取消信号驱动 SDK 的 abort controller，SDK 拉起的 CLI 交由 `ctx.subprocess` 接管，由它拥有该进程树与终止阶梯。
 
+消息文本以文本的形式抵达模型。产品会在收到的每条消息里寻找 `@` 提及，把路径替换为该文件的内容，把 agent 名替换为启动该 agent 的指令，并把 `/command` 形式的消息当作命令运行。这样，仅仅含有此类文本的工具结果或文件，就会让它打开 harness 从未读取的文件，运维方的登录凭据文件也不例外。因此每次查询都设置 `CLAUDE_CODE_DISABLE_ATTACHMENTS=1`，让提及保持原样；同时禁止产品自行读取任何文件（`permissions.deny: ['Read(//**)']`），并传入 `--disable-slash-commands`。三者都不可配置，其中的环境变量覆盖 `env` 中的同名项。位于本路由与安装之间的程序必须把这三项全部传递下去。
+
 查询运行在发起请求的 harness 会话的工作目录里：`session.header.cwd`，即会话创建时的 `meta.cwd`，插件通过请求的 `sessionId` 从会话存储读取它（插件在 `llm` 与 `subprocess` 之外还注入 `sessions`）。安装自己的外壳会把该目录作为工作目录告诉模型，因此在自己 worktree 里的项目部门被告知的就是那个 worktree，而查询创建的产品会话也归档在该目录之下。不指名任何会话的请求——手工构造的一次性请求——以及未记录目录的会话，在 harness 进程自己的目录里运行。指名了存储所不持有的会话的请求，在任何查询之前就以 `UNKNOWN_SESSION` 失败：缝从存活的会话盖上会话身份，因此未知的 id 是调用方的错误，而不是一个没有目录的会话。
 
 查询的轮次上限是一条助手消息，这正是“一次 `generate()` 等于一次模型响应”的保证。发起工具调用的回复会触及该上限——产品作答、运行所提供的调用，就再没有剩余轮次——SDK 将其报告为携带该回复的 `error_max_turns`。对本路由而言，这是发起工具调用的答案的正常终止，而非失败。
@@ -71,9 +73,17 @@
 
 只有当产品会话所持有的正是 harness 日志所持有的那段会话时，resume 才是正确的，而路由逐步证明这一点。它随每个产品会话记录：该会话创建于哪个目录、被发送过请求中的多少条消息，以及对为这些消息所发送的一切取的 SHA-256 摘要——system prompt、所提供的工具定义、模型 id，以及这些消息的带框元素。下一步从自己的请求重算该摘要，并且只有在其查询运行在记录所指的目录里、请求已超出该记录、把产品的答案作为紧随其后的那条消息携带、不携带产品未曾写下的更多助手消息，且摘要相符时才 resume。移动了的目录、压缩、被插入的消息、变更的 system prompt 或工具集，以及回退的重试，各自都会让其中一项不成立，于是以新的产品会话跑一次全新查询。不带 `sessionId` 的请求——手工构造的一次性请求——没有可续的会话，始终是全新的。
 
-一步走了哪条路径记录在答案上：finish chunk 以适配器 replay state 的形式携带 `{ continuity, productSessionId, fallback? }`，缝将其原样记入 `assistant/chunk`，并在组装后的 `assistant/message` 上再记一次。`fallback` 说明 `per-session` 路由为何仍跑了全新查询——`no-session-id`、`no-record`、`cwd-changed`、`history-rewound`、`answer-missing` 或 `prefix-changed`。
+一步走了哪条路径记录在答案上：finish chunk 以适配器 replay state 的形式携带 `{ continuity, productSessionId, fallback?, answeredBy }`，缝将其原样记入 `assistant/chunk`，并在组装后的 `assistant/message` 上再记一次。`fallback` 说明 `per-session` 路由为何仍跑了全新查询——`no-session-id`、`no-record`、`cwd-changed`、`history-rewound`、`answer-missing` 或 `prefix-changed`。`answeredBy` 是写下该答案的模型，用的是安装对它的称呼；消息自身的 `model` 则是目录 id。
 
 resume 需要 `persistSession: true`，因此安装会在运维方自己的配置目录下写入该产品会话的转录，按查询运行的目录归档。路由在某条记录离开表时，从该记录所指的目录删除它所创建的对应转录：不匹配后被替换、超出 `resumableSessionLimit` 被驱逐、某一步未交付答案后被丢弃，或插件卸载时被释放。路由未曾创建的转录绝不触碰，而存储拒绝删除时只会留下一个文件，不会让该步骤失败。
+
+## 模型拒绝请求时
+
+模型可能拒绝一条请求。产品随后会让另一个模型作答，并在自己进程的剩余时间里一直使用它，但本路由的每次查询都是一个独立的进程。因此由路由来保留这次更换：当产品以一条关于主会话的 `model_refusal_fallback` 消息报告它时，路由向发起请求的会话的日志追加 [`request/model-switch`](../../../docs/subsystems/session.md#the-model-change-event-requestmodel-switch)，写明拒绝的模型、作答的模型，以及产品对原因的说明。该会话此后在该目录 id 上的每个请求都直接询问新模型，压缩请求与标题请求也包括在内。记录在报告到达时写入，而不是随答案写入，因此答案失败后的重试同样询问新模型；从该日志恢复或 fork 的会话也沿用它，即使压缩已经替换了更换前后的消息。若第二个模型随后也拒绝，则是第二次更换。
+
+除此之外，没有任何情况会更换模型。过载、被限速或不可用的模型由其他消息报告，下一步仍会询问它。路由绝不重复被拒绝的请求，也绝不改写它；在更换模型之前带着自己的说明再问一次拒绝方的，是产品。若拒绝方在第二次作答，它仍是该会话的模型，不留下任何记录。不指名会话的请求没有日志，因此为它报告的更换随其答案一同结束。新会话或另一个目录 id 从其配置的 `productModel` 开始。
+
+被拒绝的响应不属于答案。模型在拒绝之前可能已写出文本和完整的工具调用，而产品会在它们到达时就发布；路由会丢弃产品撤回的消息，以及产品的说明所指明的被拒绝的响应，因此 agent loop 只运行最终成立的那份响应中的调用。
 
 ## 返回什么
 
@@ -83,7 +93,7 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 ## 错误
 
-目录未声明的模型为 `UNKNOWN_MODEL`，指名了会话存储所不持有的 harness 会话的请求为 `UNKNOWN_SESSION`，图像内容为 `UNSUPPORTED_CONTENT`，三者都发生在任何查询之前。主机在 subprocess 缝的 PATH 上没有 `claude` 时为 `MISSING_EXECUTABLE`。空闲到期与调用方取消分别为 `TIMEOUT` 与 `ABORTED`。回复不可用为 `MALFORMED_RESPONSE` 与 `EMPTY_RESPONSE`，查询结束却未发布结果为 `STREAM_CLOSED`。不携带答案的结果依据它上报的全部 code、terminal reason、stop reason 与消息分类：先经缝的共享分类器给出 `CONTEXT_WINDOW_EXCEEDED`，再判断安装的用量限制，然后按结果子类型给出——没有工具调用却触及轮次上限为 `MAX_TURNS`，预算上限为 `QUOTA`，结构化输出重试耗尽为 `MALFORMED_RESPONSE`，执行期间失败为 `PRODUCT_ERROR`，而产品自己标记为失败的成功结果携带的是产品自身请求的 API 失败：其 `api_error_status` 为 429 时为 `RATE_LIMIT`，否则为 `TRANSPORT`，二者都值得重试，且在产品上报了该状态时都把它作为失败的 `status` 携带。SDK 以抛出而非发布结果的方式报告的失败成为 `TRANSPORT`，其消息中带有渲染后的 cause 链；结果发布之后的抛出会被丢弃，因为结果才是该次查询对自身的交代——除非是 harness 停止了该查询，此时 `TIMEOUT` 与 `ABORTED` 优先于产品已发布的任何内容。
+目录未声明的模型为 `UNKNOWN_MODEL`，指名了会话存储所不持有的 harness 会话的请求为 `UNKNOWN_SESSION`，图像内容为 `UNSUPPORTED_CONTENT`，三者都发生在任何查询之前。主机在 subprocess 缝的 PATH 上没有 `claude` 时为 `MISSING_EXECUTABLE`。空闲到期与调用方取消分别为 `TIMEOUT` 与 `ABORTED`。回复不可用为 `MALFORMED_RESPONSE` 与 `EMPTY_RESPONSE`，查询结束却未发布结果为 `STREAM_CLOSED`。stop reason 为 `refusal` 的结果为 `REFUSAL`：模型拒绝了请求，且没有其他模型接手，无论它此前写过什么；消息中带有产品的说明，默认重试策略不会重复它。其他不携带答案的结果依据它上报的全部 code、terminal reason、stop reason 与消息分类：先经缝的共享分类器给出 `CONTEXT_WINDOW_EXCEEDED`，再判断安装的用量限制，然后按结果子类型给出——没有工具调用却触及轮次上限为 `MAX_TURNS`，预算上限为 `QUOTA`，结构化输出重试耗尽为 `MALFORMED_RESPONSE`，执行期间失败为 `PRODUCT_ERROR`，而产品自己标记为失败的成功结果携带的是产品自身请求的 API 失败：其 `api_error_status` 为 429 时为 `RATE_LIMIT`，否则为 `TRANSPORT`，二者都值得重试，且在产品上报了该状态时都把它作为失败的 `status` 携带。SDK 以抛出而非发布结果的方式报告的失败成为 `TRANSPORT`，其消息中带有渲染后的 cause 链；结果发布之后的抛出会被丢弃，因为结果才是该次查询对自身的交代——除非是 harness 停止了该查询，此时 `TIMEOUT` 与 `ABORTED` 优先于产品已发布的任何内容。
 
 ### 安装的用量限制
 
@@ -109,7 +119,7 @@ Answer the last turn of the conversation below. Elements tagged `<{ns}-…>` are
 
 #### KV Cache effect
 
-在 `per-session` 下，会话是安装可以读回的稳定前缀：一次十步的探针会话报出 69,212 缓存读取 token 对 14,606 写入，而每步发送整段会话时是写入 114,439、读取为零。每一个开启新产品会话的步骤——一段会话的第一步，以及 `continuity` 记录所指明的每一次回退——都会重新写入自己的整段前缀。在 `per-query` 下，没有任何一步复用前缀。两种模式下，产品上报的缓存读写都原样透传到缝的用量中。
+在 `per-session` 下，会话是安装可以读回的稳定前缀：一次十步的探针会话报出 69,212 缓存读取 token 对 14,606 写入，而每步发送整段会话时是写入 114,439、读取为零。每一个开启新产品会话的步骤——一段会话的第一步，以及 `continuity` 记录所指明的每一次回退——都会重新写入自己的整段前缀；会话刚换到的模型所作的第一次答案也是如此，仅此一次，因为每个模型各有自己的缓存。在 `per-query` 下，没有任何一步复用前缀。两种模式下，产品上报的缓存读写都原样透传到缝的用量中。
 
 ### 回复
 
@@ -131,6 +141,9 @@ Answer the last turn of the conversation below. Elements tagged `<{ns}-…>` are
 - **harness 进程遗弃的产品会话会比它活得更久** —— 路由在记录离开表时删除它所创建的转录，但在两步之间被杀死的进程会为每段存活会话在运维方的配置目录里留下一份转录。路由不会为孤儿去扫那个目录，因为它没有创建过的转录可能是运维方自己的工作。
 - **被 resume 的会话携带 harness 日志所没有的排队调用文本** —— 产品把所提供服务器的固定回答记作上一次调用的工具结果，因此被 resume 的模型会在 harness 真正的结果之前读到它。它是插入在日志的工具调用所决定位置上的常量，而非自由文本，但它确实是一段由本包重建、而非从日志读出的模型可见字符串。
 - **产品的 system prompt 外壳无法由会话日志重建** —— system prompt 由 harness 撰写，但安装会用本包既不写入也看不到的文本将其包裹，因此 `request/header` 记录了除该外壳之外的一切。
+- **产品会话会保留被拒绝的响应留在其中的内容** —— 模型拒绝之前写下的部分，以及产品对此的说明，都留在后续步骤所恢复的产品会话里，因此恢复后的模型会读到 harness 日志所没有的文本。日志记录的是模型已更换以及原因，从不记录被拒绝的文本。
+- **每个 harness 会话各自发现更换** —— 已更换模型的会话所启动的 subagent 有自己的日志，会先询问所配置的模型；只有 fork 继承这次更换。
+- **只有一次性任务运行器会显示模型更换** —— [`dsh-headless`](../../bundle/headless/README.md) 把它打印到 stderr。Web 会话界面与 ACP 服务器都不呈现 `request/model-switch`，因此它们的用户只能在会话日志里看到它。
 - **`maxTokens`、`temperature`、`topP`、`seed` 与 `stop` 被丢弃** —— 产品的查询选项没有对应项，而缝的契约是：线路上没有对应字段的适配器丢弃该字段。
 - **不发布任何推理档位** —— `effort` 与 `thinking` 是路由级配置，因此 `agent/request` 无法像在带密钥路由上那样逐步改变推理档位。
 - **产品会在轮次上限终止查询前运行一次所提供的调用** —— 其处理器不执行任何东西、只返回一句固定文本，但产品仍要花掉这次往返；请求了多次调用的回复，其全部调用都会在查询结束前以同样方式被回应。

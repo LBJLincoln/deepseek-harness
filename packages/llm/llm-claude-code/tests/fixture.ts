@@ -10,6 +10,7 @@ import type {
   NonNullableUsage,
   SDKAssistantMessage,
   SDKMessage,
+  SDKModelRefusalFallbackMessage,
   SDKRateLimitInfo,
   SDKResultMessage,
 } from '@anthropic-ai/claude-agent-sdk'
@@ -92,6 +93,95 @@ export function usageLimitResult(overrides: Partial<SDKResultMessage> = {}): SDK
 /** One rate-limit event, which the installation publishes when its usage state changes. */
 export function rateLimitEvent(info: SDKRateLimitInfo): SDKMessage {
   return { type: 'rate_limit_event', rate_limit_info: info, uuid: 'l1', session_id: 's1' } as unknown as SDKMessage
+}
+
+/**
+ * The product's words for a request a model declined, as its report carries
+ * them; the model names are this suite's own.
+ */
+export const DECLINED_NOTICE = "first-model's safeguards flagged this message. Switched to second-model.\n\nDetails: `[cyber]`"
+
+/**
+ * The product's report that `first-model` declined a request and
+ * `second-model` answers the session from here on, field for field as the
+ * installation publishes it, `scope` included, which the pinned SDK's types do
+ * not name.
+ */
+export function declinedReport(
+  overrides: Partial<SDKModelRefusalFallbackMessage> & { readonly scope?: string } = {},
+): SDKMessage {
+  return {
+    type: 'system',
+    subtype: 'model_refusal_fallback',
+    trigger: 'refusal',
+    direction: 'retry',
+    scope: 'session',
+    original_model: 'first-model',
+    fallback_model: 'second-model',
+    request_id: null,
+    api_refusal_category: 'cyber',
+    api_refusal_explanation: null,
+    retracted_message_uuids: [],
+    refused_user_message_uuid: null,
+    content: DECLINED_NOTICE,
+    uuid: 'd1',
+    session_id: 's1',
+    ...overrides,
+  } as SDKMessage
+}
+
+/**
+ * The product's report that a model is overloaded and another one answers this
+ * turn, after which it asks the first one again. Not part of the SDK's public
+ * message union.
+ */
+export function overloadedReport(): SDKMessage {
+  return {
+    type: 'system',
+    subtype: 'model_fallback',
+    trigger: 'overloaded',
+    original_model: 'first-model',
+    fallback_model: 'second-model',
+    content: 'Switched to second-model due to high demand for first-model',
+    uuid: 'o1',
+    session_id: 's1',
+  } as unknown as SDKMessage
+}
+
+/**
+ * The note the product adds after a declined response before it asks once
+ * more, naming that response by its API message id.
+ */
+export function declinedNote(responseId: string): SDKMessage {
+  return {
+    type: 'user',
+    message: { role: 'user', content: [{ type: 'text', text: 'Your response above was stopped.' }] },
+    parent_tool_use_id: null,
+    isSynthetic: true,
+    refused_message_id: responseId,
+    uuid: 'n1',
+    session_id: 's1',
+  } as unknown as SDKMessage
+}
+
+/** Which model wrote one assistant message, in which API response, and what it replaces. */
+export interface Attribution {
+  readonly uuid: string
+  readonly responseId: string
+  readonly model: string
+  readonly supersedes?: readonly string[]
+}
+
+/** One assistant message with the attribution the installation publishes. */
+export function attributedMessage(by: Attribution, ...content: readonly unknown[]): SDKAssistantMessage {
+  return {
+    type: 'assistant',
+    message: { id: by.responseId, model: by.model, role: 'assistant', type: 'message', content, usage: usage() },
+    parent_tool_use_id: null,
+    uuid: by.uuid,
+    session_id: 's1',
+    ...by.supersedes === undefined ? {} : { supersedes: by.supersedes },
+  } as unknown as SDKAssistantMessage
 }
 
 /** One assistant message of the query, carrying the blocks the API delivered. */

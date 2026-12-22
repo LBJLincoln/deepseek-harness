@@ -1,0 +1,3 @@
+#!/bin/sh
+# Found on PATH in place of the installed program by the scenarios that use it.
+exec node --disable-warning=ExperimentalWarning "$(dirname "$0")/program.ts" "$@"

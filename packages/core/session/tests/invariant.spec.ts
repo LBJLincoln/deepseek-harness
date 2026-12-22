@@ -421,6 +421,19 @@ describe('session-log invariants', () => {
     expect(() => open.append('turn/end', { turn: 1, reason: { kind: 'completed' } })).not.toThrow()
   })
 
+  it('accepts a model switch whether or not a turn is open', async () => {
+    const { ctx } = await setup()
+    const session = ctx.sessions.create(SessionId('model-switch-anywhere'))
+    const change = { provider: 'p', model: 'm', from: 'first', to: 'second', reason: 'declined' }
+    expect(() => {
+      session.append('request/model-switch', change)
+      session.append('turn/start', { turn: 1 })
+      session.append('request/model-switch', { ...change, from: 'second', to: 'third' })
+      session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    }).not.toThrow()
+    expect(session.deriveMessages()).toEqual([])
+  })
+
   it('removes all listeners when the companion is disposed', async () => {
     const { ctx, fiber } = await setup()
     const session = ctx.sessions.create()

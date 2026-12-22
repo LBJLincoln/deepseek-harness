@@ -146,5 +146,14 @@ export function apply(ctx: Context, config: Config): void {
     throw new Error('headless-runner: the launcher must provide ctx.appExit before the tree mounts')
   }
   const io: HeadlessIo = { stdout: internals.stdout, stderr: internals.stderr, exit }
+  // The answer on stdout does not say which model wrote it, so the user reads a
+  // change of the model here, when it happens and once per change. A provider's
+  // reason can span several lines; the notice is one.
+  ctx.on('session/event', (_session, event) => {
+    if (event.type !== 'request/model-switch') return
+    const { from, to, reason } = event.data
+    const notice = `dsh: ${from} declined a request; ${to} answers for the rest of the session. ${reason}`
+    io.stderr.write(`${notice.replace(/\s+/g, ' ')}\n`)
+  })
   void run(ctx, config.task, io).catch((error: unknown) => { fail(io, error) })
 }

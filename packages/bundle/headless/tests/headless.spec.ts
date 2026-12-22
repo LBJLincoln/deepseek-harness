@@ -172,6 +172,23 @@ describe('headless runner', () => {
     await test.ctx.fiber.dispose()
   })
 
+  it('tells the user in one line on stderr that another model answers, and why, without failing the run', async () => {
+    const test = await bench({
+      afterPrompt(session, message) {
+        session.append('request/model-switch', {
+          provider: 'test-provider', model: 'test-model', from: 'first-model', to: 'second-model', reason: 'It was flagged.\n\nDetails: `[x]`',
+        })
+        appendTurn(session, 1, message, 'answer of the second model', true)
+      },
+    })
+    expect(await test.run()).toMatchObject({
+      code: 0,
+      out: 'answer of the second model\n',
+      err: 'dsh: first-model declined a request; second-model answers for the rest of the session. It was flagged. Details: `[x]`\n',
+    })
+    await test.ctx.fiber.dispose()
+  })
+
   it('exits 1 when the owned interval contains no turn', async () => {
     const test = await bench({ afterPrompt: () => {} })
     expect(await test.run()).toMatchObject({ code: 1, out: '\n', err: '' })

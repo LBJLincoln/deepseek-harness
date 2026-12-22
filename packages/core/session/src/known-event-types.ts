@@ -62,6 +62,7 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
   'read-barrier/scope',
   'request/context',
   'request/header',
+  'request/model-switch',
   'sandbox/mode',
   'schedule/change',
   'session/end-seed',

@@ -12,10 +12,16 @@ import {
   mapUsage,
   parseAnswer,
   resultFailure,
+  standingMessages,
 } from '../src/response.ts'
+import type { SDKAssistantMessage, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import {
   assistantMessage,
+  attributedMessage,
+  declinedNote,
+  declinedReport,
   errorResult,
+  partialMessage,
   successResult,
   textBlock,
   toolUseBlock,
@@ -78,12 +84,67 @@ describe('parseAnswer', () => {
   })
 })
 
+describe('standingMessages', () => {
+  const call = (command: string): unknown => toolUseBlock('mcp__dsh__bash', { command })
+
+  /** The answer of a query that published these messages. */
+  function answer(messages: readonly SDKMessage[]): unknown {
+    return parseAnswer(messages.reduce<readonly SDKAssistantMessage[]>(standingMessages, []), OFFERED)
+  }
+
+  it('keeps every block of a response the product did not take back', () => {
+    expect(answer([
+      partialMessage(),
+      attributedMessage({ uuid: 'a', responseId: 'm1', model: 'first-model' }, textBlock('listing ')),
+      attributedMessage({ uuid: 'b', responseId: 'm1', model: 'first-model' }, call('ls')),
+      errorResult('error_max_turns'),
+    ])).toEqual({ content: 'listing ', toolCalls: [{ name: 'bash', arguments: '{"command":"ls"}' }] })
+  })
+
+  it('drops what a model wrote and called before it declined, both times it was asked', () => {
+    // The order the installation publishes: a declined response, its note, the
+    // second declined response, the report that retracts it, and the answer of
+    // the other model, which names the retracted message once more.
+    expect(answer([
+      attributedMessage({ uuid: 'a', responseId: 'm1', model: 'first-model' }, textBlock('half an answer')),
+      attributedMessage({ uuid: 'b', responseId: 'm1', model: 'first-model' }, call('declined once')),
+      declinedNote('m1'),
+      attributedMessage({ uuid: 'c', responseId: 'm2', model: 'first-model' }, call('declined twice')),
+      declinedReport({ retracted_message_uuids: ['c'] }),
+      attributedMessage({ uuid: 'd', responseId: 'm3', model: 'second-model', supersedes: ['c'] }, call('ls')),
+      errorResult('error_max_turns'),
+    ])).toEqual({ content: '', toolCalls: [{ name: 'bash', arguments: '{"command":"ls"}' }] })
+  })
+
+  it('drops a message the answer supersedes when the report that retracts it is missing or names none', () => {
+    const held = [attributedMessage({ uuid: 'c', responseId: 'm2', model: 'first-model' }, textBlock('half an answer'))]
+    expect(standingMessages(held, declinedReport({ retracted_message_uuids: undefined as never }))).toEqual(held)
+    const real = attributedMessage({ uuid: 'd', responseId: 'm3', model: 'second-model', supersedes: ['c'] }, textBlock('whole'))
+    expect(standingMessages(held, real)).toEqual([real])
+  })
+
+  it('leaves the answer alone for messages that retract nothing', () => {
+    const held = [assistantMessage(textBlock('whole'))]
+    const toolResult = { type: 'user', message: { role: 'user', content: [] }, parent_tool_use_id: null } as unknown as SDKMessage
+    const status = { type: 'system', subtype: 'status' } as unknown as SDKMessage
+    for (const message of [toolResult, status, partialMessage(), successResult()]) {
+      expect(standingMessages(held, message)).toEqual(held)
+    }
+  })
+})
+
 describe('deliversAnswer', () => {
   it('delivers a successful query and a turn bound the reply\'s call ended', () => {
     expect(deliversAnswer(successResult(), [assistantMessage(textBlock('hi'))])).toBe(true)
     expect(deliversAnswer(errorResult('error_max_turns'), [
       assistantMessage(toolUseBlock('mcp__dsh__bash', { command: 'ls' })),
     ])).toBe(true)
+  })
+
+  it('withholds whatever a model wrote before it declined, however the query ended', () => {
+    const partial = [assistantMessage(textBlock('half an answer')), assistantMessage(toolUseBlock('bash', { command: 'ls' }))]
+    expect(deliversAnswer(successResult({ stop_reason: 'refusal' }), partial)).toBe(false)
+    expect(deliversAnswer(errorResult('error_max_turns', [], { stop_reason: 'refusal' }), partial)).toBe(false)
   })
 
   it('withholds a turn bound with no call, a product API failure, and every other subtype', () => {
@@ -123,6 +184,15 @@ describe('resultFailure', () => {
     ['error_during_execution', 'PRODUCT_ERROR'],
   ] as const)('maps %s to %s', (subtype, code) => {
     expect(resultFailure(errorResult(subtype))).toMatchObject({ code })
+  })
+
+  it('codes a request no model answered as a refusal, ahead of anything its text resembles', () => {
+    const words = "API Error: second-model's safeguards flagged this message. See the usage limit reached page."
+    const failure = resultFailure(successResult({ is_error: true, terminal_reason: 'api_error', stop_reason: 'refusal', result: words }))
+    expect(failure.failure).toEqual({
+      code: 'REFUSAL',
+      message: `llm-claude-code: the query failed: success api_error refusal ${words}`,
+    })
   })
 
   it('classifies a success result the product itself marked failed as transient', () => {
