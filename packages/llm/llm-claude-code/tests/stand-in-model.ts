@@ -1,12 +1,19 @@
 /**
  * A local stand-in for the model API behind the installed program: it answers
  * every request with a script instead of a model, declines or overloads the
- * models it is told to, refuses pictures when told to, and keeps the body of
- * each request it was sent.
+ * models it is told to, refuses pictures or whole requests when told to, and
+ * keeps the body of each request it was sent.
  */
 
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+
+/** How the API refuses a request for its size. */
+const SIZE_REFUSALS = {
+  tokens: { status: 400, error: { type: 'invalid_request_error', message: 'prompt is too long: 200508 tokens > 200000 maximum' } },
+  bytes: { status: 413, error: { type: 'request_too_large', message: 'Request exceeds the maximum size' } },
+  pictures: { status: 400, error: { type: 'invalid_request_error', message: 'messages.0.content: Too much media: 0 document pages + 101 images > 100' } },
+} as const
 
 /** What the stand-in does with the requests of one test. */
 export interface StandInScript {
@@ -18,6 +25,8 @@ export interface StandInScript {
   readonly overloaded?: readonly string[]
   /** Answer HTTP 400 to a request that holds a picture, as the API does for one beyond its limits. */
   readonly refusesPictures?: boolean
+  /** Refuse every request for its size in tokens, in bytes, or in pictures. */
+  readonly tooLarge?: keyof typeof SIZE_REFUSALS
 }
 
 /** One content block of a request, as far as the tests read it. */
@@ -111,7 +120,7 @@ function answerEvents(script: StandInScript, model: string, number: number): rea
 
 /**
  * Start a stand-in on a free local port.
- * @param script - which models decline, after which output, which are overloaded, and whether pictures are refused.
+ * @param script - which models decline, after which output, which are overloaded, and whether pictures or requests are refused.
  * @returns the running stand-in.
  */
 export async function startStandInModel(script: StandInScript = {}): Promise<StandInModel> {
@@ -131,6 +140,11 @@ export async function startStandInModel(script: StandInScript = {}): Promise<Sta
       requests.push({ model, body, shown })
       if (script.overloaded?.includes(model) === true) {
         response.writeHead(529, json).end('{"type":"error","error":{"type":"overloaded_error","message":"stand-in"}}')
+        return
+      }
+      if (script.tooLarge !== undefined) {
+        const { status, error } = SIZE_REFUSALS[script.tooLarge]
+        response.writeHead(status, json).end(JSON.stringify({ type: 'error', error }))
         return
       }
       if (script.refusesPictures === true && shown.some(block => block.type === 'image')) {

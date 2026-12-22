@@ -6,7 +6,7 @@
  * @module @deepseek-ai/dsh-token-meter/estimate
  */
 
-import type { ContentBlock, Message } from '@deepseek-ai/dsh-llm'
+import type { ContentBlock, ImageBlock, Message } from '@deepseek-ai/dsh-llm'
 import type { EpochHeader } from '@deepseek-ai/dsh-session'
 
 /** Fixed text-density estimate used until exact tokenization is needed. */
@@ -17,6 +17,21 @@ const BLOCK_OVERHEAD = 4
 
 /** Role-field framing overhead added to every priced message. */
 export const ROLE_OVERHEAD = 4
+
+/** Fixed picture-density estimate: the pixels one token pays for at the Claude API. */
+const PIXELS_PER_TOKEN = 750
+
+/** Pixels of the longer side beyond which a provider scales a picture down before the model reads it. */
+const LONGEST_IMAGE_SIDE = 2000
+
+/**
+ * Price one picture by the pixels the model reads. Its reference in the log has
+ * the same length for every picture and says nothing about its size.
+ */
+function estimateImage({ width, height }: ImageBlock['attachment']): number {
+  const scale = Math.min(1, LONGEST_IMAGE_SIDE / Math.max(width, height))
+  return Math.ceil(width * scale * height * scale / PIXELS_PER_TOKEN)
+}
 
 /**
  * Price content blocks recursively under the fixed density heuristic.
@@ -35,6 +50,9 @@ export function estimateContent(blocks: readonly ContentBlock[]): number {
         tokens += Math.ceil(block.name.length / CHARS_PER_TOKEN)
           + Math.ceil(block.arguments.length / CHARS_PER_TOKEN)
           + BLOCK_OVERHEAD
+        break
+      case 'image':
+        tokens += estimateImage(block.attachment) + BLOCK_OVERHEAD
         break
       case 'tool-result':
         tokens += estimateContent(block.content) + BLOCK_OVERHEAD

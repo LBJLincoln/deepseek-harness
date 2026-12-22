@@ -264,6 +264,14 @@ describe('resultFailure', () => {
     ]))).toMatchObject({ code: 'QUOTA' })
   })
 
+  it.each([
+    ['too long for the window', { result: 'Prompt is too long', terminal_reason: 'prompt_too_long', api_error_status: 400 }],
+    ['too heavy for one request', { result: 'Request too large (max 32MB).', terminal_reason: 'api_error', api_error_status: 413 }],
+    ['too full of pictures', { result: 'API Error: a document in the conversation could not be processed.', terminal_reason: 'image_error', api_error_status: 400 }],
+  ] as const)('reports a conversation that is %s as context overflow, whatever words the product uses', (_label, reported) => {
+    expect(resultFailure(usageLimitResult({ ...reported, stop_reason: 'stop_sequence' }))).toMatchObject({ code: 'CONTEXT_WINDOW_EXCEEDED' })
+  })
+
   it('names the subtype, terminal reason, and stop reason in its message', () => {
     const result = errorResult('error_during_execution', ['upstream unavailable'], {
       terminal_reason: 'api_error',

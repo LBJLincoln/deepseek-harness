@@ -18,6 +18,8 @@ Status: implemented
 - **连续性摘要。** 含有图片的前缀，其摘要取自该列表，列表以附件引用指明每张图片。引用的 id 是字节的哈希，因此摘要无需读取图片就覆盖了它们。
 - **失败。** 存储无法读取的图片会让该步骤在查询开始之前失败，以携带存储自己的 `ATTACHMENT_*` code 的 `LlmError` 报告。缝只上报 harness 自己的错误类的 code，因此原样抛出存储的错误，到达时会变成 `UNKNOWN`。产品会话保持原样，因为没有向它发送任何内容。
 - **大小。** 路由发送存储中的原始字节，并依靠已安装的程序把它们控制在模型 API 的限制之内。该程序的具体做法列在 [README](../../../../packages/llm/llm-claude-code/README.md#pictures-beyond-the-model-apis-limits) 中。
+- **窗口已满。** token 计量器按像素为图片计价：缩小到单边不超过 2,000 像素之后，每 750 像素一个 token。在本路由有记录的会话中，一张图片的实际花费是该值的 1.0 到 1.2 倍。若按其引用的长度计价，约 45 个 token，一段由图片组成的会话看上去就几乎是空的：压缩找不到可以浓缩的内容，会话会在模型拒绝它时终止。
+- **因大小而被拒绝的请求。** 该程序对超出窗口的会话以 terminal reason `prompt_too_long` 报告；对图片合计超过 32 MB，或图片数量超过模型 API 所接受数量的会话，以 `image_error` 报告；所用的措辞是共享分类器不认识的。路由把它们都报告为 `CONTEXT_WINDOW_EXCEEDED`，于是压缩会浓缩会话，并重新询问该步骤。
 
 `listModels` 与 `resolveModel` 为每个条目声明 `['text', 'image']`。基础 profile 挂载了附件存储与 `dsh-tool-fs`，因此 `claude-code` profile 此前就提供 `read_image`；使该工具得以成功的是这项声明。
 
@@ -28,6 +30,8 @@ Status: implemented
 **在渲染时用文本替换过大的图片。** 路由就需要把这些限制作为配置，并扣下程序本可展示的图片。若某个程序不再缩小图片，这仍是可用的修复办法：那时端到端测试会失败。
 
 **由路由缩小图片。** 程序反正会缩小它，第二次缩小会损失细节。路由还会因此依赖一个图像库。
+
+**从过重的请求中去掉最早的图片。** 产品会话持有这些图片，因此路由必须重新发送整个会话，其花费与浓缩会话相同，而且图片会消失，却没有留下它们所展示内容的摘要。
 
 **把每个 prompt 都作为带块的用户消息发送。** 不含图片的步骤会以不同于以往的途径抵达程序，却没有任何收益。
 
@@ -45,4 +49,4 @@ Status: implemented
 
 ## Verification
 
-该包的 `tests/render.spec.ts`、`tests/continuity.spec.ts`、`tests/prompt.spec.ts` 与 `tests/adapter.spec.ts` 覆盖每张图片的位置、摘要、内容块与失败 code。`tests/stand-in-model.e2e.ts` 从已安装程序的请求中读出：在全新查询与 resume 的查询中，存储的字节都在原来的位置抵达模型 API；一张宽 9,000 像素的图片与一张以 base64 计超过 5 MB 的图片都在限制之内抵达；API 拒绝某张图片时会话仍能继续。`examples/headless-agent` 的 `picture` 快照通过组装后的 `claude-code` profile 运行 `read_image`，并固定会话日志中的引用。
+该包的 `tests/render.spec.ts`、`tests/continuity.spec.ts`、`tests/prompt.spec.ts` 与 `tests/adapter.spec.ts` 覆盖每张图片的位置、摘要、内容块与失败 code。`tests/stand-in-model.e2e.ts` 从已安装程序的请求中读出：在全新查询与 resume 的查询中，存储的字节都在原来的位置抵达模型 API；一张宽 9,000 像素的图片与一张以 base64 计超过 5 MB 的图片都在限制之内抵达；API 拒绝某张图片时会话仍能继续；因大小而被拒绝的会话以 `CONTEXT_WINDOW_EXCEEDED` 到达。`dsh-compaction-basic` 的 `tests/pictures.spec.ts` 浓缩一段窗口被图片填满的会话。`examples/headless-agent` 的 `picture` 快照通过组装后的 `claude-code` profile 运行 `read_image`，并固定会话日志中的引用。

@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { AttachmentId } from '@deepseek-ai/dsh-attachment'
 import { createUserMessage, CallId, createMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, Message, TokenUsage } from '@deepseek-ai/dsh-llm'
 import SessionStore, { Session, SessionId, canonicalHeader } from '@deepseek-ai/dsh-session'
@@ -143,6 +144,24 @@ describe('TokenMeter pricing', () => {
     }))
     expect(estimated).toBeGreaterThan(30)
     expect(service.estimateMessage(textMessage('abcd'))).toBe(9)
+  })
+
+  it.each([
+    ['a screenshot', 1280, 800, 1366],
+    ['the smallest picture', 1, 1, 1],
+    ['a picture longer than 2000 pixels, which the model reads scaled down', 8000, 2000, 1334],
+  ])('prices %s by its pixels, on its own and inside a tool result', (_label, width, height, tokens) => {
+    const service = meter()
+    const priced = (content: ContentBlock[]): number => service.estimateMessage(createUserMessage({
+      content, source: { kind: 'plugin', plugin: 'test' },
+    }))
+    const picture: ContentBlock = {
+      type: 'image',
+      attachment: { attachmentId: AttachmentId(`sha256:${'a'.repeat(64)}`), mediaType: 'image/png', bytes: 1, width, height },
+    }
+    const result = (content: ContentBlock[]): ContentBlock => ({ type: 'tool-result', toolCallId: CallId('c'), content, isError: false })
+    expect(priced([picture]) - priced([])).toBe(tokens + 4)
+    expect(priced([result([picture])]) - priced([result([])])).toBe(tokens + 4)
   })
 
   it('returns a detached deeply immutable empty measurement', () => {
