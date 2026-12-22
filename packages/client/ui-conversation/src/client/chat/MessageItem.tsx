@@ -1,7 +1,8 @@
 // MessageItem: simple chat nodes — user and consumed-steering bubbles
 // (right-aligned, with clock + copy IconActions; branch lives only under
 // assistant answers), pending steering (copy only), context injection,
-// compaction marker, retry disclosure, and unknown-surface JSON rows.
+// compaction marker, retry disclosure, warning and failure notices, and
+// unknown-surface JSON rows.
 
 import { memo, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -130,16 +131,17 @@ function TurnErrorItem({ node, t }: {
   )
 }
 
-/** Persistent, turn-positioned notice for a turn ended at the output-token cap. */
-function TurnMaxTokensItem({ t }: {
-  t: ChatViewSlotProps['t']
+/** Persistent notice of something that changed the answers without failing the turn. */
+function WarningNotice({ title, detail }: {
+  title: string
+  detail: string
 }) {
   return (
     <div className={css.turnErrorRow} role="status">
       <StateDot state="warning" className={css.turnErrorDot} />
       <div className={css.turnErrorCopy}>
-        <span className={css.maxTokensTitle}>{t('message.maxTokens')}</span>
-        <span className={css.turnErrorMessage}>{t('message.maxTokens.hint')}</span>
+        <span className={css.warningTitle}>{title}</span>
+        <span className={css.turnErrorMessage}>{detail}</span>
       </div>
     </div>
   )
@@ -282,6 +284,12 @@ export const RetryNodeView = memo(function RetryNodeView({ node, t }: ChatNodeVi
   return <ModelRetryItem node={data.current} active={data.current.retryState === 'scheduled'} t={t} />
 })
 
+/** Model-change notice keyed Chat renderer; the reason is the provider's own text. */
+export const ModelSwitchNodeView = memo(function ModelSwitchNodeView({ node, t }: ChatNodeViewProps<'model-switch'>) {
+  const { from, to, reason } = node.data
+  return <WarningNotice title={t('message.modelSwitch', { from, to })} detail={reason} />
+})
+
 /** Terminal turn-error keyed Chat renderer. */
 export const TurnErrorNodeView = memo(function TurnErrorNodeView({ node, t }: ChatNodeViewProps<'turn-error'>) {
   return <TurnErrorItem node={node.data} t={t} />
@@ -289,7 +297,7 @@ export const TurnErrorNodeView = memo(function TurnErrorNodeView({ node, t }: Ch
 
 /** Max-tokens turn-end notice keyed Chat renderer. */
 export const TurnMaxTokensNodeView = memo(function TurnMaxTokensNodeView({ t }: ChatNodeViewProps<'turn-max-tokens'>) {
-  return <TurnMaxTokensItem t={t} />
+  return <WarningNotice title={t('message.maxTokens')} detail={t('message.maxTokens.hint')} />
 })
 
 /** Explicit unknown-surface keyed Chat renderer. */

@@ -8,8 +8,8 @@ import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import type {
   AssistantMessageNode, CommandNode, CompactionSummaryNode, ConversationNode, ConversationSnapshot,
-  ModelRetryNode, RunningToolCall, SessionId, SessionListState, ToolCallBlock, ToolResultNode, TurnErrorNode,
-  TurnMaxTokensNode, UserMessageNode, WorkspaceListState,
+  ModelRetryNode, ModelSwitchNode, RunningToolCall, SessionId, SessionListState, ToolCallBlock, ToolResultNode,
+  TurnErrorNode, TurnMaxTokensNode, UserMessageNode, WorkspaceListState,
 } from '@deepseek-ai/dsh-client-runtime/client'
 import { bindSnapshotSelector } from '@deepseek-ai/dsh-client-web-react'
 import {
@@ -27,7 +27,7 @@ import { zh } from '../src/client/locales.ts'
 import { AssistantNodeView } from '../src/client/chat/AssistantNodeView.tsx'
 import { CommandNodeView, ManualCompactionNodeView } from '../src/client/chat/CommandNodeView.tsx'
 import {
-  CompactionNodeView, ContextMessageNodeView, RetryNodeView, TurnErrorNodeView,
+  CompactionNodeView, ContextMessageNodeView, ModelSwitchNodeView, RetryNodeView, TurnErrorNodeView,
   TurnMaxTokensNodeView, UnknownNodeView, UserMessageNodeView,
 } from '../src/client/chat/MessageItem.tsx'
 import { TurnTailNodeView } from '../src/client/chat/TurnTailNodeView.tsx'
@@ -107,6 +107,9 @@ const turnError = (seq: number, code?: string): TurnErrorNode => ({
   kind: 'turn-error', seq, time: seq * 1_000, turn: 1, step: 0,
   message: seq === 2 ? 'API key is invalid' : 'plugin exploded',
   ...(code === undefined ? {} : { code }),
+})
+const modelSwitch = (seq: number): ModelSwitchNode => ({
+  kind: 'model-switch', seq, time: seq * 1_000, from: 'first-model', to: 'second-model', reason: 'It was flagged.',
 })
 const turnMaxTokens = (seq: number): TurnMaxTokensNode => ({
   kind: 'turn-max-tokens', seq, time: seq * 1_000, turn: 1, step: 0,
@@ -218,6 +221,8 @@ function makeHarness(init?: Partial<ConversationSnapshot>) {
         return <CompactionNodeView {...nodeProps<'compaction'>()} />
       case 'model-retry':
         return <RetryNodeView {...nodeProps<'model-retry'>()} />
+      case 'model-switch':
+        return <ModelSwitchNodeView {...nodeProps<'model-switch'>()} />
       case 'turn-error':
         return <TurnErrorNodeView {...nodeProps<'turn-error'>()} />
       case 'turn-max-tokens':
@@ -598,6 +603,14 @@ describe('ChatView', () => {
       '已达到输出 token 上限回答被截断，已有输出保留在对话中。发送“继续”可让模型接着输出。',
     ])
     expect(view.queryByText('本轮运行失败')).toBeNull()
+  })
+
+  it('names the model that declined, the one that answers, and the provider\'s reason', () => {
+    const h = makeHarness({ nodes: [user(1, 'try'), modelSwitch(2), assistant(3, 'answer')] })
+    const view = render(<h.ChatView {...h.props} />)
+    expect(view.getAllByRole('status').map(status => status.textContent)).toEqual([
+      'first-model 拒绝了一个请求，此后由 second-model 作答It was flagged.',
+    ])
   })
 
   it('hands the trajectory callback to the Tool seat', () => {

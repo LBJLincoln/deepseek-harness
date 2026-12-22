@@ -143,7 +143,7 @@ Answer the last turn of the conversation below. Elements tagged `<{ns}-…>` are
 - **产品的 system prompt 外壳无法由会话日志重建** —— system prompt 由 harness 撰写，但安装会用本包既不写入也看不到的文本将其包裹，因此 `request/header` 记录了除该外壳之外的一切。
 - **产品会话会保留被拒绝的响应留在其中的内容** —— 模型拒绝之前写下的部分，以及产品对此的说明，都留在后续步骤所恢复的产品会话里，因此恢复后的模型会读到 harness 日志所没有的文本。日志记录的是模型已更换以及原因，从不记录被拒绝的文本。
 - **每个 harness 会话各自发现更换** —— 已更换模型的会话所启动的 subagent 有自己的日志，会先询问所配置的模型；只有 fork 继承这次更换。
-- **只有一次性任务运行器会显示模型更换** —— [`dsh-headless`](../../bundle/headless/README.md) 把它打印到 stderr。Web 会话界面与 ACP 服务器都不呈现 `request/model-switch`，因此它们的用户只能在会话日志里看到它。
+- **ACP 客户端看不到模型更换** —— [`dsh-headless`](../../bundle/headless/README.md) 把它打印到 stderr，[Web 会话界面](../../client/runtime/README.md#model-retry-projection)在答案上方显示它，而 ACP 服务器只发送已提交的 assistant 文本，因此其用户只能在会话日志里看到这次更换。
 - **`maxTokens`、`temperature`、`topP`、`seed` 与 `stop` 被丢弃** —— 产品的查询选项没有对应项，而缝的契约是：线路上没有对应字段的适配器丢弃该字段。
 - **不发布任何推理档位** —— `effort` 与 `thinking` 是路由级配置，因此 `agent/request` 无法像在带密钥路由上那样逐步改变推理档位。
 - **产品会在轮次上限终止查询前运行一次所提供的调用** —— 其处理器不执行任何东西、只返回一句固定文本，但产品仍要花掉这次往返；请求了多次调用的回复，其全部调用都会在查询结束前以同样方式被回应。

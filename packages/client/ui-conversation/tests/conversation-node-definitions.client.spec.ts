@@ -11,6 +11,7 @@ import { compactionDefinition } from '../src/client/conversation-nodes/compactio
 import { unknownFallbackDefinition } from '../src/client/conversation-nodes/fallback.ts'
 import { nextStepInboxDefinition, nextTurnInboxDefinition } from '../src/client/conversation-nodes/inbox.ts'
 import { messageDefinition } from '../src/client/conversation-nodes/message.ts'
+import { modelSwitchDefinition } from '../src/client/conversation-nodes/model-switch.ts'
 import { retryDefinition } from '../src/client/conversation-nodes/retry.ts'
 import { toolDefinition } from '../src/client/conversation-nodes/tool.ts'
 import { turnErrorDefinition } from '../src/client/conversation-nodes/turn-error.ts'
@@ -29,6 +30,7 @@ const DEFINITIONS: readonly ConversationNodeDefinition[] = [
   commandDefinition,
   compactionDefinition,
   retryDefinition,
+  modelSwitchDefinition,
   turnErrorDefinition,
   turnMaxTokensDefinition,
   turnTailDefinition,
@@ -812,6 +814,48 @@ describe('built-in conversation node Definitions', () => {
     const retry = node(snapshot(value), 'model-retry')
     expect((retry?.data as RetryChatData).attempts).toHaveLength(2)
     expect(node(snapshot(value), 'turn-error')).toBeUndefined()
+  })
+
+  it('places a model-switch notice above the answer it explains and leaves that answer the branchable tail', () => {
+    const change = { provider: 'p', model: 'm', from: 'first', to: 'second', reason: 'It was flagged.' }
+    const value = assembler([
+      at(1, 'turn/start', { turn: 1 }),
+      at(2, 'step/start', { turn: 1, step: 1 }),
+      at(3, 'request/model-switch', change),
+      at(4, 'assistant/message', {
+        turn: 1, step: 1, message: assistantMessage('a1', 'answer of the second model'),
+      }, { surfaceOp: 'append' }),
+      at(5, 'step/end', { turn: 1, step: 1 }),
+      at(6, 'turn/end', { turn: 1, reason: { kind: 'completed' } }),
+      // An auxiliary request can report its change between turns.
+      at(7, 'request/model-switch', { ...change, from: 'second', to: 'third' }),
+    ])
+    const notices = snapshot(value).nodes.values().filter(candidate => candidate.kind === 'model-switch')
+    expect(notices.map(({ anchorSeq, data }) => ({ anchorSeq, data }))).toEqual([
+      {
+        anchorSeq: 3,
+        data: { kind: 'model-switch', seq: 3, time: 1_700_000_000_003, from: 'first', to: 'second', reason: 'It was flagged.' },
+      },
+      {
+        anchorSeq: 7,
+        data: { kind: 'model-switch', seq: 7, time: 1_700_000_000_007, from: 'second', to: 'third', reason: 'It was flagged.' },
+      },
+    ])
+    expect(node(snapshot(value), 'turn-tail')?.data).toMatchObject({ branchUnavailable: false })
+  })
+
+  it('pins the model-switch Definition edges the engine cannot reach', () => {
+    const match = { event: { seq: 1, time: 1_000, type: 'turn/start', data: { turn: 1 } }, role: 'start' } as unknown as
+      Parameters<typeof modelSwitchDefinition.start>[1]
+    const context = (state: unknown) => ({
+      key: 'k', kind: 'model-switch', id: '1', matches: [], start: undefined, state, current: new Map(),
+    }) as unknown as Parameters<typeof modelSwitchDefinition.update>[0]
+
+    expect(() => modelSwitchDefinition.start(context(undefined), match, { previous: () => undefined }))
+      .toThrow('model-switch start requires a request/model-switch event')
+    const state = { kind: 'model-switch', seq: 3 }
+    expect(modelSwitchDefinition.update(context(state), match)).toBe(state)
+    expect(modelSwitchDefinition.buildViewNode?.(context(undefined))).toBeNull()
   })
 
   it('materializes a max-tokens notice and keeps completed and error turns clean', () => {

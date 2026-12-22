@@ -205,7 +205,7 @@ interface RequestContext {
 
 ### 模型更换事件：`request/model-switch`
 
-模型可能拒绝一条请求，提供方随后可以换另一个模型作答，并在这段对话中一直使用它。正是这条更换记录让后续请求改问新模型，无论是在本进程中，还是在恢复或 fork 了该日志的进程中。它对模型不可见：`request/header` 仍然写明会话选定的模型 id，也就是 harness 所请求的模型。追加该记录的路由是 [`dsh-llm-claude-code`](../../packages/llm/llm-claude-code/README.md#a-model-that-declines)，打印它的是[一次性任务运行器](../../packages/bundle/headless/README.md)。被拒绝且没有其他模型接手的请求不追加记录，而是直接失败。
+模型可能拒绝一条请求，提供方随后可以换另一个模型作答，并在这段对话中一直使用它。正是这条更换记录让后续请求改问新模型，无论是在本进程中，还是在恢复或 fork 了该日志的进程中。它对模型不可见：`request/header` 仍然写明会话选定的模型 id，也就是 harness 所请求的模型。追加该记录的路由是 [`dsh-llm-claude-code`](../../packages/llm/llm-claude-code/README.md#a-model-that-declines)；[一次性任务运行器](../../packages/bundle/headless/README.md)会打印它，[Web 会话界面](../../packages/client/runtime/README.md#model-retry-projection)则在答案上方显示它。被拒绝且没有其他模型接手的请求不追加记录，而是直接失败。
 
 ```ts type-equiv
 /**

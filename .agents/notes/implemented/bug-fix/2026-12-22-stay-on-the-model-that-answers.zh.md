@@ -16,7 +16,7 @@ Status: implemented
 
 **以会话日志为记忆。** 会话事件 `request/model-switch { provider, model, from, to, reason }` 记录一次更换。路由在报告到达时、答案之前追加它，因此失败答案的重试已经会询问新模型。每个请求查找与自己的 provider 和模型 id 对应的最新记录，并用该记录的 `to` 代替目录条目的 `productModel`。`request/header` 仍然写明目录 id，因为那正是 harness 所请求的。若报告指明的就是当前生效的模型，则不追加任何记录：第一个请求被拒绝时，该会话的第二个请求可能已经在途。不指名会话的请求什么也不保留。
 
-**用户对每次更换只读到一次。** [`dsh-headless`](../../../../packages/bundle/headless/README.md) 为每条记录向 stderr 打印一行，并以安装自己的说法作为原因。答案的适配器状态新增 `answeredBy`，因此无论是否更换过，日志都写明每个答案背后的模型。
+**用户对每次更换只读到一次。** [`dsh-headless`](../../../../packages/bundle/headless/README.md) 为每条记录向 stderr 打印一行，[Web 会话界面](../../../../packages/client/runtime/README.md#model-retry-projection)为每条记录在新模型的答案上方显示一条提示。两者都以安装自己的说法作为原因。答案的适配器状态新增 `answeredBy`，因此无论是否更换过，日志都写明每个答案背后的模型。
 
 **被拒绝的响应不属于答案，路由也绝不再次请求它。** `standingMessages` 把一次查询的消息折叠为最终成立的那些：它丢弃 `refused_message_id` 所指的响应、报告所撤回的消息，以及被某个答案取代的消息。stop reason 为 `refusal` 的结果以 `REFUSAL` 失败，默认重试策略不会重复它。路由不增加自己的请求，也不改写任何请求。
 
@@ -28,7 +28,7 @@ Status: implemented
 
 **从 token 数推断拒绝。** 没有输出 token 的请求也来自失败和取消，而且数字不能指明该改问哪个模型。
 
-**在提供方的包里声明事件。** 那样，打印它的运行器就要依赖某一个提供方，而具有同样行为的另一个提供方又需要第二个事件。该事件位于 `dsh-session`，与同样以提供方中立的方式描述路由的 `request/context` 并列。
+**在提供方的包里声明事件。** 那样，打印它的运行器就要依赖某一个提供方，而具有同样行为的另一个提供方又需要第二个事件。该事件位于 `dsh-session`，与同样以提供方无关的方式描述路由的 `request/context` 并列。
 
 **由适配器打印通知，或者把它写进答案。** 适配器运行在一次性任务、服务器和自动化进程中，不拥有其中任何一个的输出。答案里的文本会在下一步作为模型自己的话返回给模型。
 
@@ -36,7 +36,7 @@ Status: implemented
 
 **以同样方式处理服务中断。** 安装会在中断之后的那个轮次回到第一个模型。持续的更换会因为一个几分钟内就结束的状态，把会话留在另一个模型上。
 
-**在同一改动中为它在 Web 会话界面增加一行。** 这需要一个 projection、一个协议类型和一个视图，而有记录的那些运行都是一次性任务。提供方的 README 写明了这个缺口。
+**把提示发送给 ACP 客户端。** 该服务器只发送已提交的 assistant 文本。放进同一个流的提示会被读成模型的答案，而单独的更新类型又需要一个会索取它的客户端。提供方的 README 写明了这个缺口。
 
 ## Consequences
 
@@ -49,5 +49,6 @@ Status: implemented
 ## Verification
 
 - `packages/llm/llm-claude-code/tests/model-switch.spec.ts`、`response.spec.ts` 与 `adapter.spec.ts` 固定了：哪些消息算作更换、每个 provider 与模型 id 的最新记录、此后每次查询所询问的模型、由日志重建的会话、失败答案之后的重试、第二次更换、同时被拒绝的两个请求、不得改变任何东西的报告、被丢弃的文本与调用，以及 `REFUSAL` 不在可重试的 code 之中。
-- `packages/llm/llm-claude-code/tests/stand-in-model.e2e.ts` 用临时主目录、不带 key，驱动已安装的程序访问本地模型 API。拒绝之后，下一步只询问另一个模型；过载的模型会被再次询问，且不留下任何记录。在没有该程序的主机上它会自行跳过。
+- `packages/llm/llm-claude-code/tests/stand-in-model.e2e.ts` 用临时主目录、不带 key，驱动已安装的程序访问本地模型 API。拒绝之后，下一步只询问另一个模型；模型在拒绝之前发布的文本与调用不会进入答案；过载的模型会被再次询问，且不留下任何记录。在没有该程序的主机上它会自行跳过。
 - headless 快照场景 `model-switch` 用该程序的替身运行随附的 `claude-code` profile：两次查询、一条记录、一行 stderr，以及一个写明第二次查询所询问模型的答案。
+- 组装后的 Web 快照 `model-switch-notice` 在一个日志中含有更换记录的会话上启动构建后的客户端包，固定提示的状态、文本以及它在答案上方的位置；`packages/client/ui-conversation/tests` 固定 Definition 与视图。

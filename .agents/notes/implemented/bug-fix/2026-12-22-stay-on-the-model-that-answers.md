@@ -16,7 +16,7 @@ The same queries showed two more defects. What a model publishes before it decli
 
 **The session log is the memory.** The session event `request/model-switch { provider, model, from, to, reason }` records one change. The route appends it when the report arrives, before the answer, so the retry of a failed answer already asks the new model. Each request looks up the latest record of its provider and model id and asks that record's `to` in place of the catalog entry's `productModel`. `request/header` goes on naming the catalog id, because that is what the harness asked for. A report that names the model already in force appends nothing: a second request of the session can be under way when the first one is declined. A request that names no session keeps nothing.
 
-**The user reads each change once.** [`dsh-headless`](../../../../packages/bundle/headless/README.md) prints one stderr line per record, with the installation's own words as the reason. The answer's adapter state gains `answeredBy`, so the log names the model behind every answer, changed or not.
+**The user reads each change once.** [`dsh-headless`](../../../../packages/bundle/headless/README.md) prints one stderr line per record, and the [web conversation](../../../../packages/client/runtime/README.md#model-retry-projection) shows one notice per record above the answer the new model gave. Both give the installation's own words as the reason. The answer's adapter state gains `answeredBy`, so the log names the model behind every answer, changed or not.
 
 **A declined response is no part of the answer, and the route never asks for it again.** `standingMessages` folds a query's messages into the ones that stand: it drops the response a `refused_message_id` names, the messages a report retracts, and the messages an answer supersedes. A result whose stop reason is `refusal` fails as `REFUSAL`, which the default retry policy does not repeat. The route adds no request of its own and rewords none.
 
@@ -36,7 +36,7 @@ The same queries showed two more defects. What a model publishes before it decli
 
 **Treat an outage the same way.** The installation returns to the first model on the turn after an outage. A lasting change would keep a session on another model because of a state that ends within minutes.
 
-**Give the web conversation a row for it in the same change.** That takes a projection, a wire type, and a view, and the recorded runs were one-shot. The provider's README names the gap.
+**Send the notice to ACP clients.** That server sends committed assistant text only. A notice in the same stream would read as the model's answer, and a separate update kind needs a client that asks for one. The provider's README names the gap.
 
 ## Consequences
 
@@ -49,5 +49,6 @@ The model travels to the installation in its `--model` option. A program between
 ## Verification
 
 - `packages/llm/llm-claude-code/tests/model-switch.spec.ts`, `response.spec.ts`, and `adapter.spec.ts` pin which messages count as a change, the latest record per provider and model id, the model each later query asks, a session rebuilt from its log, the retry after a failed answer, a second change, two requests declined at once, the reports that must change nothing, the dropped text and calls, and `REFUSAL` outside the retryable codes.
-- `packages/llm/llm-claude-code/tests/stand-in-model.e2e.ts` drives the installed program against a local model API with a temporary home directory and no key. After a refusal the next step asks the other model only; an overloaded model is asked again and nothing is recorded. It skips itself on a host without the program.
+- `packages/llm/llm-claude-code/tests/stand-in-model.e2e.ts` drives the installed program against a local model API with a temporary home directory and no key. After a refusal the next step asks the other model only; text and calls a model published before it declined do not reach the answer; an overloaded model is asked again and nothing is recorded. It skips itself on a host without the program.
 - The headless snapshot scenario `model-switch` runs the shipped `claude-code` profile with a stand-in for the program: two queries, one record, one stderr line, and an answer that names the model the second query asked.
+- The assembled web snapshot `model-switch-notice` boots the built client bundles over a session whose log holds a change and pins the notice's state, text, and place above the answer; `packages/client/ui-conversation/tests` pins the definition and the view.

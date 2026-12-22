@@ -563,7 +563,9 @@ function buildAlphaLog(): SessionEvent[] {
   push({ type: 'step/end', data: { turn: 72, step: 0 } })
   push({ type: 'turn/end', data: { turn: 72, reason: { kind: 'max-tokens' } } })
 
-  // Turn 73: user and assistant images share one durable fixture object.
+  // Turn 73: user and assistant images share one durable fixture object, and
+  // the provider changes the model before it answers, so the chat flow must
+  // render the model-switch notice above that answer.
   // The todo turn remains last so its standing projection stays visible.
   push({ type: 'turn/start', data: { turn: 73 } })
   push({
@@ -572,6 +574,16 @@ function buildAlphaLog(): SessionEvent[] {
     data: userMessage([{ type: 'image', attachment: FIXTURE_IMAGE_REF }, ...text('历史用户图片')]),
   })
   push({ type: 'step/start', data: { turn: 73, step: 0 } })
+  push({
+    type: 'request/model-switch',
+    data: {
+      provider: 'fixture',
+      model: 'fx-1',
+      from: 'fx-1',
+      to: 'fx-vision',
+      reason: "fx-1's safeguards flagged this message. Switched to fx-vision.",
+    },
+  })
   push({
     type: 'assistant/message',
     surfaceOp: 'append',

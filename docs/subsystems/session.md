@@ -205,7 +205,7 @@ interface RequestContext {
 
 ### The model change event: `request/model-switch`
 
-A model can decline a request, and a provider can then have another model answer and keep it for the conversation. The record of that change is what makes later requests ask the new model, in this process or in one that resumed or forked the log, and it is not model-visible: `request/header` goes on naming the model id the session selected, which is what the harness asked for. [`dsh-llm-claude-code`](../../packages/llm/llm-claude-code/README.md#a-model-that-declines) is the route that appends it, and the [one-shot runner](../../packages/bundle/headless/README.md) prints it. A declined request that no other model takes over appends nothing and fails.
+A model can decline a request, and a provider can then have another model answer and keep it for the conversation. The record of that change is what makes later requests ask the new model, in this process or in one that resumed or forked the log, and it is not model-visible: `request/header` goes on naming the model id the session selected, which is what the harness asked for. [`dsh-llm-claude-code`](../../packages/llm/llm-claude-code/README.md#a-model-that-declines) is the route that appends it; the [one-shot runner](../../packages/bundle/headless/README.md) prints it, and the [web conversation](../../packages/client/runtime/README.md#model-retry-projection) shows it above the answer. A declined request that no other model takes over appends nothing and fails.
 
 ```ts type-equiv
 /**

@@ -180,6 +180,21 @@ export interface TurnMaxTokensNode {
   step: number
 }
 
+/** Durable notice that a model declined a request and another one answers the session from here on. */
+export interface ModelSwitchNode {
+  kind: 'model-switch'
+  /** Seq of the request/model-switch event. */
+  seq: number
+  /** Unix epoch ms from the request/model-switch event. */
+  time: number
+  /** Model that declined, as the provider names it. */
+  from: string
+  /** Model that answers from here on, as the provider names it. */
+  to: string
+  /** Why, in the provider's own words. */
+  reason: string
+}
+
 /** A tool result paired (when in-window) with its call head. */
 export interface ToolResultNode {
   kind: 'tool-result'
@@ -286,6 +301,7 @@ export type ConversationNode =
   | ModelRetryNode
   | TurnErrorNode
   | TurnMaxTokensNode
+  | ModelSwitchNode
   | ToolResultNode
   | CommandNode
   | CompactionSummaryNode

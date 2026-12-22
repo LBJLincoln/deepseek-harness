@@ -18,7 +18,7 @@ export interface StandInScript {
 }
 
 /** One request the stand-in was sent. */
-export interface StandInRequest {
+interface StandInRequest {
   /** Model the program asked. */
   readonly model: string
   /** The complete request body, as text. */

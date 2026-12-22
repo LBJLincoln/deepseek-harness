@@ -146,6 +146,24 @@ export function hasClass(el: Element, name: string): boolean {
 }
 
 /**
+ * Read one warning notice of the open conversation as stable lines: its dot
+ * state, title, and detail.
+ * @param kind - Chat node kind of the notice.
+ * @returns the lines, or undefined while the conversation renders no such notice.
+ */
+export function noticeShape(kind: string): string | undefined {
+  const row = document.querySelector(`[data-chat-flow-kind="${kind}"]`)
+  if (row === null) return undefined
+  const text = (name: string): string =>
+    [...row.querySelectorAll('*')].find(el => hasClass(el, name))?.textContent?.trim() ?? '<absent>'
+  return [
+    `dot=${row.querySelector('[data-state]')?.getAttribute('data-state') ?? '<absent>'}`,
+    `title=${text('warningTitle')}`,
+    `detail=${text('turnErrorMessage')}`,
+  ].join('\n')
+}
+
+/**
  * Whether this run rewrites its golden instead of comparing against it, set by
  * the snapshot gate's `DSH_SNAPSHOT` mode (`record` re-runs the scenarios from
  * scratch, `refresh` re-derives the expected text from the existing ones).
