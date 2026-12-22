@@ -4,7 +4,7 @@
  * @module @deepseek-ai/dsh-compaction-basic/config
  */
 
-import { deepFreeze } from '@deepseek-ai/dsh-llm'
+import { deepFreeze, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { LlmCallConfig } from '@deepseek-ai/dsh-llm'
 import type {
   BasicCompactionConfig,
@@ -23,6 +23,9 @@ const DEFAULT_THRESHOLD_RATIO = 0.8
 /** Default verbatim-tail fraction for every routed model. */
 const DEFAULT_RETAIN_RATIO = 0.16
 
+/** Default growth, as a fraction of the window, before a failed compaction is tried again. */
+const DEFAULT_FAILURE_BACKOFF_RATIO = 0.05
+
 /** Selectable contents of a summary request. */
 export const SUMMARY_INPUTS: readonly SummaryInput[] = Object.freeze(['span', 'conversation'])
 
@@ -40,8 +43,10 @@ const POLICY_CONFIG_KEYS = [
   'retainTokens',
   'summarizationProvider',
   'summarizationModel',
+  'summarizationReasoningEffort',
   'maxTokens',
   'compactionRetries',
+  'failureBackoffRatio',
   'maxOverflowRetries',
   'pruneUnderPressure',
   'summaryInput',
@@ -104,8 +109,10 @@ export function resolveConfig(config: BasicCompactionConfig = {}): ResolvedConfi
     ...retention,
     summarizationProvider: config.summarizationProvider ?? '',
     summarizationModel: config.summarizationModel ?? '',
+    ...summaryEffort(config.summarizationReasoningEffort),
     maxTokens: config.maxTokens ?? 8192,
     compactionRetries: config.compactionRetries ?? 1,
+    failureBackoffRatio: config.failureBackoffRatio ?? DEFAULT_FAILURE_BACKOFF_RATIO,
     maxOverflowRetries: config.maxOverflowRetries ?? 1,
     pruneUnderPressure: config.pruneUnderPressure ?? true,
     summaryInput: config.summaryInput ?? 'span',
@@ -132,6 +139,9 @@ export function resolveTargetPolicy(
     ? { retainRatio: config.retainRatio }
     : { retainTokens: config.retainTokens }
   const thresholdTokens = override?.thresholdTokens ?? config.thresholdTokens
+  // An effort is an id of the model that writes the summary, so an override
+  // that names another writer does not inherit it.
+  const inheritedEffort = override?.summarizationModel === undefined ? config.summarizationReasoningEffort : undefined
   return deepFreeze({
     target: { provider: target.provider, model: target.model },
     thresholdRatio: override?.thresholdRatio ?? config.thresholdRatio,
@@ -139,8 +149,10 @@ export function resolveTargetPolicy(
     ...resolveRetention(override ?? {}, inheritedRetention),
     summarizationProvider: override?.summarizationProvider ?? config.summarizationProvider,
     summarizationModel: override?.summarizationModel ?? config.summarizationModel,
+    ...summaryEffort(override?.summarizationReasoningEffort ?? inheritedEffort),
     maxTokens: override?.maxTokens ?? config.maxTokens,
     compactionRetries: override?.compactionRetries ?? config.compactionRetries,
+    failureBackoffRatio: override?.failureBackoffRatio ?? config.failureBackoffRatio,
     maxOverflowRetries: override?.maxOverflowRetries ?? config.maxOverflowRetries,
     pruneUnderPressure: override?.pruneUnderPressure ?? config.pruneUnderPressure,
     summaryInput: override?.summaryInput ?? config.summaryInput,
@@ -190,13 +202,22 @@ export function resolveCompactSpec(
     retainTokens,
     summarizationProvider: policy.summarizationProvider,
     summarizationModel: policy.summarizationModel,
+    ...summaryEffort(policy.summarizationReasoningEffort),
     maxTokens: policy.maxTokens,
     compactionRetries: policy.compactionRetries,
+    failureBackoffTokens: Math.floor(contextWindow * policy.failureBackoffRatio),
     maxOverflowRetries: policy.maxOverflowRetries,
     pruneUnderPressure: policy.pruneUnderPressure,
     summaryInput: policy.summaryInput,
     userMessageChars: policy.userMessageChars,
   })
+}
+
+/** The summary request's effort as a resolved field; the empty id leaves it to the route's default. */
+function summaryEffort(effort: string | undefined): { summarizationReasoningEffort?: ReasoningEffortId } {
+  return effort === undefined || effort.length === 0
+    ? {}
+    : { summarizationReasoningEffort: ReasoningEffortId(effort) }
 }
 
 /** Choose an explicit retention form or inherit the already-resolved fallback. */
@@ -278,7 +299,7 @@ function validatePolicy(
   const maxTokens = config.maxTokens
   const compactionRetries = config.compactionRetries
   const maxOverflowRetries = config.maxOverflowRetries
-  const { thresholdTokens, pruneUnderPressure, summaryInput, userMessageChars } = config
+  const { thresholdTokens, pruneUnderPressure, summaryInput, userMessageChars, failureBackoffRatio } = config
   if (thresholdRatio !== undefined) assertRatio(`${name}.thresholdRatio`, thresholdRatio)
   if (thresholdTokens !== undefined) assertPositiveInteger(`${name}.thresholdTokens`, thresholdTokens)
   if (retainRatio !== undefined) assertRatio(`${name}.retainRatio`, retainRatio)
@@ -289,6 +310,9 @@ function validatePolicy(
   if (maxTokens !== undefined) assertPositiveInteger(`${name}.maxTokens`, maxTokens)
   if (compactionRetries !== undefined) {
     assertNonNegativeInteger(`${name}.compactionRetries`, compactionRetries)
+  }
+  if (failureBackoffRatio !== undefined && failureBackoffRatio !== 0) {
+    assertRatio(`${name}.failureBackoffRatio`, failureBackoffRatio)
   }
   if (maxOverflowRetries !== undefined) {
     assertNonNegativeInteger(`${name}.maxOverflowRetries`, maxOverflowRetries)
@@ -303,11 +327,11 @@ function validatePolicy(
     assertNonNegativeInteger(`${name}.userMessageChars`, userMessageChars)
   }
 
-  validateSummarizationPair(config, name)
+  validateSummarizationTarget(config, name)
 }
 
-/** Require one scope to omit, clear, or replace the summarization target as a pair. */
-function validateSummarizationPair(
+/** Require one scope to omit, clear, or replace the summary provider and model as a pair; the effort stands alone. */
+function validateSummarizationTarget(
   config: CompactionPolicyConfig | Record<string, unknown>,
   name: string,
 ): void {
@@ -318,6 +342,10 @@ function validateSummarizationPair(
   }
   if (model !== undefined && typeof model !== 'string') {
     throw new Error(`${name}.summarizationModel must be a string`)
+  }
+  const effort = config.summarizationReasoningEffort
+  if (effort !== undefined && typeof effort !== 'string') {
+    throw new Error(`${name}.summarizationReasoningEffort must be a string`)
   }
   if (provider === undefined && model === undefined) return
   if (provider === undefined || model === undefined

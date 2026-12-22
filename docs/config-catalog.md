@@ -548,10 +548,25 @@ export interface CompactionPolicyConfig {
   summarizationProvider?: string
   /** Summary model; set together with `summarizationProvider`, or inherit the conversation target. */
   summarizationModel?: string
-  /** Provider generation cap for summarization. Defaults to `8192`. */
+  /**
+   * Reasoning effort of the summary request, an id the adapter offers for the
+   * model that writes the summary. Defaults to `''`, the route's own default. It
+   * belongs to the summary target: an override that sets the target starts
+   * without an inherited effort.
+   */
+  summarizationReasoningEffort?: string
+  /** Provider generation cap for summarization, reasoning included. Defaults to `8192`. */
   maxTokens?: number
   /** Extra attempts after the first compaction when pressure remains above threshold. Defaults to `1`. */
   compactionRetries?: number
+  /**
+   * Growth of the conversation, as a fraction of the model's window, before a
+   * failed compaction under pressure is tried again. Every attempt pays for the
+   * whole replaced range, and a lasting cause would repeat it before every step.
+   * Defaults to `0.05`; `0` tries again before every step. Overflow recovery
+   * never waits.
+   */
+  failureBackoffRatio?: number
   /** Maximum retries after canonical context overflow; `0` disables recovery. Defaults to `1`. */
   maxOverflowRetries?: number
   /**
@@ -588,7 +603,7 @@ export interface ModelCompactPolicyConfig extends CompactionPolicyConfig {
 export type SummaryInput = 'span' | 'conversation'
 ```
 
-Source: [`packages/compaction/compaction-basic/src/types.ts:71`](../packages/compaction/compaction-basic/src/types.ts)
+Source: [`packages/compaction/compaction-basic/src/types.ts:86`](../packages/compaction/compaction-basic/src/types.ts)
 
 <a id="deepseek-aidsh-compaction-tool-result-pruner"></a>
 

@@ -102,6 +102,8 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 窗口说明能放下多少。会话在多少 token 时被压缩，是关于成本与质量的选择，由 `dsh-compaction-basic` 的 `thresholdTokens` 决定。
 
+<a id="pictures-beyond-the-model-apis-limits"></a>
+
 ## 超出模型 API 限制的图片
 
 图片会留在历史中，因此一张被模型 API 拒绝的图片会让之后的每一步都失败。[附件存储](../../attachment/attachment-local/README.md)接受不超过 5 MiB、4000 万像素的文件，对单边长度没有限制。模型 API 接受的[比这更少](https://platform.claude.com/docs/en/build-with-claude/vision#request-limits)：每张图片以 base64 计为 5 MB 或 10 MB（取决于平台），单边不超过 8,000 像素；一个请求含有超过 20 张图片时，单边限制更低。模型以边长 28 像素的方块读取图片，每个方块一个 token，最多 4,784 个。

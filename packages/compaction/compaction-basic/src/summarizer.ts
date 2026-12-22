@@ -7,13 +7,14 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { contentHasImage, createUserMessage, BlockAssembler, LlmError } from '@deepseek-ai/dsh-llm'
 import type {
-  ContentBlock, FinishReason, GenerateOptions, Message, TokenUsage, ToolSchema,
+  ContentBlock, FinishReason, GenerateOptions, Message, ReasoningEffortId, TokenUsage, ToolSchema,
 } from '@deepseek-ai/dsh-llm'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 
 interface SummaryConfig {
   readonly summarizationProvider: string
   readonly summarizationModel: string
+  readonly summarizationReasoningEffort?: ReasoningEffortId
   readonly maxTokens: number
 }
 
@@ -93,6 +94,8 @@ export type SummaryResult = {
   provider: string
   model: string
   maxTokens?: number
+  /** The effort the request asked for; absent when the route's own default applied. */
+  reasoningEffort?: ReasoningEffortId
   /** Provider-reported usage for this summarization request. */
   usage?: TokenUsage
 } & (
@@ -159,18 +162,19 @@ export async function summarizeWithLlm(
     messages,
     ...input.system === undefined ? {} : { system: input.system },
     ...input.tools === undefined ? {} : { tools: [...input.tools] },
+    ...config.summarizationReasoningEffort === undefined ? {} : { reasoningEffort: config.summarizationReasoningEffort },
     maxTokens: config.maxTokens,
     sessionId: agent.session.id,
     purpose: 'compaction',
     ...signal === undefined ? {} : { signal },
   }
   for await (const chunk of ctx.llm.stream(options)) assembler.push(chunk)
-  const error = finishError(assembler.finish)
+  const error = finishError(assembler)
   if (error !== undefined) throw error
 
   const rawOutput = assembler.blocks()
   const summary = summaryText(rawOutput)
-  if (!summary.some(block => block.text.trim().length > 0)) {
+  if (!hasText(summary)) {
     throw new Error('summarization produced no text summary content')
   }
   return {
@@ -180,6 +184,7 @@ export async function summarizeWithLlm(
     provider: options.provider,
     model: options.model,
     maxTokens: config.maxTokens,
+    ...options.reasoningEffort === undefined ? {} : { reasoningEffort: options.reasoningEffort },
     ...(assembler.usage === undefined ? {} : { usage: assembler.usage }),
   }
 }
@@ -200,7 +205,8 @@ export function frameSummary(summary: readonly ContentBlock[], userWords = ''): 
 }
 
 /** Map a terminal summarization finish to its fail-closed error. */
-function finishError(finish: FinishReason): Error | undefined {
+function finishError(assembler: BlockAssembler): Error | undefined {
+  const finish: FinishReason = assembler.finish
   switch (finish.kind) {
     case 'error':
     case 'aborted': {
@@ -209,13 +215,20 @@ function finishError(finish: FinishReason): Error | undefined {
       return error
     }
     case 'max-tokens': {
-      const error = new Error('summarization truncated at the token cap (incomplete checkpoint)') as Error & { code?: string }
+      const error = new Error(assembler.blocks().some(block => block.type === 'reasoning') && !hasText(assembler.blocks())
+        ? 'summarization spent its token cap on reasoning (no checkpoint text); set a lower summarizationReasoningEffort or a higher maxTokens'
+        : 'summarization truncated at the token cap (incomplete checkpoint)') as Error & { code?: string }
       error.code = 'MAX_TOKENS'
       return error
     }
     default:
       return undefined
   }
+}
+
+/** Whether any block carries text a checkpoint could be made of. */
+function hasText(blocks: readonly ContentBlock[]): boolean {
+  return blocks.some(block => block.type === 'text' && block.text.trim().length > 0)
 }
 
 /** Reject visual output and keep only text before synthesizing a user message. */

@@ -12,7 +12,7 @@ import {
   resolveTargetPolicy,
 } from '@deepseek-ai/dsh-compaction-basic/src/config.ts'
 import type { CompactionResult } from '@deepseek-ai/dsh-compaction'
-import LlmRuntime, { createUserMessage, CallId, CONTEXT_WINDOW_EXCEEDED_CODE, createToolResultMessage, LlmAdapter , createMessage } from '@deepseek-ai/dsh-llm'
+import LlmRuntime, { createUserMessage, CallId, CONTEXT_WINDOW_EXCEEDED_CODE, createToolResultMessage, LlmAdapter, ReasoningEffortId, createMessage } from '@deepseek-ai/dsh-llm'
 import type {
   ContentBlock,
   GenerateOptions,
@@ -295,6 +295,7 @@ describe('compact configuration and defaults', () => {
       summarizationModel: '',
       maxTokens: 8192,
       compactionRetries: 1,
+      failureBackoffRatio: 0.05,
       maxOverflowRetries: 1,
       pruneUnderPressure: true,
       summaryInput: 'span',
@@ -453,11 +454,52 @@ describe('compact configuration and defaults', () => {
       })
   })
 
+  it('gives the summary effort to the model that writes the summary, never to another one', () => {
+    const config = resolveConfig({
+      summarizationReasoningEffort: 'low',
+      modelPolicies: [
+        { provider: 'same-writer', model: MODEL },
+        { provider: 'own-effort', model: MODEL, summarizationReasoningEffort: 'off' },
+        { provider: 'route-default', model: MODEL, summarizationReasoningEffort: '' },
+        { provider: 'other-writer', model: MODEL, summarizationProvider: 'writer', summarizationModel: 'small' },
+        {
+          provider: 'other-writer-effort',
+          model: MODEL,
+          summarizationProvider: 'writer',
+          summarizationModel: 'small',
+          summarizationReasoningEffort: 'medium',
+        },
+      ],
+    })
+    const effort = (provider: string): string | undefined =>
+      resolveCompactSpec(resolveTargetPolicy(config, { provider, model: MODEL }), 1_000).summarizationReasoningEffort
+
+    expect(effort('unlisted')).toBe('low')
+    expect(effort('same-writer')).toBe('low')
+    expect(effort('own-effort')).toBe('off')
+    expect(effort('route-default')).toBeUndefined()
+    expect(effort('other-writer')).toBeUndefined()
+    expect(effort('other-writer-effort')).toBe('medium')
+  })
+
+  it('scales the wait after a failure to the window of the model', () => {
+    const config = resolveConfig({ modelPolicies: [{ provider: 'eager', model: MODEL, failureBackoffRatio: 0 }] })
+    const wait = (provider: string, contextWindow: number): number =>
+      resolveCompactSpec(resolveTargetPolicy(config, { provider, model: MODEL }), contextWindow).failureBackoffTokens
+
+    expect(wait(MODEL, 200_000)).toBe(10_000)
+    expect(wait(MODEL, 1_000_000)).toBe(50_000)
+    expect(wait('eager', 1_000_000)).toBe(0)
+  })
+
   it('validates common values and pressure-policy invariants', () => {
     const bad = [
       [{ maxTokens: 0 }, /maxTokens/],
       [{ compactionRetries: -1 }, /compactionRetries/],
       [{ maxOverflowRetries: -1 }, /maxOverflowRetries/],
+      [{ failureBackoffRatio: -0.1 }, /failureBackoffRatio \(-0.1\) must be a number in \(0, 1\]/],
+      [{ failureBackoffRatio: 1.1 }, /failureBackoffRatio \(1.1\) must be a number in \(0, 1\]/],
+      [{ summarizationReasoningEffort: 1 }, /summarizationReasoningEffort must be a string/],
       [{ thresholdTokens: 0 }, /thresholdTokens \(0\) must be a positive integer/],
       [
         { thresholdTokens: 100, retainTokens: 100 },
@@ -1246,6 +1288,7 @@ class ExposedCompactionEngine extends BasicCompactionEngine {
     provider: string
     model: string
     maxTokens?: number
+    reasoningEffort?: ReasoningEffortId
     usage?: TokenUsage
   }> {
     return this.summarize(input, owner, signal)
@@ -1265,6 +1308,19 @@ async function summarizerHarness(
   ctx.llm.registerAdapter([model], adapter)
   const compact = new ExposedCompactionEngine(ctx, config)
   return { ctx, adapter, compact }
+}
+
+/** Let the adapter offer a low and a highest effort, the highest one as its default. */
+function offerEfforts(adapter: LlmAdapter): void {
+  vi.spyOn(adapter, 'resolveModel').mockImplementation((provider, model) => Promise.resolve({
+    provider,
+    id: model,
+    name: model,
+    reasoning: {
+      efforts: [{ id: ReasoningEffortId('low'), name: 'Low' }, { id: ReasoningEffortId('max'), name: 'Max' }],
+      defaultEffort: ReasoningEffortId('max'),
+    },
+  }))
 }
 
 describe('default one-shot summarizer', () => {
@@ -1315,6 +1371,50 @@ describe('default one-shot summarizer', () => {
     })
     const instruction = adapter.lastOptions?.messages.at(-1)?.content[0]
     expect(instruction?.type === 'text' ? instruction.text : '').toContain('## Primary Request and Intent')
+  })
+
+  it('asks for the configured effort and reports it, and leaves the route its default otherwise', async () => {
+    const blocks: ContentBlock[] = [{ type: 'text', text: 'public summary' }]
+    const quiet = await summarizerHarness(blocks, undefined, MODEL, { auto: false, summarizationReasoningEffort: 'low' })
+    offerEfforts(quiet.adapter)
+    const output = await quiet.compact.runSummarize(promptInput('history'), agent(conversation(1), MODEL))
+    expect(quiet.adapter.lastOptions?.reasoningEffort).toBe('low')
+    expect(output.reasoningEffort).toBe('low')
+
+    const plain = await summarizerHarness(blocks)
+    const unset = await plain.compact.runSummarize(promptInput('history'), agent(conversation(1), MODEL))
+    expect(plain.adapter.lastOptions).not.toHaveProperty('reasoningEffort')
+    expect(unset).not.toHaveProperty('reasoningEffort')
+  })
+
+  it('records the effort in the log beside the other facts of the call', async () => {
+    const { adapter, compact } = await summarizerHarness([{ type: 'text', text: 'short' }], undefined, MODEL, {
+      auto: false,
+      summarizationReasoningEffort: 'low',
+    })
+    offerEfforts(adapter)
+    const session = conversation(4)
+    const nodes = session.surface.nodes
+    await compact.compactRegion(nodes[0]!, nodes[3]!, agent(session, MODEL))
+    expect(session.events.findLast(event => event.type === 'compaction/summary')?.data)
+      .toMatchObject({ provider: MODEL, model: MODEL, maxTokens: 8192, reasoningEffort: 'low' })
+  })
+
+  it('names the setting to change when reasoning used up the output cap', async () => {
+    const rejection = async (blocks: readonly ContentBlock[]): Promise<unknown> => {
+      const { compact } = await summarizerHarness(blocks, { kind: 'max-tokens' })
+      return compact.runSummarize(promptInput('history'), agent(conversation(1), MODEL)).catch((error: unknown) => error)
+    }
+    const thought: ContentBlock = { type: 'reasoning', text: 'thinking and thinking' }
+
+    await expect(rejection([thought])).resolves.toMatchObject({
+      code: 'MAX_TOKENS',
+      message: expect.stringMatching(/spent its token cap on reasoning.*summarizationReasoningEffort.*maxTokens/) as string,
+    })
+    await expect(rejection([thought, { type: 'text', text: '## Primary' }])).resolves.toMatchObject({
+      code: 'MAX_TOKENS',
+      message: 'summarization truncated at the token cap (incomplete checkpoint)',
+    })
   })
 
   it('replays the conversation prefix and appends the instruction as the final message', async () => {
@@ -1606,6 +1706,94 @@ describe('automatic listener and loader composition', () => {
     await expect(preStep(ctx, agent(session, MODEL))).resolves.toEqual({ kind: 'enter', messages: [] })
     expect(warnings).toContainEqual(expect.stringContaining('temporary failure'))
     expect(session.events.some(event => event.type === 'compaction/summary')).toBe(false)
+  })
+
+  describe('after a failed compaction under pressure', () => {
+    /** One further step of the open turn whose answer has the given length in words. */
+    function grow(session: Session, words: number): void {
+      const { turn } = session.events.findLast(event => event.type === 'turn/start')!.data
+      session.append('step/start', { turn, step: 1 })
+      session.append('assistant/message', {
+        turn,
+        step: 1,
+        message: createMessage({
+          role: 'assistant',
+          content: [{ type: 'text', text: 'growth '.repeat(words) }],
+          source: { kind: 'model', provider: MODEL, model: MODEL },
+        }),
+      }, { surfaceOp: 'append' })
+      session.append('step/end', { turn, step: 1 })
+    }
+
+    function failing(config: BasicCompactionConfig = {}, error: unknown = new Error('nothing but reasoning')) {
+      const ctx = createContext()
+      ctx.logger.warn = (() => undefined) as typeof ctx.logger.warn
+      const compact = new TestCompactionEngine(ctx, { thresholdRatio: 0.5, retainTokens: 180, ...config })
+      compact.error = error
+      return { ctx, compact, tokens: (session: Session) => ctx.tokenMeter.measure(session).totalTokens }
+    }
+
+    it('waits until the conversation has grown by the configured part of the window', async () => {
+      const { ctx, compact, tokens } = failing({ failureBackoffRatio: 0.1 })
+      const session = conversation(4)
+      const failedAt = tokens(session)
+      const reached: number[] = []
+      for (let step = 0; step < 12; step += 1) {
+        const before = compact.calls.length
+        await preStep(ctx, agent(session, MODEL))
+        if (compact.calls.length > before) reached.push(tokens(session) - failedAt)
+        grow(session, 12)
+      }
+
+      expect(reached[0]).toBe(0)
+      expect(reached.length).toBeGreaterThan(1)
+      expect(reached.length).toBeLessThan(6)
+      for (const [index, at] of reached.entries()) {
+        if (index > 0) expect(at - reached[index - 1]!).toBeGreaterThanOrEqual(100)
+      }
+    })
+
+    it('tries again before every step when the wait is zero', async () => {
+      const { ctx, compact } = failing({ failureBackoffRatio: 0 })
+      const session = conversation(4)
+      await preStep(ctx, agent(session, MODEL))
+      await preStep(ctx, agent(session, MODEL))
+      expect(compact.calls).toHaveLength(2)
+    })
+
+    it('tries another model at once', async () => {
+      const { ctx, compact } = failing()
+      const session = conversation(4)
+      await preStep(ctx, agent(session, MODEL))
+      session.append('step/start', { turn: 5, step: 1 })
+      session.append('request/header', { header: { config: { provider: 'actual', model: MODEL } }, reason: 'change' })
+      session.append('step/end', { turn: 5, step: 1 })
+      await preStep(ctx, agent(session, MODEL))
+      expect(compact.calls).toHaveLength(2)
+    })
+
+    it('does not wait after a cancelled attempt', async () => {
+      const { compact } = failing()
+      const session = conversation(4)
+      const controller = new AbortController()
+      compact.mutateDuringSummary = () => { controller.abort('user stopped') }
+      await expect(compact.compactIfNeeded(agent(session, MODEL), 'pressure', controller.signal)).rejects.toThrow()
+      compact.mutateDuringSummary = undefined
+      compact.error = undefined
+      await expect(compactIfNeeded(compact, session)).resolves.not.toBeNull()
+    })
+
+    it('forgets the failure once the pressure is gone, whoever relieved it', async () => {
+      const { compact } = failing()
+      const session = conversation(4)
+      await expect(compactIfNeeded(compact, session)).rejects.toThrow('nothing but reasoning')
+      await expect(compactIfNeeded(compact, session)).resolves.toBeNull()
+      compact.error = undefined
+      await expect(compactIfNeeded(compact, session, 'context-overflow')).resolves.not.toBeNull()
+      await expect(compactIfNeeded(compact, session)).resolves.toBeNull()
+      for (let step = 0; step < 6; step += 1) grow(session, 60)
+      await expect(compactIfNeeded(compact, session)).resolves.not.toBeNull()
+    })
   })
 
   it('warns once per routed target when proactive pressure has no context metadata', async () => {

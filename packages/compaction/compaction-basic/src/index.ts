@@ -80,8 +80,10 @@ const retainRatioSchema = z.number()
 const retainTokensSchema = z.number().step(1).min(0)
 const summarizationProviderSchema = z.string()
 const summarizationModelSchema = z.string()
+const summarizationReasoningEffortSchema = z.string()
 const maxTokensSchema = z.number().step(1).min(1)
 const compactionRetriesSchema = z.number().step(1).min(0)
+const failureBackoffRatioSchema = z.number()
 const maxOverflowRetriesSchema = z.number().step(1).min(0)
 const pruneUnderPressureSchema = z.boolean()
 const summaryInputSchema: z<SummaryInput> = z.union([...SUMMARY_INPUTS])
@@ -96,8 +98,10 @@ const modelPolicy: z<ModelCompactPolicyConfig> = z.object({
   retainTokens: retainTokensSchema,
   summarizationProvider: summarizationProviderSchema,
   summarizationModel: summarizationModelSchema,
+  summarizationReasoningEffort: summarizationReasoningEffortSchema,
   maxTokens: maxTokensSchema,
   compactionRetries: compactionRetriesSchema,
+  failureBackoffRatio: failureBackoffRatioSchema,
   maxOverflowRetries: maxOverflowRetriesSchema,
   pruneUnderPressure: pruneUnderPressureSchema,
   summaryInput: summaryInputSchema,
@@ -122,8 +126,10 @@ export class BasicCompactionEngine extends CompactionEngine {
     retainTokens: retainTokensSchema,
     summarizationProvider: summarizationProviderSchema,
     summarizationModel: summarizationModelSchema,
+    summarizationReasoningEffort: summarizationReasoningEffortSchema,
     maxTokens: maxTokensSchema,
     compactionRetries: compactionRetriesSchema,
+    failureBackoffRatio: failureBackoffRatioSchema,
     maxOverflowRetries: maxOverflowRetriesSchema,
     pruneUnderPressure: pruneUnderPressureSchema,
     summaryInput: summaryInputSchema,
@@ -136,6 +142,8 @@ export class BasicCompactionEngine extends CompactionEngine {
   readonly config: ResolvedConfig
 
   private readonly warnedPressureConfigTargets = new Set<string>()
+  /** Where the last compaction under pressure failed; present only while that pressure lasts. */
+  private readonly pressureFailures = new WeakMap<Session, { targetKey: string; totalTokens: number }>()
   private readonly overflowRetries = new WeakMap<Agent, number>()
   private readonly overflowAgents = new WeakMap<Session, Agent>()
 
@@ -261,7 +269,9 @@ export class BasicCompactionEngine extends CompactionEngine {
    * Compact for replayed step-boundary pressure or one provider-confirmed context
    * overflow. Both triggers price the latest durable routed request envelope;
    * overflow bypasses the normal threshold and retained-tail policy so it can
-   * force one useful balanced reduction.
+   * force one useful balanced reduction. After a failed attempt under pressure
+   * the next one waits until the conversation has grown by `failureBackoffRatio`
+   * of the window; a call before that returns `null`.
    * @param agent - agent whose latest durable routed request is measured.
    * @param trigger - normal step-boundary pressure or context-overflow recovery.
    * @param signal - live turn cancellation signal forwarded to summarization.
@@ -315,35 +325,49 @@ export class BasicCompactionEngine extends CompactionEngine {
       )
     }
     const spec = resolveCompactSpec(policy, context.contextWindow)
-    if (measurement.totalTokens < spec.thresholdTokens) return null
 
     // Once pressure qualifies, land the model-free pass, where the policy has
     // one, before choosing a summary range, then remeasure through the
     // singleton replay fold.
-    if (prune !== undefined && spec.pruneUnderPressure) {
+    if (measurement.totalTokens >= spec.thresholdTokens && prune !== undefined && spec.pruneUnderPressure) {
       prune.pruneSession(agent.session)
       measurement = meter.measure(agent.session)
     }
-    if (measurement.totalTokens < spec.thresholdTokens) return null
-
-    let result: CompactionResult | null = null
-    for (let attempt = 0; attempt <= spec.compactionRetries; attempt += 1) {
-      const range = selectCompactableRange(agent.session, measurement, spec.retainTokens)
-      if (range === null) {
-        /* v8 ignore else -- concrete replacement preserves a compactable checkpoint; subclass hooks cannot mutate it. */
-        if (result === null) return null
-        /* v8 ignore next -- paired with the defensive post-success branch above. */
-        break
-      }
-      result = await this.compactRegion(range.start, range.end, agent, signal)
-      measurement = meter.measure(agent.session)
-      if (measurement.totalTokens < spec.thresholdTokens) return result
+    if (measurement.totalTokens < spec.thresholdTokens) {
+      this.pressureFailures.delete(agent.session)
+      return null
     }
 
-    throw new Error(
-      `compaction still above threshold after ${spec.compactionRetries + 1} compaction attempts `
-      + `(${measurement.totalTokens} estimated tokens >= threshold ${spec.thresholdTokens})`,
-    )
+    const failure = this.pressureFailures.get(agent.session)
+    if (failure?.targetKey === targetKey
+      && measurement.totalTokens < failure.totalTokens + spec.failureBackoffTokens) return null
+    try {
+      let result: CompactionResult | null = null
+      for (let attempt = 0; attempt <= spec.compactionRetries; attempt += 1) {
+        const range = selectCompactableRange(agent.session, measurement, spec.retainTokens)
+        if (range === null) {
+          /* v8 ignore else -- concrete replacement preserves a compactable checkpoint; subclass hooks cannot mutate it. */
+          if (result === null) return null
+          /* v8 ignore next -- paired with the defensive post-success branch above. */
+          break
+        }
+        result = await this.compactRegion(range.start, range.end, agent, signal)
+        measurement = meter.measure(agent.session)
+        if (measurement.totalTokens < spec.thresholdTokens) {
+          this.pressureFailures.delete(agent.session)
+          return result
+        }
+      }
+      throw new Error(
+        `compaction still above threshold after ${spec.compactionRetries + 1} compaction attempts `
+        + `(${measurement.totalTokens} estimated tokens >= threshold ${spec.thresholdTokens})`,
+      )
+    } catch (error: unknown) {
+      if (!signal.aborted) {
+        this.pressureFailures.set(agent.session, { targetKey, totalTokens: measurement.totalTokens })
+      }
+      throw error
+    }
   }
 
   /**

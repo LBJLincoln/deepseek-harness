@@ -4,7 +4,7 @@
  * @module @deepseek-ai/dsh-compaction-basic/types
  */
 
-import type { LlmCallConfig } from '@deepseek-ai/dsh-llm'
+import type { LlmCallConfig, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 
 /** Policy fields shared by the default policy and exact model overrides. */
 export interface CompactionPolicyConfig {
@@ -28,10 +28,25 @@ export interface CompactionPolicyConfig {
   summarizationProvider?: string
   /** Summary model; set together with `summarizationProvider`, or inherit the conversation target. */
   summarizationModel?: string
-  /** Provider generation cap for summarization. Defaults to `8192`. */
+  /**
+   * Reasoning effort of the summary request, an id the adapter offers for the
+   * model that writes the summary. Defaults to `''`, the route's own default. It
+   * belongs to the summary target: an override that sets the target starts
+   * without an inherited effort.
+   */
+  summarizationReasoningEffort?: string
+  /** Provider generation cap for summarization, reasoning included. Defaults to `8192`. */
   maxTokens?: number
   /** Extra attempts after the first compaction when pressure remains above threshold. Defaults to `1`. */
   compactionRetries?: number
+  /**
+   * Growth of the conversation, as a fraction of the model's window, before a
+   * failed compaction under pressure is tried again. Every attempt pays for the
+   * whole replaced range, and a lasting cause would repeat it before every step.
+   * Defaults to `0.05`; `0` tries again before every step. Overflow recovery
+   * never waits.
+   */
+  failureBackoffRatio?: number
   /** Maximum retries after canonical context overflow; `0` disables recovery. Defaults to `1`. */
   maxOverflowRetries?: number
   /**
@@ -86,8 +101,10 @@ interface ResolvedPolicyFields {
   readonly thresholdTokens?: number
   readonly summarizationProvider: string
   readonly summarizationModel: string
+  readonly summarizationReasoningEffort?: ReasoningEffortId
   readonly maxTokens: number
   readonly compactionRetries: number
+  readonly failureBackoffRatio: number
   readonly maxOverflowRetries: number
   readonly pruneUnderPressure: boolean
   readonly summaryInput: SummaryInput
@@ -106,8 +123,9 @@ export type ResolvedTargetPolicy = ResolvedPolicyFields & ResolvedRetention & {
 }
 
 /** One routed model's concrete pressure and retention budget. */
-export type ResolvedCompactSpec = Omit<ResolvedTargetPolicy, 'retainRatio' | 'retainTokens'> & {
+export type ResolvedCompactSpec = Omit<ResolvedTargetPolicy, 'retainRatio' | 'retainTokens' | 'failureBackoffRatio'> & {
   readonly contextWindow: number
   readonly thresholdTokens: number
   readonly retainTokens: number
+  readonly failureBackoffTokens: number
 }
