@@ -8,7 +8,7 @@
 
 默认情况下，一个 harness 会话的各个步骤共用一个产品会话：每一步只用最新一轮把它 resume，于是安装从自己的 prompt 缓存中读取会话前缀，而不是重新收到它。循环仍归 harness 所有——一次 `generate()` 仍是一次模型响应，每一次工具调用仍由 harness 执行。
 
-包根导出 Cordis 插件契约、`ClaudeCodeAdapter` 以及二者使用的请求/响应辅助函数；SDK 是本包的运行时依赖，而不是缝的依赖。
+包根导出 Cordis 插件契约、`ClaudeCodeAdapter` 以及二者使用的请求/响应辅助函数；SDK 是本包的运行时依赖，而不是缝的依赖；缩放图片的 `sharp` 也是如此。
 
 ## 配置
 
@@ -57,7 +57,7 @@
 
 - **system prompt。** `GenerateOptions.system` 成为查询的自定义 system prompt，取代产品自身的预设而非追加其后。没有 system prompt 的请求发送一个空串，同样取代该预设。
 - **prompt 文本。** 先是一行阅读指引，然后是按日志顺序的整段会话。每个元素都由 `dsh-` 前缀的标签框定：`<dsh-user>`、带每次请求调用嵌套 `<dsh-tool-call id name>` 的 `<dsh-assistant>`、每条结果一个 `<dsh-tool-result id status>`，以及会话内部出现的 system 消息所用的 `<dsh-system>`。属性值会转义；当任何被渲染内容自身含有该前缀时，整次渲染改用第一个空闲的编号前缀（`dsh2-`、`dsh3-`……），因此没有任何消息会被读成框架。
-- **图片。** 消息或工具结果中的图片留在原来的位置：文本在那里断开，查询发送一条用户消息，其内容依次为带框文本与图片，每张图片是一个 base64 块。日志与渲染只持有图片的[附件引用](../../attachment/attachment/README.md)。路由在查询即将开始时才从 `ctx.attachments` 读取字节，并且只读取该查询所发送的消息中的图片。不含图片的 prompt 是一个字符串。
+- **图片。** 消息或工具结果中的图片留在原来的位置：文本在那里断开，查询发送一条用户消息，其内容依次为带框文本与图片，每张图片是一个 base64 块。日志与渲染只持有图片的[附件引用](../../attachment/attachment/README.md)。路由在查询即将开始时才从 `ctx.attachments` 读取字节，并且只读取该查询所发送的消息中的图片；模型不会按原尺寸读取的图片由路由[缩小](#pictures-beyond-the-model-apis-limits)。不含图片的 prompt 是一个字符串。
 - **工具。** `GenerateOptions.tools` 成为名为 `dsh` 的进程内 MCP 服务器的工具，经 MCP 低层处理器提供，因此每条 harness 描述与 JSON Schema 原样抵达模型——与 `request/header` 所记录的字节相同。查询挂载该服务器，并且只允许它所提供的名字，限定为 `mcp__dsh__<tool>`。不带工具的请求不构建服务器，也不允许任何名字。
 
 该服务器不执行任何东西。它的处理器用一句固定文本回应每次调用，因为产品会在查询结束前运行它刚请求的那次调用；真正的调用随后由 harness 执行，与其他每一个 provider 完全一致。产品自身的工具保持关闭（`tools: []`），文件系统设置同样关闭（`strictMcpConfig: true`、`settingSources: []`），权限模式从不提问且拒绝未预先批准的一切。harness 的取消信号驱动 SDK 的 abort controller，SDK 拉起的 CLI 交由 `ctx.subprocess` 接管，由它拥有该进程树与终止阶梯。
@@ -86,11 +86,11 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 ## 含有许多图片的一步
 
-服务把每个请求存储到一个标记为止，安装把该标记设在最后一个内容块上；服务从下一个请求的标记向前查找已存储的部分，[最多查找 20 个块](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)。一张图片占三个块：图片本身、它后面的文本，以及安装为它添加的一行。因此含有六张图片的一步就可能使会话超出查找范围，于是整个会话被重新写入。在该服务上的测量结果：新增 17 到 20 个块的 40 个请求全部找到了会话；一步含 8 张图片时，10 个请求中只有 3 个找到。
+服务把每个请求存储到一个标记为止，安装把该标记设在最后一个内容块上；服务从下一个请求的标记向前查找已存储的部分，[最多查找 20 个块](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)，带标记的那个块也计算在内，因此已存储部分之后最多可以有 19 个新块。一张图片占三个块：图片本身、它后面的文本，以及安装为它添加的一行。因此含有五张图片的一步就可能使会话超出查找范围，于是整个会话被重新写入。在该服务上的测量结果：新增不超过 22 个块的请求全部找到了会话；一步含 8 张图片时，10 个请求中只有 3 个找到。路由依据的是文档所写的数字。
 
 路由统计自已存储部分以来的块数（包括上一个答案的块），并分阶段存储超出范围的消息：一次查询以该消息开头的若干块 resume 产品会话，截止到范围之内的一张图片，并在模型开始作答时立即中断。它不被保留，因此会话不包含它。下一阶段能找到这一部分，该步骤自身的查询也能找到，而后者照常发送整条消息。八张图片需要一次这样的查询，二十张需要三次。每次都从缓存读取会话，并为模型停止之前写下的少量 token 付费。分阶段之后，8 张与 20 张图片的 10 个请求都全部找到了会话。
 
-失败的阶段会被略过，步骤继续进行；调用方的取消会同时结束两者。不含图片的消息只有一个块，从不需要分阶段。
+没有得到答案的阶段会结束存储，步骤继续进行。调用方的取消会同时结束两者，而产品会话仍可 resume。不含图片的消息只有一个块，从不需要分阶段。
 
 <a id="the-context-window-of-a-model"></a>
 
@@ -104,14 +104,17 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 ## 超出模型 API 限制的图片
 
-图片会留在历史中，因此一张被模型 API 拒绝的图片会让之后的每一步都失败。[附件存储](../../attachment/attachment-local/README.md)接受不超过 5 MiB、4000 万像素的文件，对单边长度没有限制。模型 API 接受的[比这更少](https://platform.claude.com/docs/en/build-with-claude/vision#request-limits)：每张图片以 base64 计为 5 MB 或 10 MB（取决于平台），单边不超过 8,000 像素；一个请求含有超过 20 张图片时，单边限制更低。路由发送存储中的原始字节，并依靠已安装的程序把每个请求控制在这些限制之内：
+图片会留在历史中，因此一张被模型 API 拒绝的图片会让之后的每一步都失败。[附件存储](../../attachment/attachment-local/README.md)接受不超过 5 MiB、4000 万像素的文件，对单边长度没有限制。模型 API 接受的[比这更少](https://platform.claude.com/docs/en/build-with-claude/vision#request-limits)：每张图片以 base64 计为 5 MB 或 10 MB（取决于平台），单边不超过 8,000 像素；一个请求含有超过 20 张图片时，单边限制更低。模型以边长 28 像素的方块读取图片，每个方块一个 token，最多 4,784 个。
 
-- 它把图片缩小到单边不超过 2,000 像素，这也满足含有大量图片的请求的限制。
+路由把图片缩小到单边不超过 2,000 像素（即含有大量图片的请求的限制）且不超过 4,784 个方块，保持其存储格式，并在图片后面用一行说明。已安装的程序会选择同样的尺寸，但它会在整条消息之后用自己的一行写明所选的尺寸，在不被保留的查询中也是如此。这样一来，一条消息[已存储的开头](#a-step-with-many-pictures)就会以这样的行而不是以图片结束，会话会为每个阶段重新写入一次。
+
+其余的事由路由交给该程序：
+
 - 它对以 base64 计超过 5 MB 的图片重新编码。
 - 当请求中的图片多于模型所接受的数量时，它用一条说明替换最早的那些。
 - 当模型 API 仍然拒绝某张图片时，它在图片的位置放上一条说明，再问一次。
 
-以上是对该程序所发请求的观察，不是所固定的 SDK 的承诺。`tests/stand-in-model.e2e.ts` 针对已安装的程序，在全新查询与 resume 的查询中重复验证第一、第二和最后一条。
+以上是对该程序所发请求的观察，不是所固定的 SDK 的承诺。`tests/stand-in-model.e2e.ts` 针对已安装的程序，在全新查询与 resume 的查询中重复验证第一条和最后一条，并验证该程序不会为路由已缩小的图片添加任何行。
 
 该程序不会把整个请求控制在模型 API 对单个请求的 32 MB 上限之内。图片可能远在上下文窗口填满之前就达到这个重量：经程序重新编码的图片以 base64 计约 0.7 MB 一张，约 47 张即达到上限。这样的请求以 `CONTEXT_WINDOW_EXCEEDED` 失败，图片数量超过模型 API 所接受数量的请求与超出窗口的会话也是如此；[压缩](../../compaction/compaction-basic/README.md)通过浓缩会话来应对这三种情况。
 
@@ -133,7 +136,7 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 ## 错误
 
-目录未声明的模型为 `UNKNOWN_MODEL`，指名了会话存储所不持有的 harness 会话的请求为 `UNKNOWN_SESSION`，组合中没有附件存储时的图片，或嵌套在另一个工具结果之内的工具结果中的图片，为 `UNSUPPORTED_CONTENT`；存储无法读取的图片沿用存储自己的 `ATTACHMENT_*` code，对象缺失时为 `ATTACHMENT_NOT_FOUND`。以上都发生在任何查询之前。默认重试策略不会重复其中任何一种，持有先前消息的产品会话仍可 resume。主机在 subprocess 缝的 PATH 上没有 `claude` 时为 `MISSING_EXECUTABLE`。空闲到期与调用方取消分别为 `TIMEOUT` 与 `ABORTED`。回复不可用为 `MALFORMED_RESPONSE` 与 `EMPTY_RESPONSE`，查询结束却未发布结果为 `STREAM_CLOSED`。stop reason 为 `refusal` 的结果为 `REFUSAL`：模型拒绝了请求，且没有其他模型接手，无论它此前写过什么；消息中带有产品的说明，默认重试策略不会重复它。其他不携带答案的结果依据它上报的全部 code、terminal reason、stop reason 与消息分类：先为因大小而被拒绝的会话给出 `CONTEXT_WINDOW_EXCEEDED`，依据是 terminal reason 为 `blocking_limit`、`prompt_too_long` 或 `image_error`、API 状态为 413、“Prompt is too long”这几个字，或缝的共享分类器的识别，再判断安装的用量限制，然后按结果子类型给出——没有工具调用却触及轮次上限为 `MAX_TURNS`，预算上限为 `QUOTA`，结构化输出重试耗尽为 `MALFORMED_RESPONSE`，执行期间失败为 `PRODUCT_ERROR`，而产品自己标记为失败的成功结果携带的是产品自身请求的 API 失败：其 `api_error_status` 为 429 时为 `RATE_LIMIT`，否则为 `TRANSPORT`，二者都值得重试，且在产品上报了该状态时都把它作为失败的 `status` 携带。SDK 以抛出而非发布结果的方式报告的失败成为 `TRANSPORT`，其消息中带有渲染后的 cause 链；结果发布之后的抛出会被丢弃，因为结果才是该次查询对自身的交代——除非是 harness 停止了该查询，此时 `TIMEOUT` 与 `ABORTED` 优先于产品已发布的任何内容。
+目录未声明的模型为 `UNKNOWN_MODEL`，指名了会话存储所不持有的 harness 会话的请求为 `UNKNOWN_SESSION`，组合中没有附件存储时的图片，或嵌套在另一个工具结果之内的工具结果中的图片，为 `UNSUPPORTED_CONTENT`；存储无法读取的图片沿用存储自己的 `ATTACHMENT_*` code，对象缺失时为 `ATTACHMENT_NOT_FOUND`，无法缩小的图片为 `ATTACHMENT_READ_FAILED`。以上都发生在任何查询之前。默认重试策略不会重复其中任何一种，持有先前消息的产品会话仍可 resume。主机在 subprocess 缝的 PATH 上没有 `claude` 时为 `MISSING_EXECUTABLE`。空闲到期与调用方取消分别为 `TIMEOUT` 与 `ABORTED`。回复不可用为 `MALFORMED_RESPONSE` 与 `EMPTY_RESPONSE`，查询结束却未发布结果为 `STREAM_CLOSED`。stop reason 为 `refusal` 的结果为 `REFUSAL`：模型拒绝了请求，且没有其他模型接手，无论它此前写过什么；消息中带有产品的说明，默认重试策略不会重复它。其他不携带答案的结果依据它上报的全部 code、terminal reason、stop reason 与消息分类：先为因大小而被拒绝的会话给出 `CONTEXT_WINDOW_EXCEEDED`，依据是 terminal reason 为 `blocking_limit`、`prompt_too_long` 或 `image_error`、API 状态为 413、“Prompt is too long”这几个字，或缝的共享分类器的识别，再判断安装的用量限制，然后按结果子类型给出——没有工具调用却触及轮次上限为 `MAX_TURNS`，预算上限为 `QUOTA`，结构化输出重试耗尽为 `MALFORMED_RESPONSE`，执行期间失败为 `PRODUCT_ERROR`，而产品自己标记为失败的成功结果携带的是产品自身请求的 API 失败：其 `api_error_status` 为 429 时为 `RATE_LIMIT`，否则为 `TRANSPORT`，二者都值得重试，且在产品上报了该状态时都把它作为失败的 `status` 携带。SDK 以抛出而非发布结果的方式报告的失败成为 `TRANSPORT`，其消息中带有渲染后的 cause 链；结果发布之后的抛出会被丢弃，因为结果才是该次查询对自身的交代——除非是 harness 停止了该查询，此时 `TIMEOUT` 与 `ABORTED` 优先于产品已发布的任何内容。
 
 ### 安装的用量限制
 
@@ -145,12 +148,18 @@ resume 需要 `persistSession: true`，因此安装会在运维方自己的配�
 
 #### What the model sees
 
-该安装的模型把 harness 的 system prompt 原样读作自己的 system prompt——外面套着产品自己的一层外壳，本包既不撰写也无法查看它，这是一项会话日志无法重建的模型可见输入，不过它所陈述的工作目录正是 harness 会话自己的、记录在会话头部里的那一个——然后读到会话本身，其中下面的 `{ns}` 是标签前缀（内容未与之冲突时为 `dsh`），消息文本、调用 id 与参数来自会话。全新的一步以携带阅读指引与全部元素的一段 prompt 文本交付它；被 resume 的一步只把最新的元素交付进产品会话已经持有的转录中，另有该会话记作上一次调用工具结果的那句固定文本，它早于 harness 运行真正的调用——那是本包的常量，放在日志自身的工具调用所决定的位置上，并被随后作为本步骤 `<{ns}-tool-result>` 出现的真实结果取代。图片作为原生图像块位于其前后两行之间。产品会添加自己的关于图片的行，会话日志中没有这些行：在产品会话被持久化期间，它为每张图片保留的副本的路径；以及被它缩小的图片的原始尺寸与所显示的尺寸。在会话之外，模型把本次请求的 harness 工具看作名为 `mcp__dsh__<tool>` 的原生工具，各自携带未经改动的 harness 描述与 JSON Schema，并像请求任何工具那样请求一次调用：每一步一个 API 轮次，无需遵守 prompt 协议，也无需把参数编码成 JSON 字符串。
+该安装的模型把 harness 的 system prompt 原样读作自己的 system prompt——外面套着产品自己的一层外壳，本包既不撰写也无法查看它，这是一项会话日志无法重建的模型可见输入，不过它所陈述的工作目录正是 harness 会话自己的、记录在会话头部里的那一个——然后读到会话本身，其中下面的 `{ns}` 是标签前缀（内容未与之冲突时为 `dsh`），消息文本、调用 id 与参数来自会话。全新的一步以携带阅读指引与全部元素的一段 prompt 文本交付它；被 resume 的一步只把最新的元素交付进产品会话已经持有的转录中，另有该会话记作上一次调用工具结果的那句固定文本，它早于 harness 运行真正的调用——那是本包的常量，放在日志自身的工具调用所决定的位置上，并被随后作为本步骤 `<{ns}-tool-result>` 出现的真实结果取代。图片作为原生图像块位于其前后两行之间；没有按原尺寸显示的图片，其后是下面的那一行。产品会为每张图片添加自己的一行，会话日志中没有这一行：在产品会话被持久化期间，它所保留的副本的路径。在会话之外，模型把本次请求的 harness 工具看作名为 `mcp__dsh__<tool>` 的原生工具，各自携带未经改动的 harness 描述与 JSON Schema，并像请求任何工具那样请求一次调用：每一步一个 API 轮次，无需遵守 prompt 协议，也无需把参数编码成 JSON 字符串。
 
 ##### 指引原文
 
 ```markdown
 Answer the last turn of the conversation below. Elements tagged `<{ns}-…>` are the harness's framing; everything between them is the conversation.
+```
+
+##### 缩小的图片之后的那一行
+
+```markdown
+[The picture above has {width}x{height} px and is shown at {shown width}x{shown height}. Multiply its coordinates by {factor} for the original.]
 ```
 
 #### Token effect
@@ -180,8 +189,9 @@ Answer the last turn of the conversation below. Elements tagged `<{ns}-…>` are
 - **每一步仍要付一次全新的进程启动** —— resume 复用的是会话，不是进程。一次在同样十步上持有单个流式查询的探针量到相同的缓存读取占比，进程启动只有一次而非十次、墙钟少约 26%，但被持有的查询会在创建时冻结 system prompt、挂载的工具与模型，而 `GenerateOptions` 是按请求携带它们的（[Agent Note](../../../.agents/notes/proposed/architecture/2026-09-08-claude-code-route-session-continuity.md)）。
 - **harness 进程遗弃的产品会话会比它活得更久** —— 路由在记录离开表时删除它所创建的转录，但在两步之间被杀死的进程会为每段存活会话在运维方的配置目录里留下一份转录。路由不会为孤儿去扫那个目录，因为它没有创建过的转录可能是运维方自己的工作。
 - **产品会为收到的每张图片保留一份副本** —— 在产品会话被持久化期间，该程序把其中的图片写到临时目录的 `claude-<uid>/` 之下。删除转录不会删除它们，路由也不会删除，因为它们的位置由该程序自行决定。在 `env` 中设置 `CLAUDE_CODE_TMPDIR`，可以把它们移到由运维方清理的目录。
-- **一步含有超过 20 张图片时可能失去已缓存的会话** —— 仅安装在图片之后添加的那些行就已超出服务的查找范围，无论先存储什么。超过 20 个块时，服务在部分请求中仍能找到已存储的部分，因此这样的一步有时要付出一次重写，并非每次都如此。
-- **阶段的用量在该步骤的 replay state 上，不在其用量中** —— 步骤的用量度量的是会话，token meter 把它读作会话的大小，因此对所有答案的用量求和不包含各阶段。对于 150,000 token 的会话，一个阶段的花费大约相当于多一个没有输出的步骤。
+- **一步含有超过 18 张图片时可能失去已缓存的会话** —— 仅最后的文本与安装在图片之后添加的那些行就已超出服务文档所写的查找范围，无论先存储什么。含有 20 张图片的 10 个请求中，服务仍然全部找到了会话。
+- **模型更换之后的第一步若含有许多图片，可能失去已缓存的会话** —— 此时该程序会在这一步的每次查询之后加上一行写有新模型名称的 system 文本，因此已存储的开头以这一行结束，而消息本身并非如此开头。
+- **阶段的用量在该步骤的 replay state 上，不在其用量中** —— 步骤的用量度量的是会话，token meter 把它读作会话的大小，因此对所有答案的用量求和不包含各阶段。该程序写入同一产品会话后续查询结果中的账单也不包含它们：只有该阶段自身查询的结果中有。对于 150,000 token 的会话，一个阶段的花费大约相当于多一个没有输出的步骤。
 - **所报告的窗口随进程一起被遗忘** —— 恢复长会话的 harness 在第一个答案之前按所配置的数字决定是否压缩，因此配置必须写入正确的数字。
 - **被模型 API 拒绝的图片会让之后的每一步多付出一次被拒绝的请求** —— 该程序每次都先带着图片询问，而答案以它的一条图片已被移除的提示开头。
 - **不会发现模型不接受图像输入** —— 每个目录条目都声明支持图片。若安装的 `env` 指向这样的模型，它仍会收到图片。

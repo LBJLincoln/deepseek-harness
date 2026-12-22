@@ -19,15 +19,17 @@ The checkpoint also replaced the user's own message, the task of about 9,000 cha
 
 **The route uses the window the installation reports.** Every result names the window of the model that answered. The adapter keeps it per catalog entry and answering model and resolves the smallest one, because the seam asks without naming a session and a declined session can go on with another model. The agent loop resolves the window for each step and logs a changed one as `request/context`; nothing in the token meter or the compaction policy had to learn about it. The profile declares the numbers the installation reports, which count until the first answer.
 
-**The point of compaction is a separate number.** `thresholdTokens` is an absolute one, with `thresholdRatio` of the window as the upper limit. The profile compacts at 400,000 tokens, and at 90,000 for the model whose prices rise fivefold above 100,000.
+**The point of compaction is a separate number.** `thresholdTokens` is an absolute one, with `thresholdRatio` of the window as the upper limit. A retained fraction is taken of the window whose ratio the point is, because 0.16 of 1,000,000 tokens would be more than most points. The profile compacts at 400,000 tokens, and at 90,000 for the model whose prices rise fivefold above 100,000.
 
 **One cut, late, with a cheap summary.** The profile sets `pruneUnderPressure: false` and `summaryInput: conversation`. The route lets an auxiliary request that continues the conversation resume the conversation's product session without adding its turn, under the same digest check as an ordinary step.
 
 **The installation never summarizes on its own.** It does so near a limit that the operator's environment can lower, and the product session would then hold less than the harness log. The route switches that off for every query and codes the installation's refusal of a conversation that is too long as `CONTEXT_WINDOW_EXCEEDED`.
 
-**A message with many pictures is stored in stages.** Queries that are not kept send its beginning first and are interrupted when the answer begins. What the model reads, and how the message is laid out, does not change.
+**A message with many pictures is stored in stages.** Queries that are not kept send its beginning first and are interrupted when the answer begins. The message is laid out as before. Each stage lies at most 19 blocks behind the one before, as the documentation of the model API states the reach, although the service still found 22.
 
-**A checkpoint keeps the user's messages word for word**, on every route, up to `userMessageChars` and never more than a quarter of what it replaces. They are found through the log, so later compactions do not wear them down.
+**The route scales a picture that is too large for the model.** The installed program would choose the same size. It would also add a line about it behind the message, in a query that is not kept too, so a stored beginning ended in that line and was never found: with eight large screenshots every stage wrote the conversation once more. The route states both sizes in a line of its own instead, behind the picture.
+
+**A checkpoint keeps the user's messages word for word**, on every route, up to `userMessageChars` and never more than a quarter of what it replaces. They are found through the log, so later compactions do not wear them down. A long first message and the later ones have half of that room each: the text says that the messages are right where the summary differs, which must not hold for a task without the messages that changed it.
 
 ## The policy, from the recorded sessions
 
@@ -67,7 +69,9 @@ For the model with the price step the same replay gives 4.50 US dollars for the 
 
 ## Consequences
 
-A step with more than five or six pictures costs one more short request for about every seven of them. The requests that store a stage appear in the installation's bill and in the step's replay state, not in its usage. More than twenty pictures in one step can still lose the conversation.
+A step with more than four or five pictures costs one more short request for about every nine of them. More than eighteen pictures in one step, and many of them in the first step after the model changed, can still lose the conversation.
+
+The usage of a stage is in the step's replay state and in the result of its own query. It is neither in the step's usage nor in the bill the program writes into later results of that product session, because the session does not hold the query. Whoever holds the requests against that bill has to leave these queries out.
 
 A summary request writes the tool results that arrived since the last step into the cache, and the next step writes them once more behind the checkpoint.
 
@@ -78,7 +82,9 @@ Sessions grow longer than before. That costs a fifth of a US dollar per million 
 On the service, through a door that counts every request, with the profile as built:
 
 - Eight pictures in one step behind 57,000 tokens: the profile without this change read 10,696 tokens and wrote 53,667; with it the stage read 56,853 and wrote 7,070, and the step read 63,923 and wrote 421. The same with the larger model: 63,676 read and 405 written. The answers named the number in each picture.
+- Eight screenshots longer than 2,000 pixels behind 34,000 tokens: the stage read 34,189 tokens and wrote 22,555, and the step read 56,744 and wrote 476. Without the scaling in the route the stage wrote 45,991 tokens and the step 46,402, which made the run cost 1.6 times what it cost without stages.
+- Two texts and pictures in turn, resumed with 17 to 22 new blocks: the conversation was found in 48 of 48 requests, with 23 or 25 in 8 of 16.
 - A session configured with a window of 200,000 went to 290,636 tokens without a cut, and its log holds `request/context` with 200,000 and from the second step on with 1,000,000.
 - With a cut forced at 50,000 the summary request read 56,799 tokens and wrote 23,164, and the user's message stood in the second checkpoint as it was written.
 
-`tests/stand-in-model.e2e.ts` of the route reads the stages, the summary request, the reported window, and the refusal at the limit from the requests of the installed program. The unit tests of both packages cover the policy fields, the fitting of the user's messages, and every branch of the stages; `claude-code.spec.ts` pins the composed policy, and the `compaction-recovery` snapshot the checkpoint an agent receives.
+`tests/stand-in-model.e2e.ts` of the route reads the stages, with pictures shown at their own size and with scaled ones, the summary request, the reported window, and the refusal at the limit from the requests of the installed program. The unit tests of both packages cover the policy fields, the fitting of the user's messages, and every branch of the stages; `claude-code.spec.ts` pins the composed policy, and the `compaction-recovery` snapshot the checkpoint an agent receives.

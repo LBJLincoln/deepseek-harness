@@ -21,6 +21,7 @@
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { contentHasImage, LlmError } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, GenerateOptions, Message } from '@deepseek-ai/dsh-llm'
+import { sizeNote } from './picture-size.ts'
 import type { ConversationRendering, PromptPart, RenderedPrompt } from './types.ts'
 
 /** Tag prefix framing the rendered conversation when no content already uses it. */
@@ -64,11 +65,16 @@ class PromptWriter {
     this.lines.push(`</${this.ns}-${tag}>`)
   }
 
-  /** Append one picture after the lines written so far; two pictures in a row have no text between them. */
+  /**
+   * Append one picture after the lines written so far, and a line behind it
+   * when it is not shown at its own size. Two pictures in a row have no other
+   * text between them.
+   */
   picture(attachment: ImageAttachmentRef): void {
     if (this.lines.length > 0) this.parts.push({ type: 'text', text: this.text() })
     this.parts.push({ type: 'image', attachment })
-    this.lines = []
+    const note = sizeNote(attachment)
+    this.lines = note === undefined ? [] : [note]
   }
 
   /** The rendered pass: every text newline-joined with a trailing newline. */

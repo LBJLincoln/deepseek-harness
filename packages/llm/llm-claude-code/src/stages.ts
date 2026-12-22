@@ -6,7 +6,7 @@
  * last content block. It looks the stored part up from the marker of the next
  * request backwards, over a limited number of blocks. A picture takes two
  * blocks of the route's message, itself and the text behind it, and one more
- * for the line the installation adds about it, so a step with six pictures can
+ * for the line the installation adds about it, so a step with five pictures can
  * already put the stored part out of reach; everything is then written again.
  *
  * Such a message is stored in stages: its beginning is sent first, in queries
@@ -20,10 +20,12 @@ import type { SDKAssistantMessage } from '@anthropic-ai/claude-agent-sdk'
 
 /**
  * Content blocks after a stored part within which the service finds it again.
- * The model API documents 20. Measured on the service on 2026-12-22: found in
- * 40 of 40 requests with 17 to 20 new blocks, and in 2 of 10 with 30.
+ * The model API documents 20 positions, the marker's own one included, so the
+ * twentieth new block is one too many. Measured on the service on 2026-12-22,
+ * up to 22 new blocks were found in every request and 30 in 2 of 10; the route
+ * relies on the documented number.
  */
-export const LOOKBACK_BLOCKS = 20
+export const LOOKBACK_BLOCKS = 19
 
 /**
  * Count the blocks a kept answer puts between two messages of the route. A run
@@ -47,7 +49,7 @@ export function answerBlocks(messages: readonly SDKAssistantMessage[]): number {
  * @param before - blocks between the stored part and the message.
  * @param after - lines the installation adds behind the message.
  * @returns the number of leading blocks of each part to store first, ascending; empty for a message within reach.
- *   The lines behind more than 20 pictures are beyond reach whatever is stored first.
+ *   The text and the lines behind more than 18 pictures are beyond reach whatever is stored first.
  */
 export function prefixStages(content: readonly { readonly type: string }[], before: number, after: number): number[] {
   const ends = content.flatMap((block, index) => block.type === 'image' ? [index + 1] : [])

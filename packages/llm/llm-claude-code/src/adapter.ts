@@ -500,21 +500,22 @@ export class ClaudeCodeAdapter extends LlmAdapter {
    * and keep the route's record of the product session in step with what that
    * query left behind.
    *
-   * A picture that cannot be read fails the step before its query starts, so a
+   * A picture that cannot be read and a caller that cancels while the beginning
+   * of a message is stored end the step before its own query starts, so a
    * product session that holds the earlier messages stays resumable.
    *
-   * A step that does not deliver an answer may still have written its prompt
-   * into the product session, so what that session holds is no longer what any
-   * record describes: the record goes, and with it the transcript.
+   * A step whose query does not deliver an answer may still have written its
+   * prompt into the product session, so what that session holds is no longer
+   * what any record describes: the record goes, and with it the transcript.
    */
   private async runQuery(options: GenerateOptions): Promise<StreamChunk[]> {
     const cwd = this.deps.cwd(options.sessionId)
     const rendering = renderConversation(options)
     const plan = planContinuity(this.options.sessionContinuity, options, rendering, cwd, this.sessions)
     const content = await promptContent(plan.rendered.prompt, this.deps.attachments(), options.signal)
+    const prefixUsage = await this.storePrefix(options, plan, content)
     const key = continuityKey(options)
     try {
-      const prefixUsage = await this.storePrefix(options, plan, content)
       const outcome = await this.converse(options, plan, content)
       this.learnWindow(options, outcome)
       if (!deliversAnswer(outcome.result, outcome.assistants)) throw resultFailure(outcome.result, outcome.rateLimit)
@@ -557,10 +558,12 @@ export class ClaudeCodeAdapter extends LlmAdapter {
   /**
    * Store the beginning of a resumed step's message when the whole of it lies
    * beyond the service's lookback, so that the step's own query finds the
-   * conversation in the cache instead of writing it again. A stage that fails
-   * costs money, not the step: the step's own query meets a lasting failure
-   * itself and reports it.
+   * conversation in the cache instead of writing it again. A stage that is not
+   * answered costs money, not the step: it ends the storing, because a later
+   * part is within reach of a stored one only, and the step's own query meets a
+   * lasting failure itself and reports it.
    * @returns what each stage used, in order; empty for a message within reach.
+   * @throws {LlmError} `ABORTED` for a caller that cancels meanwhile.
    */
   private async storePrefix(
     options: GenerateOptions,
@@ -572,6 +575,7 @@ export class ClaudeCodeAdapter extends LlmAdapter {
     const lines = plan.kept ? content.filter(block => block.type === 'image').length : 0
     const stored: TokenUsage[] = []
     for (const end of prefixStages(content, plan.answerBlocks, lines)) {
+      const before = stored.length
       try {
         await this.converse(options, { ...plan, kept: false }, content.slice(0, end), (message, stop) => {
           // The stored part can be read as soon as the answer begins; the answer itself is not wanted.
@@ -580,9 +584,11 @@ export class ClaudeCodeAdapter extends LlmAdapter {
           stop()
         })
       } catch (error: unknown) {
+        // Any other failure is one of this stage alone, or the end of an
+        // installation that had to be stopped with its process.
         if (options.signal?.aborted === true) throw error
-        break
       }
+      if (stored.length === before) break
     }
     return stored
   }

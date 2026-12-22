@@ -35,12 +35,23 @@ describe('prefixStages', () => {
   it('cuts behind pictures, every part within reach of the one before', () => {
     expect(prefixStages(shown(6), 3, 6)).toEqual([12])
     expect(prefixStages(shown(8), 3, 8)).toEqual([16])
-    expect(prefixStages(shown(20), 3, 20)).toEqual([16, 36, 40])
-    expect(prefixStages(shown(9), 2, 0)).toEqual([18])
+    expect(prefixStages(shown(20), 3, 20)).toEqual([16, 34, 40])
+    expect(prefixStages(shown(9), 2, 0)).toEqual([16])
+  })
+
+  it('keeps every marker within the documented reach of the one before, up to 18 pictures', () => {
+    for (let pictures = 1; pictures <= 18; pictures += 1) {
+      for (const before of [1, 2, 3, 4, 5]) {
+        const content = shown(pictures)
+        const markers = [-before, ...prefixStages(content, before, pictures), content.length + pictures]
+        const distances = markers.slice(1).map((marker, index) => marker - (markers[index] ?? 0))
+        expect(Math.max(...distances)).toBeLessThan(20)
+      }
+    }
   })
 
   it('stores what it can when the lines behind the pictures alone are longer than the reach', () => {
-    expect(prefixStages(shown(30), 3, 30)).toEqual([16, 36, 56, 60])
+    expect(prefixStages(shown(30), 3, 30)).toEqual([16, 34, 52, 60])
   })
 
   it('has nothing to store when no picture lies within reach', () => {

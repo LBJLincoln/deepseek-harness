@@ -269,9 +269,12 @@ describe.skipIf(!installed)('the installed program against a stand-in model', ()
     expect(session.events).toEqual([])
   })
 
-  it('stores a step with many pictures in stages, and the conversation holds each of them once', async () => {
+  it.each([
+    ['shown at their own size', (index: number) => png(20 + index, 20)],
+    ['the model reads at a smaller size only', (index: number) => png(1280, 2400 + index)],
+  ])('stores a step with many pictures %s in stages, and the conversation holds each of them once', async (_label, draw) => {
     const { model, attachments, step } = await bench()
-    const drawn = Array.from({ length: 8 }, (_, index) => png(20 + index, 20))
+    const drawn = Array.from({ length: 8 }, (_, index) => draw(index))
     const messages = [userTurn('start')]
     messages.push(answered((await step(messages)).answer))
     for (const [index, data] of drawn.entries()) {
@@ -286,7 +289,6 @@ describe.skipIf(!installed)('the installed program against a stand-in model', ()
     messages.push(answered(answer), userTurn('go on'))
     await step(messages)
 
-    const pictures = drawn.map(data => data.toString('base64'))
     const shownIn = (blocks: readonly StandInBlock[]): string[] =>
       blocks.flatMap(block => block.source === undefined ? [] : [block.source.data])
     // The program's cache marker stands on the last block of each request and moves on with the next one.
@@ -294,10 +296,12 @@ describe.skipIf(!installed)('the installed program against a stand-in model', ()
       ({ type, ...text === undefined ? {} : { text }, ...source === undefined ? {} : { source } })
     const [first, stage, whole, next] = model.requests.map(one => one.shown.map(withoutMarker))
     expect(model.requests).toHaveLength(4)
-    // The stage is the beginning of the message, block for block, and ends with a picture.
+    // The stage is the beginning of the message, block for block, and ends with a picture: the program added no line about one.
     expect(stage).toEqual(whole?.slice(0, (first?.length ?? 0) + 16))
     expect(stage?.at(-1)?.type).toBe('image')
-    for (const blocks of [stage, whole, next]) expect(shownIn(blocks ?? [])).toEqual(pictures)
+    const pictures = shownIn(stage ?? [])
+    expect(new Set(pictures).size).toBe(8)
+    for (const blocks of [whole, next]) expect(shownIn(blocks ?? [])).toEqual(pictures)
     expect(answer.replayState).toMatchObject({ continuity: 'resumed', prefixUsage: [{ inputTokens: 1 }] })
   })
 

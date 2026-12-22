@@ -2,7 +2,8 @@
  * Turn a rendered prompt into the input of one query. A prompt without
  * pictures stays the string the rendering made. One with pictures becomes a
  * single user message whose content holds the text and the pictures in their
- * order, each picture as the base64 block the model API reads.
+ * order, each picture as the base64 block the model API reads, at the size it
+ * is shown at.
  *
  * Only the pictures the query sends are read from the store: a resumed product
  * session already holds the earlier ones.
@@ -13,6 +14,7 @@
 import type { query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { LlmError } from '@deepseek-ai/dsh-llm'
+import { scaledPicture } from './picture-size.ts'
 import type { RenderedPrompt } from './types.ts'
 
 /** Prompt input of the Agent SDK's `query`. */
@@ -37,7 +39,7 @@ async function readPicture(
   signal: AbortSignal | undefined,
 ): Promise<UserBlock> {
   try {
-    const { data } = await store.readImage(attachment, signal)
+    const data = await scaledPicture((await store.readImage(attachment, signal)).data, attachment)
     return {
       type: 'image',
       source: {

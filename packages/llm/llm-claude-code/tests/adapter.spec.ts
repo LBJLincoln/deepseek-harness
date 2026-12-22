@@ -841,6 +841,8 @@ describe('a step with more pictures than the service looks back over', () => {
         const failure = stage(asked)
         if (failure !== undefined) throw failure
         yield answerStart(100 * seen.length)
+        // What was asked of the installation meanwhile takes effect.
+        await new Promise((resolve) => { setImmediate(resolve) })
         if (options.abortController?.signal.aborted === true) throw new Error('the process is gone')
         if (interrupted) {
           yield errorResult('error_during_execution')
@@ -852,9 +854,9 @@ describe('a step with more pictures than the service looks back over', () => {
       return {
         [Symbol.asyncIterator]: () => published,
         close: () => {},
-        interrupt: () => {
+        interrupt: async () => {
+          await interrupts()
           interrupted = true
-          return interrupts()
         },
       } as unknown as Query
     })
@@ -889,8 +891,8 @@ describe('a step with more pictures than the service looks back over', () => {
     expect(first).toMatchObject({ blocks: 1, kept: true })
     // The answer before put its two calls and their results, two blocks, in front of the message.
     expect(step.map(({ blocks, last, kept }) => ({ blocks, last, kept }))).toEqual([
-      { blocks: 18, last: 'image', kept: false },
-      { blocks: 38, last: 'image', kept: false },
+      { blocks: 16, last: 'image', kept: false },
+      { blocks: 34, last: 'image', kept: false },
       { blocks: 40, last: 'image', kept: false },
       { blocks: 41, last: 'text', kept: true },
     ])
@@ -922,7 +924,7 @@ describe('a step with more pictures than the service looks back over', () => {
     await ask(instance, { messages: history(0) })
     await ask(instance, { messages: results(9), purpose: 'compaction' })
 
-    expect(asked.map(one => [one.blocks, one.kept])).toEqual([[1, true], [18, false], [19, false]])
+    expect(asked.map(one => [one.blocks, one.kept])).toEqual([[1, true], [16, false], [19, false]])
   })
 
   it('goes on with the step when a stage fails, and stops storing', async () => {
@@ -931,19 +933,19 @@ describe('a step with more pictures than the service looks back over', () => {
     await ask(instance, { messages: history(0) })
     const chunks = await ask(instance, { messages: results(20) })
 
-    expect(asked.map(one => one.blocks)).toEqual([1, 18, 41])
+    expect(asked.map(one => one.blocks)).toEqual([1, 16, 41])
     expect(chunks.at(-1)).toMatchObject({ reason: { kind: 'tool-calls' }, replayState: { continuity: 'resumed' } })
   })
 
-  it('ends the process of an installation that can no longer be interrupted', async () => {
+  it('ends the process of an installation that can no longer be interrupted, whose part is stored all the same', async () => {
     interrupts.mockRejectedValue(new Error('the input is closed'))
     const asked = play()
     const instance = route()
     await ask(instance, { messages: history(0) })
-    const chunks = await ask(instance, { messages: results(8) })
+    const chunks = await ask(instance, { messages: results(20) })
 
-    expect(asked.map(one => one.blocks)).toEqual([1, 16, 17])
-    expect(chunks.at(-1)).toMatchObject({ replayState: { continuity: 'resumed' } })
+    expect(asked.map(one => one.blocks)).toEqual([1, 16, 34, 40, 41])
+    expect(chunks.at(-1)).toMatchObject({ replayState: { continuity: 'resumed', prefixUsage: [{}, {}, {}] } })
   })
 
   it('ends the step when the caller cancels during a stage', async () => {
@@ -958,6 +960,11 @@ describe('a step with more pictures than the service looks back over', () => {
     const cancelled = request({ sessionId: SESSION, tools: [BASH_TOOL], messages: results(8), signal: controller.signal })
     expect(await failureOf(cancelled, instance)).toMatchObject({ code: 'ABORTED' })
     expect(asked.map(one => one.blocks)).toEqual([1, 16])
+
+    // The stage was not kept, so the product session still holds the conversation and nothing else.
+    expect(deleteSessionMock).not.toHaveBeenCalled()
+    const next = await ask(instance, { messages: results(1) })
+    expect(next.at(-1)).toMatchObject({ replayState: { continuity: 'resumed' } })
   })
 })
 

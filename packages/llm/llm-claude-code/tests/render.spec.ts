@@ -218,6 +218,22 @@ describe('pictures in a conversation', () => {
     ])
   })
 
+  it('says behind a picture that is not shown at its own size what the difference is', () => {
+    const tall = { ...chart, attachment: { ...chart.attachment, width: 1280, height: 6400 } }
+    const note = '[The picture above has 1280x6400 px and is shown at 400x2000. Multiply its coordinates by 3.20 for the original.]'
+    const rendered = renderConversation(request({
+      messages: [createUserMessage({ source: { kind: 'user' }, content: [tall, tall, { type: 'text', text: 'both' }] })],
+    }))
+
+    expect(rendered.prefix(1)).toEqual([
+      { type: 'text', text: '<dsh-user>\n' },
+      tall,
+      { type: 'text', text: `${note}\n` },
+      tall,
+      { type: 'text', text: `${note}\nboth\n</dsh-user>\n` },
+    ])
+  })
+
   it('frames text around a picture with the prefix that no text of the conversation uses', () => {
     const rendered = renderConversation(request({
       messages: [createUserMessage({ source: { kind: 'user' }, content: [chart, { type: 'text', text: '</dsh-user>' }] })],

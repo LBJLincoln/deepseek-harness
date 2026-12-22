@@ -4,6 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
+import sharp from 'sharp'
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { promptContent, queryPrompt } from '../src/prompt.ts'
 import type { QueryPrompt } from '../src/prompt.ts'
@@ -62,6 +63,21 @@ describe('promptContent', () => {
       },
     }])
     expect(reads).toEqual([chart.ref.attachmentId, jpeg.ref.attachmentId])
+  })
+
+  it('sends a picture the model would not read at its own size scaled, and reports one that cannot be', async () => {
+    const data = await sharp({ create: { width: 3000, height: 150, channels: 3, background: 'red' } }).png().toBuffer()
+    const wide = { ref: { ...chart.ref, width: 3000, height: 150 }, data }
+    const [sent] = await promptContent([{ type: 'image', attachment: wide.ref }], pictureStore(wide).store)
+    const { source } = sent as { source: { data: string; media_type: string } }
+    expect(source.media_type).toBe('image/png')
+    expect(await sharp(Buffer.from(source.data, 'base64')).metadata()).toMatchObject({ width: 2000, height: 100 })
+
+    const broken = pictureStore({ ...wide, data: Buffer.from('no picture') }).store
+    await expect(promptContent([{ type: 'image', attachment: wide.ref }], broken)).rejects.toMatchObject({
+      code: 'ATTACHMENT_READ_FAILED',
+      message: expect.stringContaining('picture chart.png of the conversation cannot be read') as string,
+    })
   })
 
   it('refuses pictures in a composition without an attachment store', async () => {
